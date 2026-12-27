@@ -34,7 +34,7 @@ pnpm --filter @tikhub/worker start
 
 ### API 开发与本地代理（批次 0–1）
 
-`apps/api` 是 NestJS 11 业务接口服务。批次 1 已承接 AuthModule：`/api/auth/*`（9 个显式子路由）、`/api/setup/status|preflight|admin`、`/api/site/status`、`/api/tour/:id`、`/api/client-errors`；其余业务接口在批次 2–9 迁移完成前仍由 `apps/web/src/app/api/**` 提供。构建与启动：
+`apps/api` 是 NestJS 11 业务接口服务。批次 1–2 已承接 AuthModule（`/api/auth/*` 9 个显式子路由、`/api/setup/status|preflight|admin`、`/api/site/status`、`/api/tour/:id`、`/api/client-errors`）与 AccountsModule（`/api/accounts`、`/api/accounts/groups*`、`/api/accounts/:id/{details,profile,creator-info,sync}`、`PATCH/DELETE /api/accounts/:id`、`GET /api/accounts/oauth/:platform/{start,callback}`）；其余业务接口在批次 3–9 迁移完成前仍由 `apps/web/src/app/api/**` 提供。构建与启动：
 
 ```bash
 pnpm --filter @tikhub/api build
@@ -45,9 +45,9 @@ pnpm dev:api
 
 `pnpm dev:api` 先构建 `@tikhub/api` 的 workspace 依赖，再运行 `node --watch dist/main.js`；需要源码监听时，在两个终端分别运行 `pnpm --filter @tikhub/api dev`（`tsc --watch`）与 `pnpm --filter @tikhub/api dev:run`（`node --watch`）。API 读取与 Web 相同的必填环境变量，并额外支持 `API_PORT`（默认 `3001`）、`API_HOST`（默认 `0.0.0.0`，本地可设 `127.0.0.1`）、`API_BODY_LIMIT`（默认 `16mb`）与 `API_DISABLE_BACKGROUND_JOBS`（默认 `false`）；完整清单见[环境变量](environment.md)。
 
-本地同时启动 API 与 Web 时，API 监听 `http://127.0.0.1:3001`，Web 监听 `http://localhost:3000`。`next dev` 的 `fallback` rewrite 默认把未命中的 `/api/:path*` 代理到 `http://127.0.0.1:3001`；现有 `app/api/**/route.ts`（含动态路由）优先命中，批次 1 删除的认证/初装/站点/导览/客户端错误旧 route 自动落到 API，其余旧 route 行为不变。生产构建默认代理到 `http://api:3001`，本地验证生产构建时在构建阶段设置 `API_INTERNAL_URL=http://127.0.0.1:3001`（rewrite 在构建时固化）。代理超时为 `90_000` 毫秒，请求体上限为 `20mb`，API 自身按 `API_BODY_LIMIT` 校验并返回 JSON 错误 envelope。
+本地同时启动 API 与 Web 时，API 监听 `http://127.0.0.1:3001`，Web 监听 `http://localhost:3000`。`next dev` 的 `fallback` rewrite 默认把未命中的 `/api/:path*` 代理到 `http://127.0.0.1:3001`；现有 `app/api/**/route.ts`（含动态路由）优先命中，批次 1–2 删除的认证/初装/站点/导览/客户端错误与账号/OAuth 旧 route 自动落到 API，其余旧 route 行为不变。生产构建默认代理到 `http://api:3001`，本地验证生产构建时在构建阶段设置 `API_INTERNAL_URL=http://127.0.0.1:3001`（rewrite 在构建时固化）。代理超时为 `90_000` 毫秒，请求体上限为 `20mb`，API 自身按 `API_BODY_LIMIT` 校验并返回 JSON 错误 envelope。
 
-集成测试启动顺序（批次 1 起）：先执行 `tikhub_it_start` 与 `tikhub_it_reset_dbs`，再启动 API（`API_PORT=3001`，`DATABASE_URL` 可指向任一已迁移测试库），最后执行 `tikhub_it_web_start_all`。Web 服务器就绪检查会请求 `/api/setup/status`，该路径已由 API 提供；API 未启动时 Web 健康检查会因代理连接失败而超时。`apps/api/src/modules/auth/auth.integration.test.ts` 在进程内启动 Nest 应用并使用 `TIKHUB_AUTH_TEST_DATABASE_URL`；其余 Web 集成测试通过 `apps/web/src/server/test-auth.ts` 直接调用共享 `@tikhub/auth` 运行时完成登录/会话操作，避免多套件共用单一 API 进程时串库。
+集成测试启动顺序（批次 1 起）：先执行 `tikhub_it_start` 与 `tikhub_it_reset_dbs`，再启动 API（`API_PORT=3001`，`DATABASE_URL` 可指向任一已迁移测试库），最后执行 `tikhub_it_web_start_all`。Web 服务器就绪检查会请求 `/api/setup/status`，该路径已由 API 提供；API 未启动时 Web 健康检查会因代理连接失败而超时。`apps/api/src/modules/auth/auth.integration.test.ts` 在进程内启动 Nest 应用并使用 `TIKHUB_AUTH_TEST_DATABASE_URL`；`apps/api/src/modules/accounts/accounts.integration.test.ts` 使用 `TIKHUB_OAUTH_TEST_DATABASE_URL` 覆盖账号与 OAuth 14 个 live 方法、mock-only 404、本地平台端点替身与契约断言；其余 Web 集成测试通过 `apps/web/src/server/test-auth.ts` 直接调用共享 `@tikhub/auth` 运行时完成登录/会话操作，避免多套件共用单一 API 进程时串库。
 
 ### Temporal 开发服务器（可选）
 
@@ -67,7 +67,7 @@ Temporal 集成测试需要同时设置 `TIKHUB_WORKER_TEST_DATABASE_URL`、`TIK
 TIKHUB_TEMPORAL_ADDRESS=127.0.0.1:7233 pnpm exec vitest run apps/worker/src/temporal/temporal.integration.test.ts
 ```
 
-`@tikhub/shared` 导出平台和核心状态 Schema、稳定错误码、统一响应和分页契约。 `@tikhub/shared/server` 导出加密、日志、进程采样、HTTP 辅助、报表与环境变量校验。`@tikhub/db` 提供 Schema、连接池、迁移与种子；`@tikhub/redis` 提供 Redis 运行时、限流与平台门控；`@tikhub/auth` 提供 Better Auth 运行时、会话、Setup 与邮件；`@tikhub/storage` 提供 R2 低层与分片操作；`@tikhub/ai` 提供 OpenAI 兼容运行时。[`@tikhub/platforms`](../../packages/platforms/src/index.ts) 提供 TikTok 与 YouTube 的授权、发布、指标读取适配器和请求采样入口。工作区依赖边界见 [系统架构总览](../architecture/overview.md)。
+`@tikhub/shared` 导出平台和核心状态 Schema、稳定错误码、统一响应和分页契约。 `@tikhub/shared/server` 导出加密、日志、进程采样、HTTP 辅助、报表与环境变量校验。`@tikhub/db` 提供 Schema、连接池、迁移与种子；`@tikhub/redis` 提供 Redis 运行时、限流与平台门控；`@tikhub/auth` 提供 Better Auth 运行时、会话、Setup 与邮件；`@tikhub/accounts` 提供账号域共享逻辑（平台 OAuth 客户端、creator-info、YouTube 撤权）；`@tikhub/storage` 提供 R2 低层与分片操作；`@tikhub/ai` 提供 OpenAI 兼容运行时。[`@tikhub/platforms`](../../packages/platforms/src/index.ts) 提供 TikTok 与 YouTube 的授权、发布、指标读取适配器和请求采样入口。工作区依赖边界见 [系统架构总览](../architecture/overview.md)。
 
 ### 构建与测试依赖
 
@@ -80,7 +80,7 @@ pnpm --filter '@tikhub/worker^...' run build
 pnpm test
 ```
 
-第一条命令构建 Worker 依赖的内部包；只构建 API 时执行 `pnpm --filter '@tikhub/api...' run build`。[Vitest 配置](../../vitest.config.ts)对共享包、数据库包、认证、存储与 AI 包使用源码别名，[平台](../../packages/platforms/package.json)和 [Redis](../../packages/redis/package.json) 包按各自的运行时入口加载 `dist/index.js`。`apps/api/**` 的测试由 `unplugin-swc` 转换以保留 NestJS 装饰器元数据；其余测试仍由 Vite 默认转换。[Worker 集成测试](../../apps/worker/src/worker.integration.test.ts)在判断跳过条件前会导入运行时模块。即便未设置测试库地址，缺少构建产物也会导致测试文件加载失败。
+第一条命令构建 Worker 依赖的内部包；只构建 API 时执行 `pnpm --filter '@tikhub/api...' run build`。[Vitest 配置](../../vitest.config.ts)对共享包、数据库包、认证、账号、存储与 AI 包使用源码别名，[平台](../../packages/platforms/package.json)和 [Redis](../../packages/redis/package.json) 包按各自的运行时入口加载 `dist/index.js`。`apps/api/**` 的测试由 `unplugin-swc` 转换以保留 NestJS 装饰器元数据；其余测试仍由 Vite 默认转换。[Worker 集成测试](../../apps/worker/src/worker.integration.test.ts)在判断跳过条件前会导入运行时模块。即便未设置测试库地址，缺少构建产物也会导致测试文件加载失败。
 
 只构建 Web 时，执行 `pnpm --filter '@tikhub/web...' run build`，一并构建所需的内部包。单独执行 `pnpm --filter @tikhub/web build` 只运行 `next build`。启动生产入口前还需具备对应应用的构建产物。`pnpm test --maxWorkers=2` 同时覆盖 `apps/api` 骨架测试；API 类型检查可单独运行 `pnpm --filter @tikhub/api typecheck`。
 

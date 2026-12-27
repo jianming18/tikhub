@@ -64,7 +64,16 @@ pnpm --filter @tikhub/api typecheck
 - **浏览器实测**：1920×1080 简体中文真实模式，`/setup` 创建管理员 → 登录 → 退出 → 忘记密码页 → 公开页 `/`、`/privacy`、`/terms` → 六个业务页（`/overview`、`/accounts`、`/publish`、`/media`、`/calendar`、`/settings`）与 `/admin` 控制台；控制台无新增错误（仅保留基线已知的 `Overview.unlimited` 缺失 key）。
 - **已知差异/未验边界**：方法不匹配仍为 404 而非 405；`deploy/`、`.cnb.yml`、`.cnb/` 未修改，生产 Compose 尚无 `api` 服务（部署接入待确认）；真实 R2/SMTP/TikTok/YouTube/OpenAI 未联调，tour 集成测试使用本地 S3 替身，client-errors 503 由单元测试覆盖。
 
-## 5. 验收边界
+## 5. 批次 2 验收记录（AccountsModule：14 个 live 方法）
+
+- **迁移范围**：`GET /api/accounts`、`GET /api/accounts/groups`、`POST /api/accounts/groups`、`GET/PATCH/DELETE /api/accounts/groups/:id`、`GET /api/accounts/:id/details`、`PATCH /api/accounts/:id/profile`、`PATCH/DELETE /api/accounts/:id`、`POST /api/accounts/:id/sync`、`GET /api/accounts/:id/creator-info`、`GET /api/accounts/oauth/:platform/start`、`GET /api/accounts/oauth/:platform/callback`；`POST /api/accounts/oauth/:platform/start` 不移植（404）。
+- **API 集成测试**：`apps/api/src/modules/accounts/accounts.integration.test.ts` 在进程内启动 Nest 应用并使用 `TIKHUB_OAUTH_TEST_DATABASE_URL`，覆盖鉴权/管理员 `scope=all`/待同意政策/Origin 校验、账号列表与流量/搜索/分组过滤、分组分页与重名、资料编辑与暂停/恢复及管理员审计、详情与发布摘要、同步冷却与状态校验、解绑清理/YouTube 撤权/管理员审计、creator-info 刷新与错误映射、OAuth start 303/JSON/名额/配置缺失、YouTube 与 TikTok 回调成功/失败/撤权待处理/名额上限/重连；平台端点使用本地 fetch 替身，断言响应 schema、`Cache-Control`、`Referrer-Policy`、`Set-Cookie` 属性、303 Location 与错误 envelope。
+- **Web 集成测试**：`business`、`governance`、`insights`、`youtube-revocation` 与 `auth` 集成测试移除对旧 Web 账号/OAuth 路由的依赖，账号与 OAuth 断言迁入 API 集成测试；`auth.integration.test.ts` 的账号相关请求改为直连 API。
+- **代理验证**：以 `API_INTERNAL_URL=http://127.0.0.1:3001` 构建 Web，Web 3101 + API 3001 对比代理与直连的状态码、响应头、`Set-Cookie`、303 Location、错误 envelope 与同步冷却 429；Next 代理仅额外追加 `Vary: Accept-Encoding`，`Set-Cookie` 与安全头原样透传。
+- **浏览器实测**：1920×1080 简体中文真实模式，`/setup` 创建管理员 → `/accounts` 卡片/列表视图、详情抽屉、资料编辑、暂停/恢复、同步、分组 CRUD、OAuth YouTube 跳转、OAuth TikTok 配置缺失 400、解绑临时账号；0 控制台错误、0 页面错误、0 失败请求、0 非预期 4xx/5xx（OAuth 配置缺失的预期 400 单独记录；Next 预取 RSC 的 `ERR_ABORTED` 单独计数）。
+- **已知差异/未验边界**：mock-only `POST` 返回 404；方法不匹配仍为 404 而非 405；OAuth start 失败时账号页不显示可见错误文案（基线 `BusinessError` 对无 `title`/`retry` 的非 `UNAUTHORIZED` 错误返回空，本次未改前端交互，仅验证 400 响应与不跳转）；真实 R2 与真实 TikTok/YouTube OAuth 未联调（使用本地 fetch 替身）；`deploy/`、`.cnb.yml`、`.cnb/` 未修改。
+
+## 6. 验收边界
 
 - 单元测试与集成测试中的故障模拟不等价于生产验收。
 - **真实外部服务必须单独验收**：TikTok / YouTube OAuth 与发布权限、公网 Webhook 回调、Cloudflare R2 真实配额与分片上传、OpenAI 兼容接口、SMTP 发信、ffprobe/FFmpeg 生产镜像与大视频峰值内存。
