@@ -44,7 +44,7 @@ pnpm dev
 
 - **网站与 API**　Next.js（App Router）+ React；通用 UI 使用 Tailwind v4 + `apps/web/src/components/shadcn/`（固定灰度），图表使用 `recharts`，图标库使用 `@tabler/icons-react`，规范见[前端规范](apps/web/AGENTS.md)。
 - **认证**　Better Auth（接入 PostgreSQL + Drizzle，仅启用邮箱密码注册登录）。
-- **数据库与异步任务**　PostgreSQL + Drizzle 保存业务事实与事务 Outbox，Worker 经 BullMQ 消费。双 Redis 实例（Core 与 Cache）分工见[系统架构关键决策](docs/architecture/overview.md)。
+- **数据库与异步任务**　PostgreSQL + Drizzle 保存业务事实与事务 Outbox，Worker 默认经 Temporal 执行（`WORKER_ENGINE=temporal`），保留 BullMQ 作为回滚开关。双 Redis 实例（Core 与 Cache）分工见[系统架构关键决策](docs/architecture/overview.md)。
 - **视频存储**　仅使用 **Cloudflare R2**（单账号单桶、多账号轮询），通过 Cloudflare 官方 API（R2 官方 S3 兼容接口直传/读写删 + GraphQL API 用量统计）对接。真实模式下，浏览器对 16 MiB 及以上的视频采用分片上传，中断后 24 小时内可续传。
 - **部署**　Docker Compose。
 - **平台与媒体**　TikTok 使用普通 OAuth 和官方 REST API。YouTube 频道与作品查询使用 Google 官方 SDK 的 Data API v3，频道日报使用 Analytics API v2。Worker 使用 ffprobe 和 FFmpeg 探测视频、生成缩略图和提取 YouTube 发布封面。

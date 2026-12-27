@@ -89,7 +89,7 @@ export const workerEnvSchema = commonEnvSchema.extend({
   WORKER_MEDIA_CONCURRENCY: concurrency(1),
   ...workerLimits,
   BETTER_AUTH_URL: optionalValue(httpUrlSchema),
-  WORKER_ENGINE: workerEngineSchema.default("bullmq"),
+  WORKER_ENGINE: workerEngineSchema.default("temporal"),
   TEMPORAL_ADDRESS: temporalAddressSchema.default("127.0.0.1:7233"),
   TEMPORAL_NAMESPACE: temporalNamespaceSchema.default("default"),
   TEMPORAL_TLS: optionalValue(z.enum(["true", "false"])),

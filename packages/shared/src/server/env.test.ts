@@ -55,7 +55,7 @@ describe("server startup environment", () => {
       WORKER_PUBLISH_CONCURRENCY: 3,
       WORKER_SYNC_CONCURRENCY: 5,
       WORKER_CLEANUP_CONCURRENCY: 3,
-      WORKER_ENGINE: "bullmq",
+      WORKER_ENGINE: "temporal",
       TEMPORAL_ADDRESS: "127.0.0.1:7233",
       TEMPORAL_NAMESPACE: "default",
     });
