@@ -1,6 +1,5 @@
 import { accountQuerySchema, userRoleSchema } from "@tikhub/shared";
 import { z } from "zod";
-import { mockManagedAccounts } from "@/mocks/overview-insights";
 import { accountsWithTraffic } from "@/server/accounts";
 import { insightRoute } from "@/server/insights/route";
 
@@ -15,6 +14,5 @@ export function GET(request: Request) {
         user.role === userRoleSchema.enum.admin,
         query.search,
       ),
-    (actor, query) => mockManagedAccounts(actor, query.groupId, query.search),
   );
 }

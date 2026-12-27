@@ -2,14 +2,12 @@ import { siteSettingsSchema, tourUrl } from "@tikhub/shared";
 import { createLogger } from "@tikhub/shared/server";
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
-import { mockEnabled } from "@/lib/config";
 import { readSetting } from "./database";
 import { publicTour } from "./tour";
 
 const logger = createLogger({ service: "web-metadata" });
 
 async function publicDomain() {
-  if (mockEnabled) return;
   try {
     const site = (await readSetting("site"))?.valueJson;
     // A requested deployment can fail. Only use the last domain applied by Caddy.

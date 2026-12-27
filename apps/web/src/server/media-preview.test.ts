@@ -12,9 +12,6 @@ const { requireUser, where, sign } = vi.hoisted(() => ({
   where: vi.fn(),
   sign: vi.fn(),
 }));
-vi.mock("@/lib/config", () => ({ mockEnabled: false }));
-vi.mock("@/mocks/media-actions", () => ({ previewMedia: vi.fn() }));
-vi.mock("@/mocks/route", () => ({ mockList: vi.fn() }));
 vi.mock("./auth-guard", () => ({ requireUser }));
 vi.mock("./auth-response", () => ({ assertAuthOrigin: vi.fn() }));
 vi.mock("./database", () => ({

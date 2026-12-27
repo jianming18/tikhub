@@ -13,7 +13,6 @@ import {
 } from "@tikhub/shared";
 import { decryptSecret, encryptSecret } from "@tikhub/shared/server";
 import { and, eq, isNull, lte, ne, or, sql } from "drizzle-orm";
-import { mockEnabled } from "@/lib/config";
 import { readSchedulingPolicy, webDb } from "../database";
 import { getWebEnv, getYouTubeWebhookMode } from "../env";
 import { webLogger } from "../log";
@@ -168,11 +167,7 @@ export async function maintainSubscriptions(
 
 let started = false;
 export function startYouTubeSubscriptions() {
-  if (
-    started ||
-    mockEnabled ||
-    getYouTubeWebhookMode() === youtubeWebhookModeSchema.enum.off
-  )
+  if (started || getYouTubeWebhookMode() === youtubeWebhookModeSchema.enum.off)
     return;
   started = true;
   async function tick() {

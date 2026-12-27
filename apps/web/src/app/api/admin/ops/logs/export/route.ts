@@ -2,10 +2,9 @@ import {
   type AdminLogsResult,
   adminLogsExportQuerySchema,
 } from "@tikhub/shared";
-import { mockAdminLogs } from "@/mocks/admin-insights";
 import { listAdminLogs } from "@/server/admin/logs";
 import { assertExportSize, exportMaxRows } from "@/server/reports/csv";
-import { mockReportData, reportRoute } from "@/server/reports/route";
+import { reportRoute } from "@/server/reports/route";
 
 function logsCsv({ items, pagination }: AdminLogsResult) {
   assertExportSize(pagination.total);
@@ -39,10 +38,6 @@ export function GET(request: Request) {
     adminLogsExportQuerySchema,
     async (adminId, query) => async () =>
       logsCsv(await listAdminLogs(adminId, { ...query, ...page })),
-    (actor, query) => () =>
-      logsCsv(
-        mockReportData(mockAdminLogs(actor.userId, { ...query, ...page })),
-      ),
     true,
   );
 }
