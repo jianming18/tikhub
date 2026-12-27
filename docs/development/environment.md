@@ -7,8 +7,8 @@
 [Redis 配置](../../packages/shared/src/server/env.ts)由 Worker 启动时和 Web 首次使用 [Redis 服务](../../apps/web/src/server/redis.ts)时独立校验。两端必须使用相同的地址与前缀。测试使用独立实例和前缀。
 
 - `REDIS_CORE_URL` 和 `REDIS_CACHE_URL` 必填，使用 `redis://` 或 `rediss://`，主机和端口组合须不同。省略数据库编号、查询参数和片段。
-- `REDIS_KEY_PREFIX` 默认 `tikhub`，允许 1 至 64 个英文字母、数字、下划线或连字符。修改前缀会同时改变队列、限流、锁、会话辅助存储和查询缓存的命名空间。
-- `REDIS_CONNECT_TIMEOUT_MS` 和 `REDIS_COMMAND_TIMEOUT_MS` 分别默认 2000 和 1000 毫秒，均接受 100 至 30000 的整数。[阻塞消费连接](../../packages/redis/src/client.ts)单独配置。
+- `REDIS_KEY_PREFIX` 默认 `tikhub`，允许 1 至 64 个英文字母、数字、下划线或连字符。修改前缀会同时改变限流、锁、会话辅助存储、平台门控和查询缓存的命名空间。
+- `REDIS_CONNECT_TIMEOUT_MS` 和 `REDIS_COMMAND_TIMEOUT_MS` 分别默认 2000 和 1000 毫秒，均接受 100 至 30000 的整数。
 
 本地按[环境样例](../../.env.example)使用回环端口，可在独立终端分别启动两个临时实例。以下命令仅用于本地测试，退出时清除容器。
 
@@ -41,13 +41,12 @@ Web 可选 `TRUST_CADDY_CLIENT_IP` 为 `true` 或 `false`，默认关闭。仅�
 | `WORKER_MEDIA_CONCURRENCY`   | 否   | Worker 媒体探测并发数，默认 1。仅启动时读取，部署镜像见 [Dockerfile](../../deploy/Dockerfile) |
 | `WORKER_SYNC_CONCURRENCY`    | 否   | Worker 数据同步并发兜底默认值（默认 `5`，优先读取 PostgreSQL 运行期配置）                     |
 | `WORKER_CLEANUP_CONCURRENCY` | 否   | Worker 对象清理并发兜底默认值（默认 `3`，优先读取 PostgreSQL 运行期配置）                     |
-| `WORKER_ENGINE`              | 否   | Worker 执行引擎：`temporal`（默认）或 `bullmq`（回滚开关）。阶段二默认 `temporal`             |
 | `TEMPORAL_ADDRESS`           | 否   | Temporal Server 地址，默认 `127.0.0.1:7233`，格式为 `host:port`                               |
 | `TEMPORAL_NAMESPACE`         | 否   | Temporal namespace，默认 `default`                                                            |
 | `TEMPORAL_TLS`               | 否   | 是否启用 Temporal TLS，`true` 或 `false`，默认关闭                                            |
 | `TEMPORAL_API_KEY`           | 否   | Temporal API key（可选，连接 Temporal Cloud 或启用鉴权时使用）                                |
 
-Worker 使用站点设置的域名为通知邮件生成链接，未配置站点域名时读取 `BETTER_AUTH_URL`。部署模板向 Web 和 Worker 提供同一个 URL。默认 `WORKER_ENGINE=temporal`，Worker 连接 `TEMPORAL_ADDRESS` 指定的 Temporal Server 并创建 `tikhub-maintenance` Schedule；回滚时设置 `WORKER_ENGINE=bullmq`。Web 不读取 `TEMPORAL_*` 与 `WORKER_ENGINE`。本地启动方式见[本地开发指南](local.md#temporal-开发服务器)。
+Worker 使用站点设置的域名为通知邮件生成链接，未配置站点域名时读取 `BETTER_AUTH_URL`。部署模板向 Web 和 Worker 提供同一个 URL。Worker 连接 `TEMPORAL_ADDRESS` 指定的 Temporal Server 并创建 `tikhub-maintenance` Schedule。Web 不读取 `TEMPORAL_*`。本地启动方式见[本地开发指南](local.md#temporal-开发服务器)。
 
 生成本地随机密钥示例：
 

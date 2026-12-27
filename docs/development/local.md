@@ -30,11 +30,11 @@ pnpm --filter @tikhub/web start
 pnpm --filter @tikhub/worker start
 ```
 
-`pnpm --filter @tikhub/worker dev` 以 `tsx` 监听源码。Worker 从 PostgreSQL 投递 Outbox，默认经 Temporal 执行（`WORKER_ENGINE=temporal`），可设 `WORKER_ENGINE=bullmq` 回滚到 BullMQ 消费，所需配置见[环境变量](environment.md)。开发入口读取仓库根目录的 `.env` 并先构建内部依赖。生产入口直接运行 `node dist/index.js`，需通过进程环境提供配置。
+`pnpm --filter @tikhub/worker dev` 以 `tsx` 监听源码。Worker 从 PostgreSQL 投递 Outbox，经 Temporal 执行，所需配置见[环境变量](environment.md)。开发入口读取仓库根目录的 `.env` 并先构建内部依赖。生产入口直接运行 `node dist/index.js`，需通过进程环境提供配置。
 
 ### Temporal 开发服务器
 
-阶段二默认 `WORKER_ENGINE=temporal`；BullMQ 代码与依赖保留作为回滚开关（`WORKER_ENGINE=bullmq`）。本地启动 Worker 前先启动 Temporal CLI 开发服务器（SQLite 持久化，默认监听 `127.0.0.1:7233`）：
+本地启动 Worker 前先启动 Temporal CLI 开发服务器（SQLite 持久化，默认监听 `127.0.0.1:7233`）：
 
 ```bash
 temporal server start-dev --ip 127.0.0.1 --port 7233 --db-filename /data/tmp/temporal-dev.db --headless
@@ -42,9 +42,9 @@ temporal server start-dev --ip 127.0.0.1 --port 7233 --db-filename /data/tmp/tem
 
 去掉 `--headless` 可在 `http://127.0.0.1:8233` 打开 Temporal UI。Temporal CLI 可从 [temporalio/cli releases](https://github.com/temporalio/cli/releases) 获取；`temporal operator cluster health --address 127.0.0.1:7233` 应返回 `SERVING`。
 
-[环境变量样例](../../.env.example) 默认 `WORKER_ENGINE=temporal`、`TEMPORAL_ADDRESS=127.0.0.1:7233`、`TEMPORAL_NAMESPACE=default`；启动 Worker 前确认 Temporal 开发服务器已运行。回滚到 BullMQ 时设置 `WORKER_ENGINE=bullmq` 并确保两个 Redis 实例可用。开发入口直接加载 `src/temporal/workflows/index.ts`；生产构建会通过 `@temporalio/worker` 的 `bundleWorkflowCode` 生成 `apps/worker/dist/workflows.bundle.js`，`pnpm --filter @tikhub/worker build` 会同时完成 TypeScript 编译与 workflow 打包。Worker 启动时会确保周期维护 Schedule `tikhub-maintenance`（每 15 秒，overlap `SKIP`）存在，并保留已有的暂停状态；可用 `temporal schedule toggle --schedule-id tikhub-maintenance --pause` / `--unpause` 暂停或恢复。
+[环境变量样例](../../.env.example) 默认 `TEMPORAL_ADDRESS=127.0.0.1:7233`、`TEMPORAL_NAMESPACE=default`；启动 Worker 前确认 Temporal 开发服务器已运行。开发入口直接加载 `src/temporal/workflows/index.ts`；生产构建会通过 `@temporalio/worker` 的 `bundleWorkflowCode` 在 `apps/worker` 下生成 `dist/workflows.bundle.js`，`pnpm --filter @tikhub/worker build` 会同时完成 TypeScript 编译与 workflow 打包。Worker 启动时会确保周期维护 Schedule `tikhub-maintenance`（每 15 秒，overlap `SKIP`）存在，并保留已有的暂停状态；可用 `temporal schedule toggle --schedule-id tikhub-maintenance --pause` / `--unpause` 暂停或恢复。
 
-Temporal 集成测试需要同时设置 `TIKHUB_WORKER_TEST_DATABASE_URL`、`TIKHUB_REDIS_TEST=1` 与 `TIKHUB_TEMPORAL_ADDRESS=127.0.0.1:7233`，未设置时自动跳过。测试会基于 `TIKHUB_WORKER_TEST_DATABASE_URL` 创建临时数据库并在结束后删除，不会与共享测试库中的 BullMQ 测试互相干扰：
+Temporal 集成测试需要同时设置 `TIKHUB_WORKER_TEST_DATABASE_URL`、`TIKHUB_REDIS_TEST=1` 与 `TIKHUB_TEMPORAL_ADDRESS=127.0.0.1:7233`，未设置时自动跳过。测试会基于 `TIKHUB_WORKER_TEST_DATABASE_URL` 创建临时数据库并在结束后删除，不会与共享测试库互相干扰：
 
 ```bash
 TIKHUB_TEMPORAL_ADDRESS=127.0.0.1:7233 pnpm exec vitest run apps/worker/src/temporal/temporal.integration.test.ts
@@ -63,7 +63,7 @@ pnpm --filter '@tikhub/worker^...' run build
 pnpm test
 ```
 
-第一条命令构建 Worker 依赖的五个内部包。[Vitest 配置](../../vitest.config.ts)对共享包和数据库包使用源码别名，[平台](../../packages/platforms/package.json)、[Redis](../../packages/redis/package.json) 和[队列](../../packages/queue/package.json)包按各自的运行时入口加载 `dist/index.js`。[Worker 集成测试](../../apps/worker/src/worker.integration.test.ts)在判断跳过条件前会导入运行时模块。即便未设置测试库地址，缺少构建产物也会导致测试文件加载失败。
+第一条命令构建 Worker 依赖的四个内部包。[Vitest 配置](../../vitest.config.ts)对共享包和数据库包使用源码别名，[平台](../../packages/platforms/package.json)和 [Redis](../../packages/redis/package.json) 包按各自的运行时入口加载 `dist/index.js`。[Worker 集成测试](../../apps/worker/src/worker.integration.test.ts)在判断跳过条件前会导入运行时模块。即便未设置测试库地址，缺少构建产物也会导致测试文件加载失败。
 
 只构建 Web 时，执行 `pnpm --filter '@tikhub/web...' run build`，一并构建所需的内部包。单独执行 `pnpm --filter @tikhub/web build` 只运行 `next build`。启动生产入口前还需具备对应应用的构建产物。
 

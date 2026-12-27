@@ -5,28 +5,28 @@
 - 共享契约、枚举与错误码：`packages/shared/src/`
 - 数据库表结构与迁移：`packages/db/src/schema/`、`packages/db/drizzle/`
 - API 路由与业务服务：`apps/web/src/app/api/`、`apps/web/src/server/`
-- 异步任务与维护调度：`apps/worker/src/`、`packages/queue/src/`
+- 异步任务与维护调度：`apps/worker/src/`
 - 平台适配器：`packages/platforms/src/`
 
 ## 1. 服务与存储分工
 
-| 组件                       | 唯一职责                                                                                                                                                                         |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **PostgreSQL**             | 业务事实、权限、有效会话、加密凭据、配额、排期、事务 Outbox（`task_outbox`）、执行历史、告警与审计                                                                               |
-| **Redis Core**             | Better Auth 辅助存储、限流、分布式锁；回滚引擎 BullMQ 队列（`WORKER_ENGINE=bullmq`）。启用 AOF、`noeviction`                                                                     |
-| **Redis Cache**            | 可重建的查询缓存（关闭持久化、`allkeys-lfu`）。与 Core 分实例、独立凭据与内存上限                                                                                                |
-| **Web (`apps/web`)**       | 鉴权、业务事务、预签名 URL 签发、Webhook 验签、旁路缓存读取与管理操作                                                                                                            |
-| **Worker (`apps/worker`)** | Outbox 投递、Temporal 执行（默认，`WORKER_ENGINE=temporal`）/ BullMQ 消费（回滚，`WORKER_ENGINE=bullmq`）、周期维护、平台发布/同步、R2 清理与用量采集、ffprobe/FFmpeg 探测与取帧 |
+| 组件                       | 唯一职责                                                                                           |
+| -------------------------- | -------------------------------------------------------------------------------------------------- |
+| **PostgreSQL**             | 业务事实、权限、有效会话、加密凭据、配额、排期、事务 Outbox（`task_outbox`）、执行历史、告警与审计 |
+| **Redis Core**             | Better Auth 辅助存储、限流、分布式锁、平台门控。启用 AOF、`noeviction`                             |
+| **Redis Cache**            | 可重建的查询缓存（关闭持久化、`allkeys-lfu`）。与 Core 分实例、独立凭据与内存上限                  |
+| **Web (`apps/web`)**       | 鉴权、业务事务、预签名 URL 签发、Webhook 验签、旁路缓存读取与管理操作                              |
+| **Worker (`apps/worker`)** | Outbox 投递、Temporal 执行、周期维护、平台发布/同步、R2 清理与用量采集、ffprobe/FFmpeg 探测与取帧  |
 
-- 回滚引擎的 BullMQ 队列命名空间使用 `prefix`，避免 ioredis `keyPrefix` 改写内部键。
-- 仅在事务提交后由 Outbox 投递器把 `{ id, deliveryId }` 交给执行引擎（默认 Temporal workflow `job:<jobId>:<deliveryId>`；回滚时写入 BullMQ）；执行端在主库核对代次与状态，避免双层重试。
+- Temporal task queue 按任务池拆分（`tikhub-main`、`tikhub-publish`、`tikhub-sync`、`tikhub-cleanup`、`tikhub-media`、`tikhub-independent`、`tikhub-maintenance`），并发由 Worker 进程内限流器与运行期配置控制。
+- 仅在事务提交后由 Temporal dispatcher 把 `{ id, deliveryId }` 启动为 workflow `job:<jobId>:<deliveryId>`；执行端在主库核对代次与状态，避免双层重试。
 - 凭证不随任务载荷传递；Web 与 Worker 不互相导入，客户端禁用 Redis 依赖。
 
-### 双引擎过渡（阶段二：默认 Temporal）
+### Temporal 执行层
 
-阶段二默认 `WORKER_ENGINE=temporal`；BullMQ 代码、依赖与配置保留作为回滚开关（`WORKER_ENGINE=bullmq`），阶段三再删除 BullMQ 代码、依赖与本节之外的 BullMQ 描述。
+Worker 仅通过 Temporal 执行任务与周期维护，不保留其他执行引擎或回滚开关。
 
-- **唯一账本不变**：`task_outbox` 仍是任务状态机与唯一事实来源，Web 零改动、无数据库迁移；Temporal 只替换投递、执行、超时、心跳、并发与可观测层。
+- **唯一账本**：`task_outbox` 是任务状态机与唯一事实来源，Web 只写业务事务与 Outbox，不直接调用 Temporal；Temporal 负责投递、执行、超时、心跳、并发与可观测。
 - **复用业务逻辑**：9 种 job handler 与 `claim` / `withLease` / `settle` / `failJob` / `recoverLeases` / `maintain` 原样复用；业务重试、退避、耗尽与 `manual_review` 规则仍由 `failJob` 单点决定。
 - **dispatcher-gated 定时发布**：Temporal dispatcher 只对 `status=queued AND dispatchAfter<=now() AND runAt<=now()` 的行启动 workflow（`workflowId = job:<jobId>:<deliveryId>`，`USE_EXISTING` + `ALLOW_DUPLICATE_FAILED_ONLY`）；改期/取消继续走现有数据库事务与 `deliveryId` 代次隔离，不引入 Web→Temporal 双写。
 - **周期维护**：Temporal Schedule `tikhub-maintenance` 每 15 秒触发 `maintenanceWorkflow`（overlap `SKIP`），执行 `maintain` 与 `sweepTourAssets`。

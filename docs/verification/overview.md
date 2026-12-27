@@ -13,7 +13,7 @@ pnpm run docs:check     # 文档索引、体积、路径、脚本与锚点检查
 ```
 
 - 纯文档改动：运行 `pnpm run docs:check` 与 `git diff --check`。
-- 集成测试需要 PostgreSQL 与双 Redis（Core/Cache），本机可通过 Docker（`postgres:18.3`、`redis:8.2.3-alpine`）隔离运行。
+- 集成测试需要 PostgreSQL 与双 Redis（Core/Cache），Temporal 集成测试另需 Temporal 开发服务器（`TIKHUB_TEMPORAL_ADDRESS`）；本机可通过 Docker（`postgres:18.3`、`redis:8.2.3-alpine`）与 Temporal CLI 隔离运行。
 - 本机测试、构建与缓存目录统一放在 `/data` 下。
 
 ## 2. 浏览器回归脚本（真实模式）

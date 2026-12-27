@@ -18,7 +18,7 @@
 | 管理配置与审计 | [Supabase](https://github.com/supabase/supabase)、[Infisical 审计服务](https://github.com/Infisical/infisical/blob/70868f0ba8687d2ffeb0dcca657a7f6b9b787a98/backend/src/ee/services/audit-log/audit-log-service.ts)                                                                                   | 对照服务状态、查询前鉴权和事件过滤。沿用单管理员模型，日志与导出均脱敏                         |
 | 告警           | [Alertmanager 分组与抑制](https://prometheus.io/docs/alerting/latest/alertmanager/)、[事件分发源码](https://github.com/prometheus/alertmanager/blob/a7725e6b846fbc4be201091264c3e3114ce8c98c/dispatch/dispatch.go)                                                                                    | 可评估关联通知的合并，保留每条原始故障、恢复与投递结果                                         |
 | 日志流与排查   | [Grafana Loki]、[SigNoz]                                                                                                                                                                                                                                                                              | 借鉴按来源标签统一混排日志流、只读时间窗筛选与结构化详情。本站不引入 ClickHouse 或全套 OTel 栈 |
-| 批量提交与任务 | [Trigger.dev 幂等测试](https://github.com/triggerdotdev/trigger.dev/blob/33ff850594f22d5bb0303c45cc9a5be500c6e039/apps/webapp/test/engine/triggerTask.idempotency.test.ts)、[BullMQ 幂等任务](https://docs.bullmq.io/patterns/idempotent-jobs)                                                        | 用并发提交、重复投递和回写失败验证幂等。任务去重不能证明外部平台没有接收视频                   |
+| 批量提交与任务 | [Trigger.dev 幂等测试](https://github.com/triggerdotdev/trigger.dev/blob/33ff850594f22d5bb0303c45cc9a5be500c6e039/apps/webapp/test/engine/triggerTask.idempotency.test.ts)、[Temporal Workflow ID 复用](https://docs.temporal.io/workflow-execution/workflowid-runid)                                 | 用并发提交、重复投递和回写失败验证幂等。任务去重不能证明外部平台没有接收视频                   |
 
 ## 认证与平台接入
 
@@ -37,16 +37,16 @@
 
 管理端套餐可对照 [Zod 跨字段校验](https://zod.dev/api?id=refinements)与 [Drizzle 数据库约束](https://orm.drizzle.team/docs/indexes-constraints)。部分更新的并发校验见套餐接口。
 
-| 排查场景         | 优先参考                                                                                                          | 重点查看                                                                                                |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| 排期与发布       | [postiz-app]、[mixpost]、[BullMQ]、[Social Media Poster]                                                          | 延迟任务、Worker 并发、发布与令牌刷新任务的协调                                                         |
-| 事务 Outbox      | [Transaction Outbox]、[BullMQ]                                                                                    | 对照 [Tikhub 投递逻辑](../../apps/worker/src/outbox.ts)检查部分入队、租约到期、入队后回写失败与重复消费 |
-| 失败任务诊断     | [bull-board]、[BullMQ]                                                                                            | 任务状态、失败原因与重试记录                                                                            |
-| 视频探测与封面   | [Immich] 的[媒体处理服务](https://github.com/immich-app/immich/blob/main/server/src/services/media.service.ts)    | 视频流选择、缩略图提取、异常输入与资源清理                                                              |
-| S3 分片直传      | [uppy]、[Supabase Storage]                                                                                        | 浏览器重试、已上传分片核对、取消上传和过期预占回收                                                      |
-| 存储池与对象清理 | [Supabase Storage] 的[存储适配器](https://github.com/supabase/storage/blob/master/src/storage/backend/adapter.ts) | Range 读取、对象元数据、终止分片上传与删除失败处理                                                      |
+| 排查场景         | 优先参考                                                                                                          | 重点查看                                                                                                             |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| 排期与发布       | [postiz-app]、[mixpost]、[Temporal]、[Social Media Poster]                                                        | 延迟任务、Worker 并发、发布与令牌刷新任务的协调                                                                      |
+| 事务 Outbox      | [Transaction Outbox]、[Temporal]                                                                                  | 对照 [Tikhub 投递逻辑](../../apps/worker/src/temporal/dispatcher.ts)检查部分入队、租约到期、入队后回写失败与重复消费 |
+| 失败任务诊断     | [Temporal UI]、[Temporal]                                                                                         | 任务状态、失败原因与重试记录                                                                                         |
+| 视频探测与封面   | [Immich] 的[媒体处理服务](https://github.com/immich-app/immich/blob/main/server/src/services/media.service.ts)    | 视频流选择、缩略图提取、异常输入与资源清理                                                                           |
+| S3 分片直传      | [uppy]、[Supabase Storage]                                                                                        | 浏览器重试、已上传分片核对、取消上传和过期预占回收                                                                   |
+| 存储池与对象清理 | [Supabase Storage] 的[存储适配器](https://github.com/supabase/storage/blob/master/src/storage/backend/adapter.ts) | Range 读取、对象元数据、终止分片上传与删除失败处理                                                                   |
 
-- [Transaction Outbox] 的 Java 实现可用于研究事务提交后的恢复。Tikhub 按事务与队列边界处理重复投递。平台可能已接受视频时，按发布状态机转人工复核，禁止自动重发。
+- [Transaction Outbox] 的 Java 实现可用于研究事务提交后的恢复。Tikhub 按事务与 Temporal 投递边界处理重复投递。平台可能已接受视频时，按发布状态机转人工复核，禁止自动重发。
 - Tikhub 使用预签名 URL 直传，未接入 tus 服务端。[tus-node-server] 仅供研究续传偏移量校验。Worker 处理视频时保留流式或分片读取方式。
 
 ## 响应性能与缓存
@@ -66,10 +66,10 @@
 [可续传上传协议]: https://developers.google.com/youtube/v3/guides/using_resumable_upload_protocol
 [Google API Node.js Client]: https://github.com/googleapis/google-api-nodejs-client
 [Standard Webhooks]: https://github.com/standard-webhooks/standard-webhooks/blob/main/spec/standard-webhooks.md
-[BullMQ]: https://github.com/taskforcesh/bullmq
+[Temporal]: https://docs.temporal.io/develop/typescript/
+[Temporal UI]: https://docs.temporal.io/web-ui
 [Social Media Poster]: https://github.com/EbaAdisu/social-media-poster
 [Transaction Outbox]: https://github.com/gruelbox/transaction-outbox
-[bull-board]: https://github.com/felixmosh/bull-board
 [Immich]: https://github.com/immich-app/immich
 [uppy]: https://github.com/transloadit/uppy
 [Supabase Storage]: https://github.com/supabase/storage
