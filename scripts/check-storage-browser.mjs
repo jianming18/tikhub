@@ -1,7 +1,18 @@
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { browserTarget, signInMock } from "./browser-harness.mjs";
+import { browserAccount, browserTarget, signIn } from "./browser-harness.mjs";
+
+const r2 = {
+  accountId: process.env.TIKHUB_BROWSER_R2_ACCOUNT_ID,
+  bucket: process.env.TIKHUB_BROWSER_R2_BUCKET,
+  accessKeyId: process.env.TIKHUB_BROWSER_R2_ACCESS_KEY_ID,
+  secretAccessKey: process.env.TIKHUB_BROWSER_R2_SECRET_ACCESS_KEY,
+  analyticsToken: process.env.TIKHUB_BROWSER_R2_ANALYTICS_TOKEN,
+};
+assert.ok(
+  Object.values(r2).every(Boolean),
+  "Set TIKHUB_BROWSER_R2_ACCOUNT_ID, TIKHUB_BROWSER_R2_BUCKET, TIKHUB_BROWSER_R2_ACCESS_KEY_ID, TIKHUB_BROWSER_R2_SECRET_ACCESS_KEY and TIKHUB_BROWSER_R2_ANALYTICS_TOKEN to a real isolated Cloudflare R2 test bucket; without R2 credentials run admin.integration.test.ts, r2-preflight.test.ts and storage.integration.test.ts instead",
+);
 
 const { origin, launch } = browserTarget();
 const browser = await launch();
@@ -28,6 +39,31 @@ async function focused(locator) {
       }),
   );
 }
+const period = {
+  periodStart: new Date(Date.now() - 86400000).toISOString(),
+  periodEnd: new Date(Date.now() + 27 * 86400000).toISOString(),
+};
+function simulatedReport(bucket, token) {
+  const issue =
+    token === "denied"
+      ? "permission"
+      : bucket === "denied"
+        ? "permission"
+        : bucket === "cors-error"
+          ? "cors"
+          : bucket === "manual-period"
+            ? "billing"
+            : undefined;
+  if (!issue) return undefined;
+  const storage = issue === "cors";
+  return {
+    storage,
+    analytics: issue !== "permission",
+    cors: !storage ? "unknown" : "incomplete",
+    period: issue === "billing" ? null : period,
+    ...(issue === "cors" ? {} : { issue }),
+  };
+}
 async function run(locale) {
   const lang = locale === "zh-CN" ? "zh" : "en";
   const { Admin: admin } = await messages(lang);
@@ -40,7 +76,13 @@ async function run(locale) {
   page.setDefaultTimeout(15000);
   let pageErrors = 0;
   page.on("pageerror", () => pageErrors++);
-  await signInMock(page, origin, "alex@example.test");
+  await signIn(page, origin, browserAccount("admin"));
+  await page.route("**/api/admin/storage-nodes/preflight", async (route) => {
+    const body = route.request().postDataJSON();
+    const report = simulatedReport(body.bucket, body.analyticsToken);
+    if (!report) return route.continue();
+    await route.fulfill({ json: { ok: true, data: report } });
+  });
   const resume = Promise.withResolvers();
   await page.route(
     "**/api/admin/storage-nodes",
@@ -65,27 +107,27 @@ async function run(locale) {
   await submit.click();
   await dialog.locator('input[aria-invalid="true"]:focus').waitFor();
   const paste = dialog.getByLabel(t.paste, { exact: true });
-  const fake = randomBytes(16).toString("hex");
-  const bucket = `lab-${fake.slice(0, 8)}`;
-  await paste.evaluate((el, acct) => {
-    const data = new DataTransfer();
-    data.setData(
-      "text/plain",
-      [
-        "b".repeat(32),
-        "c".repeat(64),
-        `https://${acct}.r2.cloudflarestorage.com`,
-        `cfut_${"x".repeat(48)}`,
-      ].join("\n"),
-    );
-    el.dispatchEvent(
-      new ClipboardEvent("paste", {
-        clipboardData: data,
-        bubbles: true,
-        cancelable: true,
-      }),
-    );
-  }, fake);
+  const bucket = r2.bucket;
+  await paste.evaluate(
+    (el, text) => {
+      const data = new DataTransfer();
+      data.setData("text/plain", text);
+      el.dispatchEvent(
+        new ClipboardEvent("paste", {
+          clipboardData: data,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    },
+    [
+      r2.accountId,
+      r2.accessKeyId,
+      r2.secretAccessKey,
+      `https://${r2.accountId}.r2.cloudflarestorage.com`,
+      r2.analyticsToken,
+    ].join("\n"),
+  );
   assert.equal(await paste.inputValue(), "");
   const name = dialog.getByLabel(t.fields.bucket, { exact: false }).first();
   await name.fill("denied");
@@ -126,7 +168,7 @@ async function run(locale) {
   await token.fill("denied");
   await submit.click();
   await dialog.getByText(`${t.unchanged} ${t.analyticsFix}`).waitFor();
-  await token.fill("fixture-replacement-token");
+  await token.fill(r2.analyticsToken);
   await dialog.getByLabel(t.columns.state, { exact: true }).click();
   await page
     .getByRole("option", { name: t.nodeStatuses.readonly, exact: true })

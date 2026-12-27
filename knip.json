@@ -1,10 +1,21 @@
 {
   "$schema": "./node_modules/knip/schema.json",
   "workspaces": {
-    ".": { "ignoreBinaries": ["ffmpeg"] },
+    ".": {
+      "ignoreBinaries": [
+        "ffmpeg"
+      ],
+      "ignoreDependencies": [
+        "pg"
+      ]
+    },
     "apps/worker": {
-      "entry": ["src/healthcheck.ts"],
-      "ignoreBinaries": ["ffmpeg"]
+      "entry": [
+        "src/healthcheck.ts"
+      ],
+      "ignoreBinaries": [
+        "ffmpeg"
+      ]
     }
   }
 }

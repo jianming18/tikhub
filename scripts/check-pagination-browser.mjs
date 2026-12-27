@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
-import { browserTarget, signInMock } from "./browser-harness.mjs";
+import { browserAccount, browserTarget, signIn } from "./browser-harness.mjs";
 
 const { origin, launch } = browserTarget();
 const browser = await launch();
 try {
   const page = await browser.newPage({ locale: "zh-CN" });
   page.setDefaultTimeout(12000);
-  await signInMock(page, origin, "jamie@example.test");
+  await signIn(page, origin, browserAccount());
   const pagination = page.locator("[data-workspace-pagination]");
   async function turn(root, next = true) {
     const arrow = next ? "下一页" : "上一页";

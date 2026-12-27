@@ -36,8 +36,7 @@ pnpm dev
 
 打开 [本地站点](http://localhost:3000)。`pnpm dev` 只启动 Web。根据目标选择运行方式。
 
-- **预览界面**　开发环境未设置 `ENABLE_MOCK_AUTH_SWITCHER` 时默认启用 Mock。使用[预览账号](docs/development/local.md#认证与初装预览)登录，检查角色、空状态和交互。[示例封面](docs/development/local.md#本地预览封面)仅在本机提供。
-- **联调真实服务**　根目录的 [.env.example](.env.example) 将该开关设为 `false`。按[真实认证联调](docs/development/local.md#真实认证联调)配置 PostgreSQL、两个 Redis 实例和密钥，完成迁移与种子后重启 Web，访问 `/setup` 创建管理员。另开终端运行 `pnpm --filter @tikhub/worker dev` 处理异步任务。
+- **本地真实服务**　按[本地真实服务联调](docs/development/local.md#4-本地真实服务联调)配置 PostgreSQL、两个 Redis 实例和密钥，完成迁移与种子后启动 Web，访问 `/setup` 创建管理员。另开终端运行 `pnpm --filter @tikhub/worker dev` 处理异步任务。
 - **运行测试**　首次运行或清理构建产物后先[构建测试依赖](docs/development/local.md#构建与测试依赖)。媒体探测需要 ffprobe 和 FFmpeg。真实授权、发布、公网回调、对象存储和生产部署按[测试与验收入口](docs/verification/overview.md)单独验证。
 
 ## 技术栈与项目结构
@@ -77,7 +76,7 @@ docs/        只留代码推不出来的关键文档
 | 根目录                             | [AGENTS](AGENTS.md) · [DESIGN](DESIGN.md)                                                                                                                                                                       | 协作约定、安全底线与全站设计规范   |
 | [product](docs/product/)           | [产品功能范围](docs/product/features.md) · [平台权限与数据处理](docs/product/platform-data.md)                                                                                                                  | 产品边界与平台合规约束             |
 | [architecture](docs/architecture/) | [系统架构关键决策](docs/architecture/overview.md) · [平台接入与验收边界](docs/architecture/platform-integration.md)                                                                                             | 关键架构不变量与外部平台接入规则   |
-| [development](docs/development/)   | [本地开发指南](docs/development/local.md) · [环境变量与配置分层](docs/development/environment.md)                                                                                                               | 本地启动、Mock 与环境配置          |
+| [development](docs/development/)   | [本地开发指南](docs/development/local.md) · [环境变量与配置分层](docs/development/environment.md)                                                                                                               | 本地启动、真实服务与环境配置       |
 | [verification](docs/verification/) | [测试与验收入口](docs/verification/overview.md)                                                                                                                                                                 | 质量门禁命令、浏览器脚本与验收边界 |
 | [deployment](docs/deployment/)     | [生产部署与安装指南](docs/deployment/install.md) · [镜像分层与本地验收](docs/deployment/images.md) · [初装令牌与管理员创建](docs/deployment/setup.md) · [日常运维与故障排查指南](docs/deployment/operations.md) | 安装、初始化、升级与故障恢复       |
 | [references](docs/references/)     | [前端参考项目](docs/references/frontend.md) · [后端参考项目](docs/references/backend.md)                                                                                                                        | 外部参考项目索引                   |

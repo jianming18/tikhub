@@ -38,7 +38,7 @@
 | YouTube Data API        | `packages/platforms` 的 `dataApi`（`googleapis`）；仅可续传上传保留手写                | 手写 `fetch` 调 Data API                                            |
 | 调度配置合并            | `@tikhub/shared` 的 `resolveScheduler`                                                 | Web、Worker 各自合并环境变量与库中配置                              |
 | 图表                    | `apps/web/src/components/shadcn/chart.tsx`（基于 `recharts`）                          | 再包一层只改属性名的外壳                                            |
-| 浏览器验收脚本          | `scripts/browser-harness.mjs` 的 `browserTarget`、`signInMock`                         | 复制脚本开头样板                                                    |
+| 浏览器验收脚本          | `scripts/browser-harness.mjs` 的 `browserTarget`、`browserAccount`、`signIn`           | 复制脚本开头样板                                                    |
 | 环境变量                | 各包 `env.ts` / `apps/web/src/lib/config.ts`                                           | 散读 `process.env`（`noProcessEnv` 会报错）                         |
 | 顶栏插槽响应式判断      | `apps/web/src/lib/workspace-hooks.ts` 的 `DESKTOP_TOOLBAR_QUERY`、`useMediaQueryState` | 在 `ToolbarSlot` 页面使用默认 `false` 的 `useMediaQuery`            |
 
@@ -53,7 +53,7 @@
 - **密钥安全**：平台令牌/密钥、R2 凭据、OpenAI API Key、SMTP 密码等经 AES-256-GCM（独立随机 IV、`v1:` 前缀）加密落库，主密钥只经环境变量注入。管理页已保存密钥只可覆写，永不回显明文。
 - **事务、限额与幂等**：限额（连接账号数、每日发布数、存储容量、单文件大小）在事务行锁内校验并原子预占；任务投递经事务 Outbox 与 BullMQ 保证幂等。
 - **发布安全**：发布结果不明必须转 `manual_review` 人工复核，禁止自动重发。
-- **生产禁 Mock**：角色切换与假数据仅限启用 Mock 的开发预览，严禁进入生产。
+- **禁止 Mock 进入运行路径**：应用运行路径不得包含 Mock 开关、假数据、模拟登录或模拟接口；仅保留自动化测试专用的隔离数据与故障模拟，且不得被非测试运行代码导入。
 
 ## 质量验收与交付
 
