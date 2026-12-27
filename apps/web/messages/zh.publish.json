@@ -65,7 +65,6 @@
   "uploadProgress": "{progress, number}%",
   "cancelUpload": "取消上传",
   "uploadCancelled": "上传已取消。",
-  "simulateUploadFailure": "模拟下次上传失败",
   "reuse": "复用已就绪的视频",
   "mediaQuota": "存储空间 {used} / {limit} · 单文件上限 {fileLimit}",
   "mediaRequired": "请上传或选择视频。",

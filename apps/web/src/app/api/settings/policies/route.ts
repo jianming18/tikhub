@@ -5,9 +5,8 @@ import {
   userRoleSchema,
 } from "@tikhub/shared";
 import { eq } from "drizzle-orm";
-import { mockEnabled } from "@/lib/config";
 import { webDb } from "@/server/database";
-import { ApiFailure, errorJson, parseJsonBody } from "@/server/http";
+import { ApiFailure, parseJsonBody } from "@/server/http";
 import {
   currentPolicyRecord,
   needsPolicyConsent,
@@ -16,8 +15,6 @@ import { lockUser } from "@/server/quota";
 import { userRoute } from "@/server/user-route";
 
 export function POST(request: Request) {
-  if (mockEnabled)
-    return errorJson(ERROR_CODES.NOT_FOUND, "Resource not found");
   return userRoute(
     request,
     async ({ id }) => {

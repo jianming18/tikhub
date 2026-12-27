@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { browserTarget, signInMock } from "./browser-harness.mjs";
+import { browserAccount, browserTarget, signIn } from "./browser-harness.mjs";
 
 const { origin, launch } = browserTarget();
 const browser = await launch();
@@ -14,7 +14,7 @@ try {
   page.setDefaultTimeout(12000);
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await signInMock(page, origin, "jamie@example.test");
+  await signIn(page, origin, browserAccount());
   await page.goto(`${origin}/overview`);
   await page.getByRole("link", { name: "个人设置" }).tap();
   const name = page.getByLabel("显示名称");

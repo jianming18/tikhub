@@ -1,6 +1,6 @@
 # 初装令牌与管理员创建
 
-适用于[安装器](../../deploy/install.sh)管理的 Compose 部署。本地用[真实认证联调配置](../development/local.md#真实认证联调)，Mock 使用[预览令牌](../development/local.md#认证与初装预览)。
+适用于[安装器](../../deploy/install.sh)管理的 Compose 部署。本地用[本地真实服务联调](../development/local.md#4-本地真实服务联调)配置。
 
 ## 获取令牌
 

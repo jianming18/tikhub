@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { once } from "node:events";
+import { createServer } from "node:http";
 import {
   adminAuditLogs,
   createDb,
@@ -6,6 +8,7 @@ import {
   jobs,
   jobType,
   mediaFiles,
+  publishBatches,
   publishKey,
   publishRecords,
   quotaTiers,
@@ -24,6 +27,7 @@ import {
   publishStatusSchema,
   uploadScopes,
 } from "@tikhub/shared";
+import { encryptSecret } from "@tikhub/shared/server";
 import { eq, inArray, sql } from "drizzle-orm";
 import { NextRequest } from "next/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -32,6 +36,9 @@ import { POST as cancel } from "@/app/api/publish/[id]/cancel/route";
 import { POST as retry } from "@/app/api/publish/[id]/retry/route";
 import { PATCH as reschedule } from "@/app/api/publish/[id]/route";
 import { GET as calendar } from "@/app/api/publish/calendar/route";
+import { POST as completeCoverRoute } from "@/app/api/publish/covers/complete/route";
+import { POST as reserveCoverRoute } from "@/app/api/publish/covers/presign/route";
+import { GET as exportRoute } from "@/app/api/publish/export/route";
 import { POST as publishNow } from "@/app/api/publish/route";
 import { claim } from "../../../worker/src/queue";
 import { webDb } from "./database";
@@ -45,7 +52,6 @@ import { changePublication, listPublications } from "./publishing";
 import { lockUser, publishUsage } from "./quota";
 
 vi.mock("./database", () => ({ webDb: vi.fn() }));
-vi.mock("@/lib/config", () => ({ mockEnabled: false }));
 vi.mock("./auth-guard", () => import("./test-user"));
 
 const state = publishStatusSchema.enum;
@@ -341,6 +347,241 @@ describe.runIf(Boolean(databaseUrl))(
       }
     });
     creatorCases(db, owner, other, media[0], account);
+
+    it("reserves and completes publish covers through the route handlers", async () => {
+      const objects = new Map<string, { bytes: Buffer; type: string }>();
+      const endpoint = createServer((request, response) => {
+        const path = new URL(request.url ?? "/", "http://localhost").pathname;
+        if (request.method === "DELETE") {
+          objects.delete(path);
+          response.writeHead(204).end();
+          return;
+        }
+        const object = objects.get(path);
+        if (
+          !object ||
+          (request.method !== "GET" && request.method !== "HEAD")
+        ) {
+          response.writeHead(404).end();
+          return;
+        }
+        const range = /^bytes=(\d+)-(\d*)$/.exec(request.headers.range ?? "");
+        if (range) {
+          const start = Number(range[1]);
+          const end = range[2] ? Number(range[2]) : object.bytes.length - 1;
+          const slice = object.bytes.subarray(start, end + 1);
+          response.writeHead(206, {
+            "Content-Length": slice.length,
+            "Content-Type": object.type,
+            "Content-Range": `bytes ${start}-${end}/${object.bytes.length}`,
+          });
+          response.end(request.method === "GET" ? slice : undefined);
+          return;
+        }
+        response.writeHead(200, {
+          "Content-Length": object.bytes.length,
+          "Content-Type": object.type,
+        });
+        response.end(request.method === "GET" ? object.bytes : undefined);
+      });
+      endpoint.listen(0, "127.0.0.1");
+      await once(endpoint, "listening");
+      const address = endpoint.address();
+      if (!address || typeof address === "string")
+        throw new Error("Missing S3 fixture");
+      const coverOwner = id("cover-owner");
+      const coverTier = id("cover-tier");
+      const coverNode = id("cover-node");
+      const coverVideo = id("cover-video");
+      const jpeg = Buffer.from(
+        "ffd8ffc0000b080001000201011100ffda0008010100003f0001ffd9",
+        "hex",
+      );
+      const coverIds: string[] = [];
+      await db.insert(quotaTiers).values({
+        id: coverTier,
+        name: coverTier,
+        maxAccounts: 8,
+        maxDailyPublishes: 10,
+        maxStorageBytes: 1000n,
+        maxFileSizeBytes: 100n,
+      });
+      await db.insert(users).values({
+        id: coverOwner,
+        name: coverOwner,
+        email: `${coverOwner}@example.test`,
+        tierId: coverTier,
+      });
+      await db.insert(storageNodes).values({
+        id: coverNode,
+        name: coverNode,
+        ...r2Fixture(`http://127.0.0.1:${address.port}`, "covers"),
+        accessKeyEncrypted: encryptSecret(
+          "fixture-access",
+          process.env.ENCRYPTION_MASTER_KEY ?? "",
+        ),
+        secretKeyEncrypted: encryptSecret(
+          "fixture-secret",
+          process.env.ENCRYPTION_MASTER_KEY ?? "",
+        ),
+        capacityLimitBytes: 1000n,
+      });
+      await db.insert(mediaFiles).values({
+        id: coverVideo,
+        userId: coverOwner,
+        storageNodeId: coverNode,
+        objectKey: coverVideo,
+        originalFilename: "cover.mp4",
+        sizeBytes: 1n,
+        mimeType: "video/mp4",
+        status: mediaFileStatusSchema.enum.ready,
+      });
+      const presign = (actor?: string) =>
+        reserveCoverRoute(
+          new Request("http://localhost/api/publish/covers/presign", {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              ...(actor ? { "x-test-user": actor } : {}),
+            },
+            body: JSON.stringify({
+              mediaFileId: coverVideo,
+              mimeType: "image/jpeg",
+              sizeBytes: jpeg.length,
+            }),
+          }),
+        );
+      const complete = (actor: string | undefined, coverFileId: string) =>
+        completeCoverRoute(
+          new Request("http://localhost/api/publish/covers/complete", {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              ...(actor ? { "x-test-user": actor } : {}),
+            },
+            body: JSON.stringify({ coverFileId }),
+          }),
+        );
+      try {
+        expect((await presign()).status).toBe(401);
+        const reserved = await presign(coverOwner);
+        expect(reserved.status).toBe(200);
+        const { data } = await reserved.json();
+        expect(data.coverFileId).toBeTruthy();
+        expect(data.uploadUrl).toContain("http://127.0.0.1:");
+        coverIds.push(data.coverFileId);
+        const path = new URL(data.uploadUrl).pathname;
+        objects.set(path, { bytes: jpeg, type: "image/jpeg" });
+        expect((await complete(undefined, data.coverFileId)).status).toBe(401);
+        expect((await complete(other, data.coverFileId)).status).toBe(404);
+        const done = await complete(coverOwner, data.coverFileId);
+        expect(done.status).toBe(200);
+        expect((await done.json()).data).toEqual({
+          coverFileId: data.coverFileId,
+        });
+        const [row] = await db
+          .select()
+          .from(mediaFiles)
+          .where(eq(mediaFiles.id, data.coverFileId));
+        expect(row).toMatchObject({
+          coverForId: coverVideo,
+          status: mediaFileStatusSchema.enum.ready,
+          mimeType: "image/jpeg",
+        });
+      } finally {
+        endpoint.close();
+        await db
+          .delete(mediaFiles)
+          .where(inArray(mediaFiles.id, [coverVideo, ...coverIds]));
+        await db.delete(storageNodes).where(eq(storageNodes.id, coverNode));
+        await db.delete(users).where(eq(users.id, coverOwner));
+        await db.delete(quotaTiers).where(eq(quotaTiers.id, coverTier));
+      }
+    });
+
+    it("exports only history targets from mixed batches and keeps drafts out of history", async () => {
+      vi.stubEnv("DATABASE_URL", databaseUrl ?? "");
+      vi.stubEnv("BETTER_AUTH_URL", "http://localhost");
+      const mixedBatch = id("mixed-batch");
+      const mixedIds = [
+        id("mixed-queued"),
+        id("mixed-cancelled"),
+        id("mixed-draft"),
+      ];
+      const statuses = [state.queued, state.cancelled, state.draft];
+      await db.insert(publishBatches).values({ id: mixedBatch, userId: owner });
+      await db.insert(publishRecords).values(
+        mixedIds.map((recordId, index) => ({
+          id: recordId,
+          userId: owner,
+          batchId: mixedBatch,
+          socialAccountId: accounts[index],
+          mediaFileId: media[0],
+          platform: platformSchema.enum.youtube,
+          status: statuses[index],
+          title: recordId,
+          scheduledAt:
+            statuses[index] === state.draft
+              ? null
+              : new Date(`${year}-12-01T12:00:00Z`),
+          quotaDate: statuses[index] === state.draft ? null : `${year}-12-01`,
+        })),
+      );
+      try {
+        const history = await listPublications(owner, {
+          page: 1,
+          pageSize: 100,
+          groupBy: "batch",
+        });
+        expect(
+          history.items.filter((row) => row.batchId === mixedBatch),
+        ).toHaveLength(2);
+        expect(history.items.every((row) => row.status !== state.draft)).toBe(
+          true,
+        );
+        const response = await exportRoute(
+          new Request("http://localhost/api/publish/export", {
+            headers: { "x-test-user": owner },
+          }),
+        );
+        expect(response.status).toBe(200);
+        const lines = (await response.text()).trimEnd().split("\r\n");
+        const exported = lines.slice(1).map((line) => line.split(",")[0]);
+        expect(exported).toEqual(
+          expect.arrayContaining([mixedIds[0], mixedIds[1]]),
+        );
+        expect(exported).not.toContain(mixedIds[2]);
+        expect(exported.sort()).toEqual(
+          history.items.map((row) => row.id).sort(),
+        );
+        const drafts = await listPublications(owner, {
+          page: 1,
+          pageSize: 100,
+          status: state.draft,
+        });
+        expect(drafts.items).toContainEqual(
+          expect.objectContaining({ id: mixedIds[2] }),
+        );
+        const invalid = await exportRoute(
+          new Request(
+            `http://localhost/api/publish/export?status=${state.draft}`,
+            { headers: { "x-test-user": owner } },
+          ),
+        );
+        expect(invalid.status).toBe(400);
+        expect((await invalid.json()).error.code).toBe(
+          ERROR_CODES.VALIDATION_ERROR,
+        );
+      } finally {
+        vi.unstubAllEnvs();
+        await db
+          .delete(publishRecords)
+          .where(inArray(publishRecords.id, mixedIds));
+        await db
+          .delete(publishBatches)
+          .where(eq(publishBatches.id, mixedBatch));
+      }
+    });
 
     function target(
       index: number,

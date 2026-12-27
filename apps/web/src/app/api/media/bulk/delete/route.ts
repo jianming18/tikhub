@@ -1,5 +1,4 @@
 import { bulkDeleteSchema, type ErrorCode } from "@tikhub/shared";
-import { mockDeleteMediaBatch } from "@/mocks/media-governance";
 import { governanceMutation } from "@/server/governance-route";
 import { responseStatuses } from "@/server/http";
 import { deleteMediaBatch } from "@/server/media-organization";
@@ -29,10 +28,5 @@ export const POST = governanceMutation(
     const data = await deleteMediaBatch(owner, input);
     await logFailures(data.results);
     return data;
-  },
-  async (owner, input) => {
-    const result = mockDeleteMediaBatch(owner, input);
-    if (result.ok) await logFailures(result.data.results);
-    return result;
   },
 );

@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
-import { browserTarget, signInMock } from "./browser-harness.mjs";
+import { browserAccount, browserTarget, signIn } from "./browser-harness.mjs";
 
 const { origin, launch } = browserTarget();
 const browser = await launch();
 try {
   const page = await browser.newPage({ locale: "zh-CN" });
   page.setDefaultTimeout(15000);
-  await signInMock(page, origin, "jamie@example.test");
+  await signIn(page, origin, browserAccount());
+  const username = process.env.TIKHUB_BROWSER_ACCOUNT_USERNAME ?? "jamieframes";
   let failAccounts = true;
   const writes = [];
   page.on("request", (request) => {
@@ -32,7 +33,7 @@ try {
   await page.reload();
   await page.locator("[data-accounts]").waitFor();
   assert.equal(await page.getByRole("tab", { name: "批量发布" }).count(), 0);
-  const account = page.getByRole("button", { name: /@jamieframes/ });
+  const account = page.getByRole("button", { name: `@${username}` });
   await account.waitFor();
   await account.focus();
   await page.keyboard.press("Space");

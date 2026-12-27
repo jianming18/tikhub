@@ -17,13 +17,13 @@ docker run --rm -p 127.0.0.1:6379:6379 redis:8.2.3-alpine redis-server --appendo
 docker run --rm -p 127.0.0.1:6380:6379 redis:8.2.3-alpine redis-server --save "" --maxmemory 256mb --maxmemory-policy allkeys-lfu
 ```
 
-环境变量统一经配置模块使用 Zod 校验后导出，**严禁在业务代码中散读 `process.env`**。数据库命令读取进程环境和仓库根目录的 `.env`，进程已设置的变量优先，只要求 `DATABASE_URL`。可参照 [环境变量样例](../../.env.example)。Web 在真实认证模式下读取并校验启动配置，Worker 启动时使用独立的 [workerEnvSchema](../../packages/shared/src/server/env.ts) 校验。开发环境 Mock 开关在 Web 启动时读取。
+环境变量统一经配置模块使用 Zod 校验后导出，**严禁在业务代码中散读 `process.env`**。数据库命令读取进程环境和仓库根目录的 `.env`，进程已设置的变量优先，只要求 `DATABASE_URL`。可参照 [环境变量样例](../../.env.example)。Web 读取并校验启动配置，Worker 启动时使用独立的 [workerEnvSchema](../../packages/shared/src/server/env.ts) 校验。
 
 Web 可选 `TRUST_CADDY_CLIENT_IP` 为 `true` 或 `false`，默认关闭。仅当 Web 只允许受信 Caddy 访问且代理会覆写 `X-Tikhub-Client-IP` 时启用。直接启动 Web 时保持关闭，仍执行全站与身份限流。
 
 ## 启动期环境变量清单
 
-除上述两个 Redis 地址外，下表的必填项以真实模式 Web 为准。Worker 另需 `DATABASE_URL` 和 `ENCRYPTION_MASTER_KEY`，可选 `BETTER_AUTH_URL`。Web 和 Worker 都校验三项并发配置，取值范围为 1 至 100。
+除上述两个 Redis 地址外，下表的必填项以 Web 为准。Worker 另需 `DATABASE_URL` 和 `ENCRYPTION_MASTER_KEY`，可选 `BETTER_AUTH_URL`。Web 和 Worker 都校验三项并发配置，取值范围为 1 至 100。
 
 | 变量名                       | 必填 | 说明                                                                                          |
 | :--------------------------- | :--- | :-------------------------------------------------------------------------------------------- |
@@ -37,7 +37,6 @@ Web 可选 `TRUST_CADDY_CLIENT_IP` 为 `true` 或 `false`，默认关闭。仅�
 | `YOUTUBE_WEBHOOK_MODE`       | 否   | YouTube 推送，默认 `off`，可设为 `observe` 或 `recheck`                                       |
 | `TIKTOK_WEBHOOK_MODE`        | 否   | Web 的 TikTok 发布回调模式，默认 `observe`，可设为 `recheck`                                  |
 | `CADDY_ADMIN_URL`            | 否   | Caddy Admin API 内网地址（本地无 Caddy 时可留空，管理页域名同步返回未配置提示）               |
-| `ENABLE_MOCK_AUTH_SWITCHER`  | 否   | 仅 `development` 生效，默认 `true`。设为 `false` 可关闭开发角色切换器、Mock 会话及接口        |
 | `WORKER_PUBLISH_CONCURRENCY` | 否   | Worker 发布任务并发兜底默认值（默认 `3`，优先读取 PostgreSQL 运行期配置）                     |
 | `WORKER_MEDIA_CONCURRENCY`   | 否   | Worker 媒体探测并发数，默认 1。仅启动时读取，部署镜像见 [Dockerfile](../../deploy/Dockerfile) |
 | `WORKER_SYNC_CONCURRENCY`    | 否   | Worker 数据同步并发兜底默认值（默认 `5`，优先读取 PostgreSQL 运行期配置）                     |

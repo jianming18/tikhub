@@ -73,7 +73,7 @@ export function AccountsWorkspace({
   initialAccount?: string;
   authorizationError?: ErrorCode;
 }) {
-  const { mock, profile, profileError, retryProfile, role } = useDevSession();
+  const { profile, profileError, retryProfile, role } = useDevSession();
   const isAdmin = role === userRoleSchema.enum.admin;
   const t = useTranslations("Accounts");
   const common = useTranslations("Business");
@@ -194,32 +194,22 @@ export function AccountsWorkspace({
     accountId?: string;
   }) {
     setRequest(undefined);
-    if (!mock) {
-      void action.run(async () => {
-        const key = accountId ?? platform;
-        setBusy(key);
-        setErrorScope(key);
-        try {
-          const query = new URLSearchParams(accountId ? { accountId } : {});
-          const { authorizeUrl } = await workspaceRequest(
-            `/api/accounts/oauth/${platform}/start?${query}`,
-            oauthStartResponseSchema,
-            { headers: { accept: "application/json" } },
-          );
-          window.location.assign(authorizeUrl);
-        } finally {
-          setBusy(undefined);
-        }
-      });
-      return;
-    }
-    mutate(accountId ?? platform, accountId ? "authorized" : "bound", () =>
-      workspaceRequest(
-        `/api/accounts/oauth/${platform}/start`,
-        socialAccountSchema,
-        jsonMutation("POST", { accountId }),
-      ),
-    );
+    void action.run(async () => {
+      const key = accountId ?? platform;
+      setBusy(key);
+      setErrorScope(key);
+      try {
+        const query = new URLSearchParams(accountId ? { accountId } : {});
+        const { authorizeUrl } = await workspaceRequest(
+          `/api/accounts/oauth/${platform}/start?${query}`,
+          oauthStartResponseSchema,
+          { headers: { accept: "application/json" } },
+        );
+        window.location.assign(authorizeUrl);
+      } finally {
+        setBusy(undefined);
+      }
+    });
   }
 
   const tools = (
@@ -435,7 +425,7 @@ export function AccountsWorkspace({
                 )
               }
               onSync={(account) =>
-                mutate(account.id, mock ? "synced" : "syncQueued", () =>
+                mutate(account.id, "syncQueued", () =>
                   workspaceRequest(
                     `/api/accounts/${account.id}/sync`,
                     socialAccountSchema,
@@ -521,7 +511,6 @@ export function AccountsWorkspace({
       <AccountActionDialogs
         request={request}
         remove={remove}
-        mock={mock}
         pending={action.pending}
         error={action.error}
         onCloseRequest={() => setRequest(undefined)}

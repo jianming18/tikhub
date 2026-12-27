@@ -1,6 +1,4 @@
-import { ERROR_CODES } from "@tikhub/shared";
-import { mockEnabled } from "@/lib/config";
-import { errorJson, handleApiError } from "@/server/http";
+import { handleApiError } from "@/server/http";
 import { webLogger } from "@/server/log";
 import { youtubeCallback } from "@/server/youtube/callback";
 
@@ -8,8 +6,6 @@ async function handle(
   request: Request,
   context: { params: Promise<{ callbackId: string }> },
 ) {
-  if (mockEnabled)
-    return errorJson(ERROR_CODES.FORBIDDEN, "Webhook unavailable", 403);
   try {
     const { callbackId } = await context.params;
     const challenge = await youtubeCallback(request, callbackId);

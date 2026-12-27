@@ -12,6 +12,7 @@
     "typecheck": "pnpm -r run typecheck",
     "lint": "biome check .",
     "test": "vitest run",
+    "test:browser:fixtures": "node scripts/browser-fixtures.mjs",
     "test:csp:browser": "node scripts/check-csp-browser.mjs",
     "test:settings:browser": "node scripts/check-settings-browser.mjs",
     "test:storage:browser": "node scripts/check-storage-browser.mjs",

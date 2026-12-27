@@ -12,7 +12,6 @@ import {
 } from "@tikhub/shared";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { cache } from "react";
-import { mockEnabled } from "@/lib/config";
 import { tourAuditChanges, writeAdminAudit } from "./admin/audit";
 import { webDb } from "./database";
 import { ApiFailure } from "./http";
@@ -27,7 +26,6 @@ import {
 
 const key = "public_tour";
 export async function getTour(): Promise<Tour> {
-  if (mockEnabled) return (await import("@/mocks/tour")).getMockTour();
   const [row] = await webDb()
     .select()
     .from(systemSettings)
@@ -82,7 +80,7 @@ export function checkTourBytes(mime: string, bytes: Uint8Array) {
     return;
   throw invalidUpload();
 }
-export function tourConflict(): never {
+function tourConflict(): never {
   throw new ApiFailure(
     ERROR_CODES.SITE_SETTINGS_CONFLICT,
     "Site preview changed",

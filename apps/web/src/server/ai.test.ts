@@ -30,24 +30,10 @@ const { requireOwnedBatch, readTarget } = vi.hoisted(() => ({
   requireOwnedBatch: vi.fn(),
   readTarget: vi.fn(),
 }));
-vi.mock("@/mocks/ai-candidates", () => ({
-  mockCandidates: vi.fn(),
-  mockDraftCandidates: vi.fn(),
-}));
 vi.mock("./publish-submit", () => ({ requireOwnedBatch }));
 vi.mock("./publish-target-data", async (load) => ({
   ...(await load<typeof import("./publish-target-data")>()),
   readTarget,
-}));
-vi.mock("@/lib/config", () => ({ mockEnabled: false }));
-vi.mock("@/mocks/admin-settings", () => ({
-  testAiSettings: vi.fn(),
-  mockAiModels: vi.fn(),
-}));
-vi.mock("@/mocks/ai-actions", () => ({ generateCopy: vi.fn() }));
-vi.mock("@/mocks/route", () => ({
-  mockAdminMutation: vi.fn(),
-  mockMutation: vi.fn(),
 }));
 vi.mock("./database", () => ({ readSetting, webDb: vi.fn() }));
 vi.mock("./env", () => ({

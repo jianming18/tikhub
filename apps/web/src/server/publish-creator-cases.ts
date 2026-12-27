@@ -14,6 +14,7 @@ import {
 import { encryptSecret } from "@tikhub/shared/server";
 import { eq } from "drizzle-orm";
 import { expect, it, vi } from "vitest";
+import { GET as creatorInfoRoute } from "@/app/api/accounts/[id]/creator-info/route";
 import * as env from "./env";
 import { creatorFor } from "./publish-creator";
 import { publish } from "./publish-submit";
@@ -47,10 +48,7 @@ export function creatorCases(
           max_video_post_duration_sec: 20,
         },
       });
-    const send = vi
-      .fn()
-      .mockResolvedValueOnce(creator("PUBLIC_TO_EVERYONE"))
-      .mockResolvedValueOnce(creator("SELF_ONLY"));
+    const send = vi.fn();
     vi.stubGlobal("fetch", send);
     try {
       await db.insert(socialAccounts).values({
@@ -67,6 +65,33 @@ export function creatorCases(
         code: ERROR_CODES.NOT_FOUND,
       });
       expect(send).not.toHaveBeenCalled();
+      const route = (actor?: string) =>
+        creatorInfoRoute(
+          new Request(
+            `http://localhost/api/accounts/${socialAccountId}/creator-info`,
+            { headers: actor ? { "x-test-user": actor } : undefined },
+          ),
+          { params: Promise.resolve({ id: socialAccountId }) },
+        );
+      expect((await route()).status).toBe(401);
+      expect((await route(other)).status).toBe(404);
+      expect(send).not.toHaveBeenCalled();
+      send.mockResolvedValueOnce(creator("PUBLIC_TO_EVERYONE"));
+      const response = await route(owner);
+      expect(response.status).toBe(200);
+      expect((await response.json()).data).toMatchObject({
+        nickname: "Creator",
+        visibility: ["public"],
+        commentDisabled: false,
+        duetDisabled: true,
+        stitchDisabled: true,
+        maxDurationSeconds: 20,
+      });
+      expect(send).toHaveBeenCalledTimes(1);
+      send.mockReset();
+      send
+        .mockResolvedValueOnce(creator("PUBLIC_TO_EVERYONE"))
+        .mockResolvedValueOnce(creator("SELF_ONLY"));
       await db
         .update(mediaFiles)
         .set({ durationSeconds: 5 })
@@ -118,7 +143,7 @@ export function creatorCases(
         .from(platformRequests)
         .where(eq(platformRequests.socialAccountId, socialAccountId));
       expect(samples.map((s) => s.endpoint)).toEqual(
-        Array(2).fill(platformEndpointSchema.enum.creator_info),
+        Array(3).fill(platformEndpointSchema.enum.creator_info),
       );
       expect(JSON.stringify(samples)).not.toContain("local-fixture");
     } finally {

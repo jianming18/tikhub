@@ -7,8 +7,6 @@
     "navigation": "工作台导航",
     "collapseSidebar": "收起侧栏",
     "expandSidebar": "展开侧栏",
-    "devRole": "模拟角色 · {role}",
-    "switchRole": "切换为{role}",
     "roles": {
       "admin": "管理员",
       "user": "普通用户"
@@ -104,13 +102,6 @@
     },
     "newPasswordHint": "请输入新密码，并再次输入以确认。",
     "requestAnother": "重新申请重置链接",
-    "previewControls": "Mock 环境设置",
-    "flags": {
-      "initialized": "系统已初始化",
-      "registrationEnabled": "开放注册",
-      "smtpEnabled": "启用 SMTP"
-    },
-    "updateFailed": "Mock 设置更新失败，请重试。",
     "requestFailed": "请求未能完成，请重试。",
     "retry": "重试",
     "loading": "加载中",
@@ -122,10 +113,7 @@
     "registerLink": "注册账号",
     "backToLogin": "返回登录",
     "smtpDisabledHint": "密码重置邮件服务未启用，请联系管理员。",
-    "registrationSmtpHint": "预览环境会模拟邮箱验证。",
     "registered": "账号已创建，现在可以登录。",
-    "registeredWithSmtp": "账号已创建，邮箱验证已模拟。现在可以登录预览环境。",
-    "resetRequested": "若该邮箱已注册，系统将发送重置链接。预览环境仅模拟发送。",
     "fields": {
       "email": "邮箱",
       "name": "显示名称",
@@ -233,7 +221,6 @@
     "errorTitle": "总览加载失败",
     "signInRequired": "登录后可查看账号数据。",
     "signIn": "登录",
-    "unavailable": "总览数据仅在开发预览中可用。",
     "syncState": {
       "reauthorize": "{count} 个需重新授权",
       "paused": "{count} 个停用",
@@ -247,7 +234,6 @@
     "discard": "放弃修改",
     "featureState": "{state, select, pending {未保存} active {生效中} other {未启用}}",
     "exportCsv": "导出 CSV",
-    "unavailable": "工作台预览仅在开发环境可用。",
     "loading": "正在加载",
     "retry": "重试",
     "back": "返回",

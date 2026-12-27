@@ -1,6 +1,6 @@
 import { ERROR_CODES } from "@tikhub/shared";
 import { type NextRequest, NextResponse } from "next/server";
-import { mockEnabled, production } from "@/lib/config";
+import { production } from "@/lib/config";
 import { requireAdmin } from "@/server/auth-guard";
 import { ApiFailure } from "@/server/http";
 import { pagePolicies } from "@/server/security-headers.mjs";
@@ -25,7 +25,7 @@ export async function proxy(request: NextRequest) {
     responseHeaders.set("Content-Security-Policy-Report-Only", observation);
   }
   let status: number | undefined;
-  if (!mockEnabled && request.nextUrl.pathname === "/admin") {
+  if (request.nextUrl.pathname === "/admin") {
     try {
       await requireAdmin(request.headers);
     } catch (error) {

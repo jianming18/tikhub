@@ -5,7 +5,7 @@ import { requireAdmin } from "@/server/auth-guard";
 import { ApiFailure } from "@/server/http";
 import { proxy } from "./proxy";
 
-vi.mock("@/lib/config", () => ({ mockEnabled: false, production: true }));
+vi.mock("@/lib/config", () => ({ production: true }));
 vi.mock("@/server/auth-guard", () => ({ requireAdmin: vi.fn() }));
 
 it.each(["/login", "/admin"])(

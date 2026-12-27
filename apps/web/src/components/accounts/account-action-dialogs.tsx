@@ -16,7 +16,6 @@ import { BusinessError } from "@/components/workspace/workspace-ui";
 export function AccountActionDialogs({
   request,
   remove,
-  mock,
   pending,
   error,
   onCloseRequest,
@@ -26,7 +25,6 @@ export function AccountActionDialogs({
 }: {
   request?: { platform: Platform; accountId?: string };
   remove?: SocialAccount;
-  mock: boolean;
   pending: boolean;
   error?: ComponentProps<typeof BusinessError>["error"];
   onCloseRequest: () => void;
@@ -99,7 +97,7 @@ export function AccountActionDialogs({
               })}
             </p>
           )}
-          {remove?.platform === platformSchema.enum.youtube && !mock && (
+          {remove?.platform === platformSchema.enum.youtube && (
             <p className="m-0 text-sm">{t("youtubeRevocation")}</p>
           )}
           <BusinessError error={error} />

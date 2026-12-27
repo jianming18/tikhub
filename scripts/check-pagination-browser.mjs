@@ -1,26 +1,38 @@
 import assert from "node:assert/strict";
-import { browserTarget, signInMock } from "./browser-harness.mjs";
+import { browserAccount, browserTarget, signIn } from "./browser-harness.mjs";
 
 const { origin, launch } = browserTarget();
 const browser = await launch();
 try {
   const page = await browser.newPage({ locale: "zh-CN" });
   page.setDefaultTimeout(12000);
-  await signInMock(page, origin, "jamie@example.test");
+  await signIn(page, origin, browserAccount());
   const pagination = page.locator("[data-workspace-pagination]");
-  async function turn(root, next = true) {
+  async function step(root, next = true) {
     const arrow = next ? "下一页" : "上一页";
-    const current = `第 ${next ? 2 : 1} 页`;
     const button = root.getByRole("button", { name: arrow, exact: true });
+    const active = root.locator('[aria-current="page"]');
+    const before = await active.getAttribute("aria-label");
     await button.focus();
     await page.keyboard.press("Enter");
-    const active = root.getByRole("button", { name: current, exact: true });
-    await root.locator('[aria-current="page"]:focus').waitFor();
-    assert(await active.evaluate((el) => el === document.activeElement));
-    assert(await button.isDisabled());
-    const snapshot = await root.ariaSnapshot();
-    assert(snapshot.includes(`button "${arrow}" [disabled]`), snapshot);
-    assert(snapshot.includes(`button "${current}"`), snapshot);
+    await page.waitForFunction((previous) => {
+      const current = document.querySelector(
+        "[data-workspace-pagination] [aria-current='page']",
+      );
+      return current && current.getAttribute("aria-label") !== previous;
+    }, before);
+    const disabled = await button.isDisabled();
+    if (disabled) {
+      await page.waitForFunction(
+        () => document.activeElement?.getAttribute("aria-current") === "page",
+      );
+      assert(await active.evaluate((el) => el === document.activeElement));
+      const label = await active.getAttribute("aria-label");
+      const snapshot = await root.ariaSnapshot();
+      assert(snapshot.includes(`button "${arrow}" [disabled]`), snapshot);
+      assert(snapshot.includes(`button "${label}"`), snapshot);
+    }
+    return disabled;
   }
   let mode = "error";
   await page.route("**/api/overview/videos?*", async (route) => {
@@ -44,8 +56,15 @@ try {
   mode = "normal";
   await page.reload();
   await pagination.first().waitFor();
-  await turn(pagination.first());
-  await turn(pagination.first(), false);
+  const root = pagination.first();
+  let reachedEnd = false;
+  for (let i = 0; i < 20 && !reachedEnd; i++)
+    reachedEnd = await step(root, true);
+  assert(reachedEnd);
+  let reachedStart = false;
+  for (let i = 0; i < 20 && !reachedStart; i++)
+    reachedStart = await step(root, false);
+  assert(reachedStart);
   mode = "empty";
   const emptyResponse = page.waitForResponse(
     (response) =>

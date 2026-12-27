@@ -22,6 +22,7 @@ import {
   socialAccounts,
   storageNodes,
   systemSettings,
+  tourAssets,
   users,
 } from "@tikhub/db";
 import { r2Fixture } from "@tikhub/db/r2-fixture";
@@ -73,13 +74,42 @@ describe.runIf(Boolean(databaseUrl && origin && master))(
     const node = `node-${id}`;
     const account = `account-${id}`;
     const deletions: string[] = [];
+    const objects = new Map<string, { bytes: Buffer; type: string }>();
     const storage = createServer((request, response) => {
-      if (request.method !== "DELETE") {
-        response.writeHead(405).end();
+      const path = new URL(request.url ?? "/", "http://localhost").pathname;
+      if (request.method === "DELETE") {
+        deletions.push(path);
+        response.writeHead(204).end();
         return;
       }
-      deletions.push(new URL(request.url ?? "/", "http://localhost").pathname);
-      response.writeHead(204).end();
+      const object = objects.get(path);
+      if (!object || (request.method !== "GET" && request.method !== "HEAD")) {
+        response.writeHead(404).end();
+        return;
+      }
+      const range = /^bytes=(\d+)-(\d*)$/.exec(request.headers.range ?? "");
+      if (range) {
+        const start = Number(range[1]);
+        const end = range[2] ? Number(range[2]) : object.bytes.length - 1;
+        response.writeHead(206, {
+          "content-length": end - start + 1,
+          "content-type": object.type,
+          "content-range": `bytes ${start}-${end}/${object.bytes.length}`,
+          "accept-ranges": "bytes",
+        });
+        response.end(
+          request.method === "GET"
+            ? object.bytes.subarray(start, end + 1)
+            : undefined,
+        );
+        return;
+      }
+      response.writeHead(200, {
+        "content-length": object.bytes.length,
+        "content-type": object.type,
+        "accept-ranges": "bytes",
+      });
+      response.end(request.method === "GET" ? object.bytes : undefined);
     });
     let defaultTier: string;
     let adminCookie = "";
@@ -118,6 +148,8 @@ describe.runIf(Boolean(databaseUrl && origin && master))(
 
     beforeAll(async () => {
       if (!databaseUrl) throw new Error("Missing admin test database");
+      vi.stubEnv("DATABASE_URL", databaseUrl);
+      vi.stubEnv("BETTER_AUTH_URL", origin ?? "");
       db = getDb(databaseUrl);
       storage.listen(0, "127.0.0.1");
       await once(storage, "listening");
@@ -202,6 +234,7 @@ describe.runIf(Boolean(databaseUrl && origin && master))(
         .set({ role: userRoleSchema.enum.user, tierId: defaultTier })
         .where(eq(users.id, admin));
       await closeDb();
+      vi.unstubAllEnvs();
     });
 
     it("verifies TikTok callbacks and isolates rechecks from submission", async () => {
@@ -311,6 +344,55 @@ describe.runIf(Boolean(databaseUrl && origin && master))(
         admin,
         adminCookie,
       );
+    });
+    it("validates storage preflight through the route handler", async () => {
+      await adminCases.preflightRouteCases(adminCookie, ordinaryCookie);
+    });
+    it("serves administrator tour previews with range support and admin-only access", async () => {
+      const id = randomUUID();
+      const bytes = Buffer.from([
+        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4,
+      ]);
+      const path = `/integration/tour/${id}`;
+      objects.set(path, { bytes, type: "image/png" });
+      await db.insert(tourAssets).values({
+        id,
+        storageNodeId: node,
+        mime: "image/png",
+        sizeBytes: BigInt(bytes.length),
+      });
+      const tour = async (cookie?: string, range?: string) => {
+        const { GET } = await import("@/app/api/admin/tour/[id]/route");
+        return GET(
+          new Request(new URL(`/api/admin/tour/${id}`, origin), {
+            headers: {
+              ...(cookie ? { cookie } : {}),
+              ...(range ? { range } : {}),
+            },
+          }),
+          { params: Promise.resolve({ id }) },
+        );
+      };
+      try {
+        expect((await tour()).status).toBe(401);
+        expect((await tour(ordinaryCookie)).status).toBe(403);
+        const full = await tour(adminCookie);
+        expect(full.status).toBe(200);
+        expect(full.headers.get("Content-Type")).toBe("image/png");
+        expect(full.headers.get("Accept-Ranges")).toBe("bytes");
+        expect(Buffer.from(await full.arrayBuffer())).toEqual(bytes);
+        const ranged = await tour(adminCookie, "bytes=2-5");
+        expect(ranged.status).toBe(206);
+        expect(ranged.headers.get("Content-Range")).toBe(
+          `bytes 2-5/${bytes.length}`,
+        );
+        expect(Buffer.from(await ranged.arrayBuffer())).toEqual(
+          bytes.subarray(2, 6),
+        );
+      } finally {
+        objects.delete(path);
+        await db.delete(tourAssets).where(eq(tourAssets.id, id));
+      }
     });
     it("checks worker heartbeats and monitor alerts", async () => {
       await queueCases(db, api, admin);

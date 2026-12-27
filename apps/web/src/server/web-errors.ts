@@ -1,7 +1,6 @@
 import type { webErrors } from "@tikhub/db";
 import type { clientErrorSchema, ErrorCode } from "@tikhub/shared";
 import type { z } from "zod";
-import { mockEnabled } from "@/lib/config";
 
 type Row = typeof webErrors.$inferSelect;
 type Report = z.output<typeof clientErrorSchema>;
@@ -24,19 +23,11 @@ export function webErrorView({ id, level, label, target, occurredAt }: Row) {
 }
 // Next bundles route handlers separately. Only finite code/source pairs can enter this cache.
 const shared = globalThis as typeof globalThis & {
-  webLogCache?: { preview: Row[]; writes: Map<string, Promise<void>> };
+  webLogWrites?: Map<string, Promise<void>>;
 };
-shared.webLogCache ??= { preview: [], writes: new Map() };
-const cache = shared.webLogCache;
-export function previewWebErrors() {
-  return cache.preview.map(webErrorView);
-}
+shared.webLogWrites ??= new Map();
+const cache = { writes: shared.webLogWrites };
 async function persist(row: Row) {
-  if (mockEnabled) {
-    cache.preview.unshift(row);
-    cache.preview.length = Math.min(200, cache.preview.length);
-    return;
-  }
   const { webDb } = await import("./database");
   const { webErrors } = await import("@tikhub/db");
   await webDb().insert(webErrors).values(row).onConflictDoNothing();

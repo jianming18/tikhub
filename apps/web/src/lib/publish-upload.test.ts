@@ -42,7 +42,6 @@ function upload() {
   return uploadPublishVideo(
     new File(["x"], file.originalFilename, { type: file.mimeType }),
     {
-      mock: false,
       maxFileSize: 10,
       signal: new AbortController().signal,
       progress: () => {},

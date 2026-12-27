@@ -1,7 +1,6 @@
 import { storageNodes, tourAssets } from "@tikhub/db";
 import { ERROR_CODES, tourId, visibleTour } from "@tikhub/shared";
 import { eq } from "drizzle-orm";
-import { mockEnabled } from "@/lib/config";
 import { webDb } from "./database";
 import { ApiFailure } from "./http";
 import { tourPolicy } from "./security-headers.mjs";
@@ -38,28 +37,16 @@ export async function deliverTourFile(
       [video?.id, video?.poster].includes(id);
     if (!visible) missing();
   }
-  const mock = mockEnabled
-    ? (await import("@/mocks/tour")).mockTourFile(id)
-    : undefined;
-  const row = mockEnabled
-    ? undefined
-    : (
-        await webDb()
-          .select({ asset: tourAssets, node: storageNodes })
-          .from(tourAssets)
-          .innerJoin(
-            storageNodes,
-            eq(storageNodes.id, tourAssets.storageNodeId),
-          )
-          .where(eq(tourAssets.id, id))
-      )[0];
-  if (
-    !mock?.data &&
-    (!row || row.asset.retired || (!preview && row.asset.expiresAt))
-  )
-    missing();
-  const size = mock?.size ?? Number(row?.asset.sizeBytes);
-  const mime = mock?.mime ?? row?.asset.mime ?? missing();
+  const row = (
+    await webDb()
+      .select({ asset: tourAssets, node: storageNodes })
+      .from(tourAssets)
+      .innerJoin(storageNodes, eq(storageNodes.id, tourAssets.storageNodeId))
+      .where(eq(tourAssets.id, id))
+  )[0];
+  if (!row || row.asset.retired || (!preview && row.asset.expiresAt)) missing();
+  const size = Number(row.asset.sizeBytes);
+  const mime = row.asset.mime;
   const range = req.headers.get("range");
   const part = tourRange(range, size);
   if (!part)
@@ -71,11 +58,7 @@ export async function deliverTourFile(
   const body =
     req.method === "HEAD"
       ? null
-      : mock?.data
-        ? mock.data.slice(start, end + 1)
-        : row
-          ? await tourStream(row.node, `tour/${id}`, start, end, req.signal)
-          : missing();
+      : await tourStream(row.node, `tour/${id}`, start, end, req.signal);
   return new Response(body, {
     status: range ? 206 : 200,
     headers: {

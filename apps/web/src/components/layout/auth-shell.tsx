@@ -2,33 +2,21 @@
 
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
-import {
-  AuthPreviewProvider,
-  AuthPreviewSwitches,
-} from "@/components/auth/auth-preview";
+import { AuthPreviewProvider } from "@/components/auth/auth-preview";
 import { Card } from "@/components/shadcn/card";
 
 import { Brand } from "./brand";
 
 import { SiteNotices } from "./site-notices";
 
-export function AuthShell({
-  children,
-  mock,
-}: {
-  children: ReactNode;
-  mock: boolean;
-}) {
+export function AuthShell({ children }: { children: ReactNode }) {
   const t = useTranslations("Home");
   return (
-    <AuthPreviewProvider enabled={mock}>
+    <AuthPreviewProvider>
       <div className="grid min-h-dvh grid-cols-1 grid-rows-[auto_auto_1fr_auto] bg-canvas text-foreground">
         <header className="border-0 border-b border-solid border-border bg-sidebar">
           <div className="mx-auto w-full px-8 min-h-16 py-2 max-w-[1200px] flex min-w-0 items-center flex-wrap gap-2 justify-between">
             <Brand href="/" />
-            <div className="flex min-w-0 items-center gap-2">
-              <AuthPreviewSwitches />
-            </div>
           </div>
         </header>
         <div className="mx-auto w-full px-8 max-w-[1200px]">

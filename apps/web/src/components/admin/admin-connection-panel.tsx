@@ -9,7 +9,6 @@ import { Button } from "@/components/shadcn/button";
 import { FeatureSwitch } from "@/components/shadcn/form-actions";
 import { useInvalidFieldFocus } from "@/components/shadcn/use-invalid-field-focus";
 import { cn } from "@/lib/cn";
-import { useDevSession } from "@/lib/dev-session";
 import { SecretConfirm } from "./admin-settings-fields";
 import { AdminFeedback, useAdminForm } from "./admin-ui";
 
@@ -17,7 +16,6 @@ export function useConnectionActions() {
   const form = useAdminForm();
   const test = useAdminForm();
   const [confirm, setConfirm] = useState(false);
-  const { mock } = useDevSession();
   const panel = useRef<HTMLElement>(null);
   const focusInvalid = useInvalidFieldFocus();
   const [revision, renew] = useState(0);
@@ -64,7 +62,6 @@ export function useConnectionActions() {
     test,
     confirm,
     setConfirm,
-    mock,
     panel,
     revision,
     renew,

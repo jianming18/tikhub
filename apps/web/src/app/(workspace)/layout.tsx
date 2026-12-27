@@ -5,9 +5,7 @@ import type { ReactNode } from "react";
 import { PolicyReview } from "@/components/auth/policy-review";
 import { AppShell } from "@/components/layout/app-shell";
 import { AuthShell } from "@/components/layout/auth-shell";
-import { mockEnabled } from "@/lib/config";
 import { DevSessionProvider } from "@/lib/dev-session";
-import { getDevSession } from "@/lib/dev-session-server";
 import { getPageSession } from "@/server/page-session";
 
 export default async function WorkspaceLayout({
@@ -15,11 +13,11 @@ export default async function WorkspaceLayout({
 }: {
   children: ReactNode;
 }) {
-  const page = mockEnabled ? undefined : await getPageSession();
+  const page = await getPageSession();
   const realUser = page?.user;
   const session = realUser
-    ? { userId: realUser.id, role: realUser.role, restoreFromStorage: false }
-    : await getDevSession();
+    ? { userId: realUser.id, role: realUser.role }
+    : null;
 
   const {
     Legal: _legal,
@@ -34,7 +32,7 @@ export default async function WorkspaceLayout({
   return (
     <NextIntlClientProvider messages={clientMessages}>
       {page?.connections ? (
-        <AuthShell mock={false}>
+        <AuthShell>
           <PolicyReview user={page.user} connections={page.connections} />
         </AuthShell>
       ) : (

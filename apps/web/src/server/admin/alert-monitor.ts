@@ -1,4 +1,3 @@
-import { mockEnabled } from "@/lib/config";
 import { webDb } from "../database";
 import { getWebEnv } from "../env";
 import { webLogger } from "../log";
@@ -11,7 +10,7 @@ import { reconcileDomain } from "./settings";
 let started = false;
 
 export function startAdminAlertMonitor() {
-  if (started || mockEnabled) return;
+  if (started) return;
   started = true;
   startRequestSampling(Date.now());
   async function tick() {

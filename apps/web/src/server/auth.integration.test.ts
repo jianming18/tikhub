@@ -371,11 +371,7 @@ describe.skipIf(!run)("real Web authentication with PostgreSQL", () => {
     expect(
       (await get("/api/admin/health", { cookie: adminCookie })).status,
     ).toBe(200);
-    await expectError(
-      await post("/api/setup/mock-state", {}),
-      404,
-      ERROR_CODES.NOT_FOUND,
-    );
+    expect((await post("/api/setup/mock-state", {})).status).toBe(404);
     await db
       .update(users)
       .set({ status: userStatusSchema.enum.disabled })

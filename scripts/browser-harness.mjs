@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-export function browserTarget(server = "local Mock") {
+export function browserTarget(server = "local Web") {
   const [playwright, executablePath, port = "3000"] = process.argv.slice(2);
   if (!playwright || !executablePath || !/^\d+$/.test(port))
     throw Error(
@@ -19,16 +19,33 @@ export function browserTarget(server = "local Mock") {
   };
 }
 
-export async function signInMock(page, origin, email) {
+export function browserAccount(role = "member") {
+  const prefix = role === "admin" ? "TIKHUB_BROWSER_ADMIN" : "TIKHUB_BROWSER";
+  const email = process.env[`${prefix}_EMAIL`];
+  const password = process.env[`${prefix}_PASSWORD`];
+  assert.ok(
+    email && password,
+    `Set ${prefix}_EMAIL and ${prefix}_PASSWORD to an isolated test account`,
+  );
+  return { email, password };
+}
+
+export async function signIn(page, origin, { email, password }) {
   const login = await page.request.post(`${origin}/api/auth/sign-in/email`, {
     headers: { origin },
-    data: { email, password: "TikhubDemo!2026" },
+    data: { email, password },
   });
-  assert.equal(login.status(), 200, "Start the local Mock preview first");
+  assert.equal(
+    login.status(),
+    200,
+    `Real sign-in failed for ${email}; start the real Web server with isolated test data`,
+  );
+  const cookies = await page.context().cookies();
   assert(
-    (await page.context().cookies()).some(
-      (cookie) => cookie.name === "tikhub-mock-session",
+    cookies.some(
+      (cookie) =>
+        cookie.name.includes("session_token") && cookie.value.length > 0,
     ),
-    "Requires Mock mode",
+    "Requires a real signed-in session",
   );
 }
