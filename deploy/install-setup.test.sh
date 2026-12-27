@@ -28,3 +28,63 @@ second=$(terminal_install)
 rm "$SETUP_TOKEN_FILE"
 redirected=$(provision_setup_token 2>&1)
 [[ -s "$SETUP_TOKEN_FILE" && "$redirected" != *"$(cat "$SETUP_TOKEN_FILE")"* ]]
+
+export TEMPORAL_TEST_LOG="$stage/temporal.log"
+export TEMPORAL_TEST_NAMESPACE_FILE="$stage/namespace-created"
+cat > "$stage/temporal-sql-tool" <<'TOOL'
+#!/bin/sh
+printf 'sql-tool %s\n' "$*" >> "$TEMPORAL_TEST_LOG"
+TOOL
+cat > "$stage/temporal" <<'TOOL'
+#!/bin/sh
+printf 'temporal %s\n' "$*" >> "$TEMPORAL_TEST_LOG"
+case "$1 $2 $3" in
+  "operator namespace describe")
+    [ -f "$TEMPORAL_TEST_NAMESPACE_FILE" ] ;;
+  "operator namespace create")
+    [ -z "${TEMPORAL_TEST_FAIL_CREATE:-}" ] || exit 1
+    touch "$TEMPORAL_TEST_NAMESPACE_FILE" ;;
+  *) exit 1 ;;
+esac
+TOOL
+chmod +x "$stage/temporal-sql-tool" "$stage/temporal"
+export PATH="$stage:$PATH"
+
+run_temporal_tool() {
+  [[ "$1 $2 $3 $4 $5 $6 $7" == "run --rm -T --no-deps temporal-admin-tools sh -ec" ]] || return 1
+  TEMPORAL_NAMESPACE=default TEMPORAL_ADDRESS=temporal:7233 sh -ec "$8"
+}
+compose=(run_temporal_tool)
+export -f run_temporal_tool
+
+init_temporal_schema
+expected_schema=$(
+  cat <<'EXPECTED'
+sql-tool --db temporal create-database
+sql-tool --db temporal setup-schema -v 0.0
+sql-tool --db temporal update-schema -d /etc/temporal/schema/postgresql/v12/temporal/versioned
+sql-tool --db temporal_visibility create-database
+sql-tool --db temporal_visibility setup-schema -v 0.0
+sql-tool --db temporal_visibility update-schema -d /etc/temporal/schema/postgresql/v12/visibility/versioned
+EXPECTED
+)
+[[ "$(cat "$TEMPORAL_TEST_LOG")" == "$expected_schema" ]]
+: > "$TEMPORAL_TEST_LOG"
+
+ensure_temporal_namespace
+ensure_temporal_namespace
+expected_namespace=$(
+  cat <<'EXPECTED'
+temporal operator namespace describe --namespace default --address temporal:7233
+temporal operator namespace create --namespace default --address temporal:7233
+temporal operator namespace describe --namespace default --address temporal:7233
+EXPECTED
+)
+[[ "$(cat "$TEMPORAL_TEST_LOG")" == "$expected_namespace" ]]
+
+rm "$TEMPORAL_TEST_NAMESPACE_FILE"
+: > "$TEMPORAL_TEST_LOG"
+if (TEMPORAL_TEST_FAIL_CREATE=1 ensure_temporal_namespace) >/dev/null 2>&1; then
+  fail "namespace creation failure was ignored"
+fi
+[[ "$(cat "$TEMPORAL_TEST_LOG")" == $'temporal operator namespace describe --namespace default --address temporal:7233\ntemporal operator namespace create --namespace default --address temporal:7233' ]]

@@ -1,6 +1,6 @@
 # 生产部署与安装指南
 
-> 首次安装生成独立 Redis 凭据。生产切换前阅读六服务部署与恢复。
+> 首次安装生成独立 Redis 凭据。生产切换前阅读七服务部署与恢复。
 
 相关文档　[系统架构总览](../architecture/overview.md) · 权限、认证与使用限额架构 · [本地开发指南](../development/local.md) · [日常运维与故障排查指南](operations.md)
 
@@ -70,24 +70,27 @@ curl -fsSL https://cnb.cool/mrzhang193/tikhub/-/git/raw/main/deploy/install.sh |
 4. **生成生产 `.env`**：
    - 若部署目录尚无 `.env`，安装器写入 Web 与 Worker 镜像引用，调用 `openssl rand -hex 32` 生成数据库密码、两个 Redis 密码、`ENCRYPTION_MASTER_KEY` 和 `BETTER_AUTH_SECRET`，并将指定或探测到的主机地址用于初始 `BETTER_AUTH_URL`。安装器将 `.env` 文件权限设为 `600`。
    - 已存在 `.env` 时，[安装器](../../deploy/install.sh)替换两个镜像引用并移除 `SETUP_TOKEN=` 行。升级前若缺少 `REDIS_CORE_PASSWORD` 或 `REDIS_CACHE_PASSWORD`，分别用 `openssl rand -hex 32` 生成缺少的值，写入受保护的部署配置并保留已有密钥。缺少任一密码时 Compose 配置解析失败。
-5. **数据库迁移、启动服务并打印初装向导链接**：
+5. **数据库迁移、Temporal 初始化、启动服务并打印初装向导链接**：
    - 先启动 `postgres`、`redis-core` 和 `redis-cache` 并等待健康检查通过。停止已有的 Web 和 Worker，再通过一次性 Web 容器运行 `node /app/packages/db/dist/migrate.js` 和 `node /app/packages/db/dist/seed.js`。
+   - 通过一次性 `temporal-admin-tools` 容器初始化 Temporal 的 `temporal` 与 `temporal_visibility` 数据库结构（schema 在 Temporal Server 启动前完成），启动 `temporal` 并等待健康检查通过，再创建 `TEMPORAL_NAMESPACE`（默认 `default`）。
    - 启动全部服务并等待健康检查通过。若尚无管理员，显示初装地址并[准备初装令牌](setup.md)。最后打印部署完成和版本。
 
 ## 3. Docker Compose 生产拓扑与环境变量
 
-生产编排文件由安装器从镜像 `/opt/tikhub-release` 提取，包含六个核心服务并运行在同一私有桥接网络中：
+生产编排文件由安装器从镜像 `/opt/tikhub-release` 提取，包含七个核心服务并运行在同一私有桥接网络中（另有按需运行的一次性 `temporal-admin-tools` 服务）：
 
-| 服务名        | 职责                                                                                                                                                                  | 对外端口                   | 持久化卷                                                 |
-| :------------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------- | :------------------------------------------------------- |
-| `caddy`       | 初始阶段监听 `:80` 反向代理至 `web:3000`；在管理页绑定域名后自动签发与续期 ACME HTTPS 证书并开启 HTTP 跳转 HTTPS；提供仅限内网访问的 Admin API（`http://caddy:2019`） | `80:80`、`443:443`         | `caddy_data`（证书与密钥）、`caddy_config`（运行期配置） |
-| `web`         | 运行 Next.js 生产服务（页面与 `/api/*`）                                                                                                                              | 无（仅内网暴露给 `caddy`） | `setup_data`（初装令牌）                                 |
-| `worker`      | 投递事务 Outbox、消费业务任务与调度维护                                                                                                                               | 无                         | 无                                                       |
-| `redis-core`  | BullMQ、会话辅助、限流、锁，512 MB，AOF                                                                                                                               | 仅内网                     | `redis_core_data`                                        |
-| `redis-cache` | 查询缓存，256 MB，allkeys-lfu                                                                                                                                         | 仅内网                     | tmpfs                                                    |
-| `postgres`    | 持久化业务数据库（业务数据、会话、加密配置与 `task_outbox` 表）                                                                                                       | 无（仅内网访问）           | `postgres_data`                                          |
+| 服务名                 | 职责                                                                                                                                                                     | 对外端口                   | 持久化卷                                                 |
+| :--------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------- | :------------------------------------------------------- |
+| `caddy`                | 初始阶段监听 `:80` 反向代理至 `web:3000`；在管理页绑定域名后自动签发与续期 ACME HTTPS 证书并开启 HTTP 跳转 HTTPS；提供仅限内网访问的 Admin API（`http://caddy:2019`）    | `80:80`、`443:443`         | `caddy_data`（证书与密钥）、`caddy_config`（运行期配置） |
+| `web`                  | 运行 Next.js 生产服务（页面与 `/api/*`）                                                                                                                                 | 无（仅内网暴露给 `caddy`） | `setup_data`（初装令牌）                                 |
+| `worker`               | 投递事务 Outbox、默认经 Temporal 执行（`WORKER_ENGINE=temporal`）或回滚到 BullMQ 消费业务任务与调度维护                                                                  | 无                         | 无                                                       |
+| `temporal`             | Temporal Server（`temporalio/server:1.33.0`），复用 `postgres` 的 `temporal` / `temporal_visibility` 数据库；无 Elasticsearch，默认不启动 UI                             | 无（仅内网 7233）          | 无（数据在 `postgres_data`）                             |
+| `temporal-admin-tools` | `temporalio/admin-tools:1.33.0`，仅安装/运维时通过 `docker compose run --rm -T --no-deps` 执行 schema 初始化、namespace 创建与排查；`profiles: ["tools"]` 不随 `up` 启动 | 无                         | 无                                                       |
+| `redis-core`           | 会话辅助、限流、锁；回滚引擎 BullMQ 队列，512 MB，AOF                                                                                                                    | 仅内网                     | `redis_core_data`                                        |
+| `redis-cache`          | 查询缓存，256 MB，allkeys-lfu                                                                                                                                            | 仅内网                     | tmpfs                                                    |
+| `postgres`             | 持久化业务数据库（业务数据、会话、加密配置与 `task_outbox` 表）                                                                                                          | 无（仅内网访问）           | `postgres_data`                                          |
 
-> 镜像版本约束：配套编排中的 Redis、`postgres`、`caddy` 均须钉死至明确稳定正式版版本号，禁止使用 `latest`；在线安装固定应用镜像摘要，本地安装使用镜像 ID。安装器将实际引用记录于 `deployment.json`。
+> 镜像版本约束：配套编排中的 Redis、`postgres`、`caddy`、`temporalio/server` 与 `temporalio/admin-tools` 均须钉死至明确稳定正式版版本号，禁止使用 `latest`；在线安装固定应用镜像摘要，本地安装使用镜像 ID。安装器将实际引用记录于 `deployment.json`。Temporal 镜像使用上游发布，不由 CNB 构建。
 
 Compose 为 Web 启用 `TRUST_CADDY_CLIENT_IP`。[初始代理](../../deploy/Caddyfile)和[域名下发](../../apps/web/src/server/admin/settings.ts)均以直接连接地址覆写 `X-Tikhub-Client-IP`。禁止对公网开放 Web 端口。Caddy 前再接代理时，同一上游的请求可能共用 IP 预算。若存在 `/config/caddy/autosave.json`，容器会用 `--resume` 恢复已保存配置。开放流量前核对实际生效的所有代理路由均覆写该头，仅替换 Caddyfile 无法更新已恢复的路由。
 
@@ -124,6 +127,8 @@ WORKER_CLEANUP_CONCURRENCY=3
 # 媒体探测独立使用启动配置
 WORKER_MEDIA_CONCURRENCY=1
 ```
+
+Worker 默认使用内置 Temporal 服务（`WORKER_ENGINE=temporal`、`TEMPORAL_ADDRESS=temporal:7233`、`TEMPORAL_NAMESPACE=default`），无需在 `.env` 中重复配置。回滚到 BullMQ 时在 `.env` 增加 `WORKER_ENGINE=bullmq` 并执行 `docker compose up -d worker`；恢复 Temporal 时删除该行或改为 `temporal` 后重启 Worker。
 
 > **主密钥保管红线**：`ENCRYPTION_MASTER_KEY` 用于加密数据库中的平台 OAuth 令牌、TikTok/YouTube 应用密钥、R2 凭据、OpenAI API Key 与 SMTP 密码。**部署完成后务必第一时间独立离线备份该密钥**——一旦丢失，数据库内已加密的凭据将无法解密。
 
@@ -163,7 +168,7 @@ WORKER_MEDIA_CONCURRENCY=1
 - [ ] 在管理页绑定域名后 HTTPS 证书已正常签发，`.env` 中 `BETTER_AUTH_URL` 已更新为 `https://<你的站点域名>` 并重启 `web` / `worker`，HTTP 请求自动跳转至 HTTPS。
 - [ ] 所有 Cloudflare R2 存储桶均为私有权限，且仅对站点主域名开放必要的 CORS 方法。
 - [ ] 站点公开信息已核实，邮箱能收信，按正式站点检查核对主域名和分享预览。
-- [ ] 按[运行状态巡检](operations.md#1-日常巡检与后台健康监控)核对 Web、Worker 与已配置的服务。
+- [ ] 按[运行状态巡检](operations.md#1-日常巡检与后台健康监控)核对 Web、Worker、Temporal 与已配置的服务。
 
 本地构建、依赖分层和升级测试见[镜像分层与本地验收](images.md)。
 
