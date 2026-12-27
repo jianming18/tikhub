@@ -245,6 +245,12 @@ importers:
       '@tikhub/shared':
         specifier: workspace:0.0.0
         version: link:../../packages/shared
+      '@tikhub/storage':
+        specifier: workspace:0.0.0
+        version: link:../../packages/storage
+      drizzle-orm:
+        specifier: 0.45.4
+        version: 0.45.4(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1)
       express:
         specifier: 5.2.1
         version: 5.2.1(supports-color@8.1.1)

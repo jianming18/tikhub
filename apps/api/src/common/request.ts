@@ -2,6 +2,27 @@ import { parseInput, parseJsonBytes } from "@tikhub/shared/server";
 import type { Request } from "express";
 import type { z } from "zod";
 
+export function firstHeader(value: string | string[] | undefined) {
+  if (value === undefined) return undefined;
+  const raw = Array.isArray(value) ? value[0] : value;
+  return raw?.split(",")[0]?.trim() || undefined;
+}
+
+export function normalizedHeaders(req: Request): Headers {
+  const headers = new Headers();
+  for (const [key, value] of Object.entries(req.headers)) {
+    if (value === undefined) continue;
+    if (Array.isArray(value)) {
+      for (const item of value) headers.append(key, item);
+    } else {
+      headers.set(key, value);
+    }
+  }
+  const host = firstHeader(req.headers["x-forwarded-host"]) ?? req.headers.host;
+  if (host) headers.set("host", host);
+  return headers;
+}
+
 export async function parseBody<T extends z.ZodType>(
   req: Request,
   schema: T,
