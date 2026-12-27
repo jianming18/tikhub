@@ -320,7 +320,6 @@ describe.runIf(enabled)("Temporal worker integration", () => {
       DATABASE_URL: url.toString(),
       ENCRYPTION_MASTER_KEY: master,
       NODE_ENV: "test",
-      WORKER_ENGINE: "temporal",
       TEMPORAL_ADDRESS: temporalAddress ?? "127.0.0.1:7233",
       TEMPORAL_NAMESPACE: process.env.TIKHUB_TEMPORAL_NAMESPACE ?? "default",
       WORKER_PUBLISH_CONCURRENCY: "3",
@@ -1487,5 +1486,48 @@ describe.runIf(enabled)("Temporal worker integration", () => {
       vi.unstubAllGlobals();
       if (!stop) await startWorker();
     }
+  });
+
+  it("writes running and stopped heartbeats and retains the worker identity", async () => {
+    await stopWorker();
+    const stopSignal = new AbortController();
+    const identity = randomUUID();
+    const service = runWorker(db, env, logger, stopSignal.signal, identity);
+    try {
+      await expect
+        .poll(
+          async () =>
+            (
+              await db
+                .select()
+                .from(workerHeartbeats)
+                .where(
+                  and(
+                    eq(workerHeartbeats.workerId, identity),
+                    sql`${workerHeartbeats.lastHeartbeatAt} > now() - interval '90 seconds'`,
+                  ),
+                )
+            )[0]?.status,
+        )
+        .toBe(workerState.running);
+    } finally {
+      stopSignal.abort();
+    }
+    await Promise.race([
+      service,
+      sleep(10_000, undefined, { ref: false }).then(() => {
+        throw new Error("Worker did not stop");
+      }),
+    ]);
+    const [heartbeat] = await db
+      .select()
+      .from(workerHeartbeats)
+      .where(eq(workerHeartbeats.workerId, identity));
+    expect(heartbeat.status).toBe(workerState.stopped);
+    expect(heartbeat.metadata.process).toMatchObject({
+      averageCpuCores: expect.any(Number),
+      rssBytes: expect.any(Number),
+    });
+    await startWorker();
   });
 });

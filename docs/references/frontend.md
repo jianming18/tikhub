@@ -42,7 +42,7 @@
 
 ### 专项排查
 
-公开页可用 [awesome-design-md](https://github.com/VoltAgent/awesome-design-md) 比较品牌层级。设计层级确定后，可对照 [shadcn/ui] 的组件组合，[Plausible] 的统计说明，[Strapi] 的媒体详情和 [Directus] 的配置表单。素材库空态可参考 [Strapi 示例](https://docs.strapi.io/cms/features/media-library)。上传看 [Uppy]，日历交互看 [FullCalendar]，账号撤销看 [Better Auth]，队列状态看 [bull-board] 与 [BullMQ]。这些示例的安装与版本以本站依赖声明为准。
+公开页可用 [awesome-design-md](https://github.com/VoltAgent/awesome-design-md) 比较品牌层级。设计层级确定后，可对照 [shadcn/ui] 的组件组合，[Plausible] 的统计说明，[Strapi] 的媒体详情和 [Directus] 的配置表单。素材库空态可参考 [Strapi 示例](https://docs.strapi.io/cms/features/media-library)。上传看 [Uppy]，日历交互看 [FullCalendar]，账号撤销看 [Better Auth]，任务与队列状态看 [Temporal UI]。这些示例的安装与版本以本站依赖声明为准。
 
 ## 网站响应与性能
 
@@ -65,7 +65,7 @@
 
 [shadcn/ui]: https://ui.shadcn.com/
 [Better Auth]: https://github.com/better-auth/better-auth
-[BullMQ]: https://github.com/taskforcesh/bullmq
+[Temporal UI]: https://docs.temporal.io/web-ui
 [Linear]: https://linear.app/now/how-we-redesigned-the-linear-ui
 [Dub]: https://dub.co/
 [Dub Analytics]: https://dub.co/analytics
@@ -75,7 +75,6 @@
 [midday]: https://github.com/midday-ai/midday
 [mixpost]: https://github.com/inovector/mixpost
 [uppy]: https://github.com/transloadit/uppy
-[bull-board]: https://github.com/felixmosh/bull-board
 [Umami]: https://github.com/umami-software/umami
 [Plausible]: https://github.com/plausible/analytics
 [FullCalendar]: https://github.com/fullcalendar/fullcalendar

@@ -1,6 +1,6 @@
 # 生产部署与安装指南
 
-> 首次安装生成独立 Redis 凭据。生产切换前阅读七服务部署与恢复。
+> 首次安装生成独立 Redis 凭据。生产升级前阅读七服务部署与恢复。
 
 相关文档　[系统架构总览](../architecture/overview.md) · 权限、认证与使用限额架构 · [本地开发指南](../development/local.md) · [日常运维与故障排查指南](operations.md)
 
@@ -83,10 +83,10 @@ curl -fsSL https://cnb.cool/mrzhang193/tikhub/-/git/raw/main/deploy/install.sh |
 | :--------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------- | :------------------------------------------------------- |
 | `caddy`                | 初始阶段监听 `:80` 反向代理至 `web:3000`；在管理页绑定域名后自动签发与续期 ACME HTTPS 证书并开启 HTTP 跳转 HTTPS；提供仅限内网访问的 Admin API（`http://caddy:2019`） | `80:80`、`443:443`         | `caddy_data`（证书与密钥）、`caddy_config`（运行期配置） |
 | `web`                  | 运行 Next.js 生产服务（页面与 `/api/*`）                                                                                                                              | 无（仅内网暴露给 `caddy`） | `setup_data`（初装令牌）                                 |
-| `worker`               | 投递事务 Outbox、默认经 Temporal 执行或回滚到 BullMQ 消费业务任务与调度维护                                                                                           | 无                         | 无                                                       |
+| `worker`               | 投递事务 Outbox、经 Temporal 执行业务任务与调度维护                                                                                                                   | 无                         | 无                                                       |
 | `temporal`             | Temporal Server（`temporalio/server:1.33.0`），复用 `postgres` 的 `temporal` / `temporal_visibility` 库；无 ES/UI，仅内网 7233                                        | 无                         | 无（数据在 `postgres_data`）                             |
 | `temporal-admin-tools` | `temporalio/admin-tools:1.33.0`，一次性运维容器（`profiles: ["tools"]`），用于 schema 初始化、namespace 创建与排查                                                    | 无                         | 无                                                       |
-| `redis-core`           | 会话辅助、限流、锁；回滚引擎 BullMQ 队列，512 MB，AOF                                                                                                                 | 仅内网                     | `redis_core_data`                                        |
+| `redis-core`           | 会话辅助、限流、锁、平台门控，512 MB，AOF                                                                                                                             | 仅内网                     | `redis_core_data`                                        |
 | `redis-cache`          | 查询缓存，256 MB，allkeys-lfu                                                                                                                                         | 仅内网                     | tmpfs                                                    |
 | `postgres`             | 持久化业务数据库（业务数据、会话、加密配置与 `task_outbox` 表）                                                                                                       | 无（仅内网访问）           | `postgres_data`                                          |
 
@@ -128,7 +128,7 @@ WORKER_CLEANUP_CONCURRENCY=3
 WORKER_MEDIA_CONCURRENCY=1
 ```
 
-Worker 默认使用内置 Temporal 服务，回滚与恢复见 [Temporal 服务运维](temporal.md#服务与初始化)。
+Worker 使用内置 Temporal 服务，服务运维与恢复见 [Temporal 服务运维](temporal.md#服务与初始化)。
 
 > **主密钥保管红线**：`ENCRYPTION_MASTER_KEY` 用于加密数据库中的平台 OAuth 令牌、TikTok/YouTube 应用密钥、R2 凭据、OpenAI API Key 与 SMTP 密码。**部署完成后务必第一时间独立离线备份该密钥**——一旦丢失，数据库内已加密的凭据将无法解密。
 

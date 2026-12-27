@@ -15,7 +15,7 @@ pnpm --filter @tikhub/api typecheck
 ```
 
 - 纯文档改动：运行 `pnpm run docs:check` 与 `git diff --check`。
-- 集成测试需要 PostgreSQL 与双 Redis（Core/Cache），本机可通过 Docker（`postgres:18.3`、`redis:8.2.3-alpine`）隔离运行。
+- 集成测试需要 PostgreSQL 与双 Redis（Core/Cache），Temporal 集成测试另需 Temporal 开发服务器（`TIKHUB_TEMPORAL_ADDRESS`）；本机可通过 Docker（`postgres:18.3`、`redis:8.2.3-alpine`）与 Temporal CLI 隔离运行。
 - 本机测试、构建与缓存目录统一放在 `/data` 下。
 - `apps/api` 测试由根 `vitest.config.ts` 的 `unplugin-swc` 插件转换，覆盖 NestJS DI/装饰器元数据、路由、全局过滤器/拦截器/守卫、raw body、流式/多 `Set-Cookie`/303/204、`WebResponseAdapter`、`parseBody`/`queryInput`/`readBoundedBody` 与 API env；`pnpm test --maxWorkers=2` 自动包含。
 

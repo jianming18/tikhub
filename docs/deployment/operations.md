@@ -28,7 +28,7 @@
   - **Web 容器根分区参考余量**：由 `web` 进程调用 `fs.statfs('/')` 读取所在分区的可用字节数（若 `postgres_data` 挂载在独立数据盘，完整磁盘占用仍以宿主机 `df -h` 为准）。
 - **队列与异常积压**：
   - 健康接口返回排队、运行和失败任务数，以及结果未确认和 S3 清理失败数。在日志中心筛选 `ERROR` 查看失败任务和未恢复告警。
-  - `pendingDispatch` 含未来排期。排查投递延迟时看 `dispatchDelaySeconds` 和已启用的告警阈值。若已确认但迟迟没有执行记录，先在队列控制确认相应队列是否暂停，再检查消费者连接和并发。Worker 心跳正常时也可能无法消费。
+  - `pendingDispatch` 含未来排期。排查投递延迟时看 `dispatchDelaySeconds` 和已启用的告警阈值。若已确认但迟迟没有执行记录，检查 Temporal 服务、Worker 日志与心跳、dispatcher 投递延迟和并发限制。Worker 心跳正常时也可能无法消费。
 
 ### 平台回调与告警排查
 
@@ -58,7 +58,7 @@ df -h
 docker stats --no-stream
 ```
 
-Temporal 服务检查、切换、回滚与对账见 [Temporal 服务运维](temporal.md)。
+Temporal 服务检查、对账与旧队列清理见 [Temporal 服务运维](temporal.md)。
 
 ## 2. 版本升级与回滚
 
@@ -72,7 +72,7 @@ flowchart TD
     F --> G{出现新写入或外部副作用}
     G -->|是或不确定| H[逐项核实平台和邮件结果 再决定修复方式]
     G -->|确认没有| I[按同一恢复点还原数据配置和镜像]
-    I --> J[隔离旧队列并核对待处理任务]
+    I --> J[隔离旧任务并核对待处理任务]
     J --> K[核对通过后恢复服务]
 ```
 
@@ -80,7 +80,7 @@ flowchart TD
 
 ### 标准升级流程
 
-升级前核对[安装器的凭据处理](install.md)并备份部署配置。跨越[迁移 0022](../../packages/db/drizzle/0022_fine_starfox.sql)时任务表改名，旧应用无法直接访问新结构。切换与回滚按同一恢复点核对数据库、密钥、队列及平台结果。
+升级前核对[安装器的凭据处理](install.md)并备份部署配置。跨越[迁移 0022](../../packages/db/drizzle/0022_fine_starfox.sql)时任务表改名，旧应用无法直接访问新结构。升级与回滚按同一恢复点核对数据库、密钥、任务及平台结果。
 
 1. **升级前强制备份数据库**（见第 3 节），并记录当前 `deployment.json` 中的 `revision`（40 位完整提交 SHA）以及 `webImage`、`workerImage` 的镜像摘要，作为回滚依据。
 2. **执行在线安装器拉取新版本**。在原部署目录的上一级运行，默认目标为 `$PWD/tikhub`。自定义目录请用 `--directory` 指定原路径。可直接复用[初装命令](install.md#一键在线安装与校验流程)，也可使用下方管道命令。
@@ -108,7 +108,7 @@ flowchart TD
   curl -fsSL https://cnb.cool/mrzhang193/tikhub/-/git/raw/main/deploy/install.sh | bash -s -- --version <旧版40位SHA>
   ```
 - **已执行不可逆数据库迁移时**：先停止 `web` 与 `worker`，核对升级后的写入和外部结果，确认可恢复后按第 3 节还原升级前的 PostgreSQL 逻辑备份，再执行上述命令切回旧版镜像。
-- **仅回滚 Worker 引擎（阶段二，不换镜像）**：见 [Temporal 服务运维](temporal.md#回滚步骤)。
+- **Worker 执行引擎**：Worker 仅使用 Temporal，不再提供引擎切换开关；回退到旧版本时按上文切回旧镜像与配套编排。
 
 ## 3. PostgreSQL 备份与恢复
 

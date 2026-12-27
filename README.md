@@ -43,13 +43,13 @@ pnpm dev
 
 - **网站与 API**　Next.js（App Router）+ React；通用 UI 使用 Tailwind v4 + `apps/web/src/components/shadcn/`（固定灰度），图表使用 `recharts`，图标库使用 `@tabler/icons-react`，规范见[前端规范](apps/web/AGENTS.md)。
 - **认证**　Better Auth（接入 PostgreSQL + Drizzle，仅启用邮箱密码注册登录）。
-- **数据库与异步任务**　PostgreSQL + Drizzle 保存业务事实与事务 Outbox，Worker 默认经 Temporal 执行（`WORKER_ENGINE=temporal`），保留 BullMQ 作为回滚开关。双 Redis 实例（Core 与 Cache）分工见[系统架构关键决策](docs/architecture/overview.md)。
+- **数据库与异步任务**　PostgreSQL + Drizzle 保存业务事实与事务 Outbox，Worker 经 Temporal 执行任务与周期维护。双 Redis 实例（Core 与 Cache）分工见[系统架构关键决策](docs/architecture/overview.md)。
 - **视频存储**　仅使用 **Cloudflare R2**（单账号单桶、多账号轮询），通过 Cloudflare 官方 API（R2 官方 S3 兼容接口直传/读写删 + GraphQL API 用量统计）对接。真实模式下，浏览器对 16 MiB 及以上的视频采用分片上传，中断后 24 小时内可续传。
 - **部署**　Docker Compose。
 - **平台与媒体**　TikTok 使用普通 OAuth 和官方 REST API。YouTube 频道与作品查询使用 Google 官方 SDK 的 Data API v3，频道日报使用 Analytics API v2。Worker 使用 ffprobe 和 FFmpeg 探测视频、生成缩略图和提取 YouTube 发布封面。
 - **外部平台边界**　TikTok、YouTube 的授权、发布与数据读取受平台应用审核、API 配额与政策限制；AI 文案辅助依赖管理员配置的第三方 OpenAI 兼容服务。
 
-`apps/` 和 `packages/` 下共有七个工作区。[部署目录](deploy/)包含安装脚本、生产依赖分层脚本、Dockerfile、Compose 和 Caddy 配置。
+`apps/` 和 `packages/` 下共有六个工作区。[部署目录](deploy/)包含安装脚本、生产依赖分层脚本、Dockerfile、Compose 和 Caddy 配置。
 
 ```text
 apps/
@@ -57,7 +57,6 @@ apps/
   worker/    发布与数据同步等异步任务
 packages/
   redis/     Redis 连接、锁、限流、会话辅助存储和缓存
-  queue/     BullMQ 投递、消费、维护调度与队列控制
   db/        Drizzle 数据模型与访问
   platforms/ TikTok、YouTube 适配器
   shared/    共享 Zod Schema、核心状态枚举与业务错误码
@@ -71,15 +70,15 @@ docs/        只留代码推不出来的关键文档
 
 提交前执行 `pnpm run docs:check`。
 
-| 目录                               | 保留文档                                                                                                                                                                                                                                                                     | 适用场景                           |
-| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
-| 根目录                             | [AGENTS](AGENTS.md) · [DESIGN](DESIGN.md)                                                                                                                                                                                                                                    | 协作约定、安全底线与全站设计规范   |
-| [product](docs/product/)           | [产品功能范围](docs/product/features.md) · [平台权限与数据处理](docs/product/platform-data.md)                                                                                                                                                                               | 产品边界与平台合规约束             |
-| [architecture](docs/architecture/) | [系统架构关键决策](docs/architecture/overview.md) · [平台接入与验收边界](docs/architecture/platform-integration.md)                                                                                                                                                          | 关键架构不变量与外部平台接入规则   |
-| [development](docs/development/)   | [本地开发指南](docs/development/local.md) · [环境变量与配置分层](docs/development/environment.md)                                                                                                                                                                            | 本地启动、真实服务与环境配置       |
-| [verification](docs/verification/) | [测试与验收入口](docs/verification/overview.md)                                                                                                                                                                                                                              | 质量门禁命令、浏览器脚本与验收边界 |
-| [deployment](docs/deployment/)     | [生产部署与安装指南](docs/deployment/install.md) · [镜像分层与本地验收](docs/deployment/images.md) · [初装令牌与管理员创建](docs/deployment/setup.md) · [日常运维与故障排查指南](docs/deployment/operations.md) · [Temporal 服务运维与引擎切换](docs/deployment/temporal.md) | 安装、初始化、升级与故障恢复       |
-| [references](docs/references/)     | [前端参考项目](docs/references/frontend.md) · [后端参考项目](docs/references/backend.md)                                                                                                                                                                                     | 外部参考项目索引                   |
+| 目录                               | 保留文档                                                                                                                                                                                                                                                           | 适用场景                           |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------- |
+| 根目录                             | [AGENTS](AGENTS.md) · [DESIGN](DESIGN.md)                                                                                                                                                                                                                          | 协作约定、安全底线与全站设计规范   |
+| [product](docs/product/)           | [产品功能范围](docs/product/features.md) · [平台权限与数据处理](docs/product/platform-data.md)                                                                                                                                                                     | 产品边界与平台合规约束             |
+| [architecture](docs/architecture/) | [系统架构关键决策](docs/architecture/overview.md) · [平台接入与验收边界](docs/architecture/platform-integration.md)                                                                                                                                                | 关键架构不变量与外部平台接入规则   |
+| [development](docs/development/)   | [本地开发指南](docs/development/local.md) · [环境变量与配置分层](docs/development/environment.md)                                                                                                                                                                  | 本地启动、真实服务与环境配置       |
+| [verification](docs/verification/) | [测试与验收入口](docs/verification/overview.md)                                                                                                                                                                                                                    | 质量门禁命令、浏览器脚本与验收边界 |
+| [deployment](docs/deployment/)     | [生产部署与安装指南](docs/deployment/install.md) · [镜像分层与本地验收](docs/deployment/images.md) · [初装令牌与管理员创建](docs/deployment/setup.md) · [日常运维与故障排查指南](docs/deployment/operations.md) · [Temporal 服务运维](docs/deployment/temporal.md) | 安装、初始化、升级与故障恢复       |
+| [references](docs/references/)     | [前端参考项目](docs/references/frontend.md) · [后端参考项目](docs/references/backend.md)                                                                                                                                                                           | 外部参考项目索引                   |
 
 ## 许可证
 

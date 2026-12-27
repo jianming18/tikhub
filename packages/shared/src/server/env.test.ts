@@ -55,7 +55,6 @@ describe("server startup environment", () => {
       WORKER_PUBLISH_CONCURRENCY: 3,
       WORKER_SYNC_CONCURRENCY: 5,
       WORKER_CLEANUP_CONCURRENCY: 3,
-      WORKER_ENGINE: "temporal",
       TEMPORAL_ADDRESS: "127.0.0.1:7233",
       TEMPORAL_NAMESPACE: "default",
     });
@@ -74,18 +73,16 @@ describe("server startup environment", () => {
     expect(workerEnvSchema.safeParse(shared).success).toBe(true);
   });
 
-  it("parses Temporal worker settings and rejects invalid engine or address values", () => {
+  it("parses Temporal worker settings and rejects invalid address values", () => {
     expect(
       parseWorkerEnv({
         ...shared,
-        WORKER_ENGINE: "temporal",
         TEMPORAL_ADDRESS: "temporal:7233",
         TEMPORAL_NAMESPACE: "tikhub",
         TEMPORAL_TLS: "true",
         TEMPORAL_API_KEY: "secret-key",
       }),
     ).toMatchObject({
-      WORKER_ENGINE: "temporal",
       TEMPORAL_ADDRESS: "temporal:7233",
       TEMPORAL_NAMESPACE: "tikhub",
       TEMPORAL_TLS: "true",
@@ -98,9 +95,6 @@ describe("server startup environment", () => {
         TEMPORAL_API_KEY: "",
       }),
     ).toMatchObject({ TEMPORAL_TLS: undefined, TEMPORAL_API_KEY: undefined });
-    expect(() => parseWorkerEnv({ ...shared, WORKER_ENGINE: "redis" })).toThrow(
-      /WORKER_ENGINE: invalid/,
-    );
     for (const address of [
       "",
       "localhost",

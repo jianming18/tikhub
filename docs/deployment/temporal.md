@@ -1,6 +1,6 @@
-# Temporal 服务运维与引擎切换
+# Temporal 服务运维
 
-> 阶段二默认 `WORKER_ENGINE=temporal`，BullMQ 代码与依赖保留作为回滚开关。切换采用受控停旧启新，Web 不停。
+> Worker 通过 Temporal 执行事务 Outbox 任务与周期维护；升级采用受控停旧启新，Web 不停。
 
 相关文档　[生产部署与安装指南](install.md) · [日常运维与故障排查指南](operations.md) · [系统架构总览](../architecture/overview.md)
 
@@ -8,7 +8,7 @@
 
 生产编排内置 `temporal`（`temporalio/server:1.33.0`）与一次性 `temporal-admin-tools`（`temporalio/admin-tools:1.33.0`，`profiles: ["tools"]` 不随 `up` 启动）。Temporal 复用 `postgres` 的 `temporal` 与 `temporal_visibility` 数据库，仅在内网 `tikhub` 网络提供 7233 端口，不映射宿主机端口，也不启用 Elasticsearch 或默认 UI。Temporal 镜像使用上游发布，不由 CNB 构建。
 
-安装器在启动 Temporal Server 前通过一次性 `temporal-admin-tools` 容器初始化 schema，健康检查通过后创建 `TEMPORAL_NAMESPACE`（默认 `default`）。Worker 默认使用内置 Temporal 服务（`WORKER_ENGINE=temporal`、`TEMPORAL_ADDRESS=temporal:7233`、`TEMPORAL_NAMESPACE=default`），无需在 `.env` 中重复配置。回滚到 BullMQ 时在 `.env` 增加 `WORKER_ENGINE=bullmq` 并执行 `docker compose up -d worker`；恢复 Temporal 时删除该行或改为 `temporal` 后重启 Worker。
+安装器在启动 Temporal Server 前通过一次性 `temporal-admin-tools` 容器初始化 schema，健康检查通过后创建 `TEMPORAL_NAMESPACE`（默认 `default`）。Worker 使用内置 Temporal 服务（`TEMPORAL_ADDRESS=temporal:7233`、`TEMPORAL_NAMESPACE=default`），无需在 `.env` 中重复配置；连接外部 Temporal 时可在 `.env` 覆盖 `TEMPORAL_ADDRESS` 与 `TEMPORAL_NAMESPACE`。
 
 管理端健康接口暂不汇总 Temporal 状态；Temporal 不可用会通过 Worker 日志、`outbox_backlog` / `queue_backlog` 告警和 `docker compose ps` 暴露。检查服务与 namespace：
 
@@ -17,7 +17,7 @@ docker compose run --rm -T --no-deps temporal-admin-tools temporal operator clus
 docker compose run --rm -T --no-deps temporal-admin-tools temporal operator namespace describe --namespace default
 ```
 
-## 切换步骤
+## 升级步骤
 
 1. 备份 PostgreSQL（含 `temporal` / `temporal_visibility` 库）与部署配置，记录 `deployment.json` 的 `revision`、`webImage`、`workerImage`。
 2. 执行[对账 SQL](../../deploy/reconcile.sql)并保存输出。
@@ -26,18 +26,29 @@ docker compose run --rm -T --no-deps temporal-admin-tools temporal operator name
 5. 按安装流程升级到包含 Temporal 的版本（安装器会初始化 schema、启动 Temporal 并创建 namespace），或对已有部署执行 `docker compose up -d --wait temporal` 后创建 namespace，再 `docker compose up -d --wait worker`。
 6. 核对 Worker 心跳 `running`、Temporal Worker 已轮询、`tikhub-maintenance` Schedule 已创建、dispatcher 开始处理到期行；再次执行对账 SQL，确认未来排期数量/时间一致、无活跃 dedupe 重复、各业务表均有活跃任务。
 
-## 回滚步骤
+## 旧队列数据清理
 
-1. `docker compose stop worker`，等待在途 activity 结束或租约到期；Temporal 服务可保留运行。
-2. 在 `.env` 设置 `WORKER_ENGINE=bullmq` 后 `docker compose up -d worker`（或切回旧镜像/旧 compose）。
-3. 等待租约过期（≤120 秒）或旧 Worker 维护 `recoverLeases` 处理遗留 `running` 行：发布结果不明转 `manual_review`，其他按现有 `failJob` 规则重试/失败。
-4. 再次执行对账 SQL，核对平台结果；无需恢复数据库（无 schema 变更）。
+从旧版本升级并确认没有旧 Worker 运行、回滚窗口结束后，清理 Redis Core 中遗留的旧队列键（默认前缀 `tikhub`，对应 `tikhub:v1:queue:*`；如修改过 `REDIS_KEY_PREFIX`，按实际前缀替换）。先 `SCAN` 核对，再逐个删除，不要使用 `FLUSHDB`，保留其他前缀键：
 
-仅回滚 Worker 引擎（阶段二，不换镜像）时，旧 BullMQ 路径会重新投递 `task_outbox` 中 `queued` 行，旧 Redis 延迟消息由 `claim` 按 `deliveryId`/状态忽略。Temporal 服务可保留运行（不消费），观察窗口结束后再清理。
+```bash
+docker compose exec -T redis-core sh -ec '
+  REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli --scan --pattern "tikhub:v1:queue:*"
+'
+docker compose exec -T redis-core sh -ec '
+  REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli --scan --pattern "tikhub:v1:queue:*" |
+    while IFS= read -r key; do
+      REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli del "$key"
+    done
+'
+```
+
+## 回滚说明
+
+Worker 仅使用 Temporal，不再提供引擎切换开关。需要回退到旧版本时，按[版本回滚](operations.md#版本回滚)切回旧镜像与配套编排；旧版本 Worker 会重新投递 `task_outbox` 中 `queued` 行，Temporal 服务可保留运行（不消费）。无需恢复数据库（无 schema 变更）。
 
 ## 对账 SQL
 
-对账 SQL 位于 [deploy/reconcile.sql](../../deploy/reconcile.sql)，只读，可在切换前后与灰度期重复执行：
+对账 SQL 位于 [deploy/reconcile.sql](../../deploy/reconcile.sql)，只读，可在升级前后与灰度期重复执行：
 
 ```bash
 docker compose exec -T postgres sh -ec 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1' < deploy/reconcile.sql
