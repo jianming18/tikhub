@@ -46,8 +46,7 @@ type Registration = {
   onExhausted?: (tx: Transaction, job: Job, reason: string) => Promise<unknown>;
 };
 
-// The job type is also the queue key used by @tikhub/queue for both send and consume.
-// Only publish shares a budget. Independent queues each have their own two slots.
+// Only publish shares a budget. Independent pools each have their own two slots.
 export const jobRegistry: Record<Job["type"], Registration> = {
   [jobType.publish_video]: {
     pool: "publish",

@@ -3,20 +3,16 @@ import { Redis } from "ioredis";
 
 export type RedisConfig = ReturnType<typeof parseRedisEnv>;
 
-export function redisClient(
-  env: RedisConfig,
-  role: "core" | "cache" | "consumer" | "producer",
-) {
-  const blocking = role === "consumer";
+export function redisClient(env: RedisConfig, role: "core" | "cache") {
   const client = new Redis(
     role === "cache" ? env.REDIS_CACHE_URL : env.REDIS_CORE_URL,
     {
       lazyConnect: true,
       connectTimeout: env.REDIS_CONNECT_TIMEOUT_MS,
-      ...(!blocking && { commandTimeout: env.REDIS_COMMAND_TIMEOUT_MS }),
-      maxRetriesPerRequest: role === "consumer" ? null : 1,
+      commandTimeout: env.REDIS_COMMAND_TIMEOUT_MS,
+      maxRetriesPerRequest: 1,
       retryStrategy: (attempt) => Math.min(200 * attempt, 3000),
-      autoResendUnfulfilledCommands: role === "consumer",
+      autoResendUnfulfilledCommands: false,
       enableReadyCheck: true,
     },
   );

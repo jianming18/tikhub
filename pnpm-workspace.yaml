@@ -9,7 +9,6 @@ allowBuilds:
   "@parcel/watcher": true
   "@swc/core": true
   esbuild: true
-  msgpackr-extract: false
   protobufjs: false
 minimumReleaseAgeExclude:
   - "@hookform/resolvers@7.0.25"

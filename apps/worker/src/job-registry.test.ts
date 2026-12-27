@@ -2,7 +2,7 @@ import { jobTypeSchema } from "@tikhub/shared";
 import { expect, it } from "vitest";
 import { jobRegistry } from "./job-registry.js";
 
-it("registers every queue and shares the publication budget only across publication work", () => {
+it("registers every job type and shares the publication budget only across publication work", () => {
   expect(Object.keys(jobRegistry).sort()).toEqual(
     [...jobTypeSchema.options].sort(),
   );

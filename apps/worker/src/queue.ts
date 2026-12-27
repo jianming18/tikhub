@@ -61,7 +61,7 @@ export function claim(
       )
       .orderBy(asc(jobs.runAt), asc(jobs.id))
       .limit(limit)
-      // Skipping a targeted row during dispatch acknowledgement would consume its only message until redelivery.
+      // A targeted claim waits for a concurrent dispatch acknowledgement instead of skipping the row.
       .for("update", delivery ? {} : { skipLocked: true });
     if (!rows.length) return [];
     const claimed = await tx
