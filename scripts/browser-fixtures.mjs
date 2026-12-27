@@ -42,7 +42,6 @@ try {
   );
 
   const now = new Date();
-  const today = now.toISOString().slice(0, 10);
   const periodStart = new Date(now.getTime() - 86400000).toISOString();
   const periodEnd = new Date(now.getTime() + 27 * 86400000).toISOString();
 
@@ -50,13 +49,15 @@ try {
     `insert into social_accounts (
        id, user_id, platform, platform_account_id, username, display_name,
        platform_profile, status, access_token_encrypted, follower_count,
-       total_views, total_likes, video_count, last_synced_at, created_at, updated_at
+       total_views, total_likes, video_count, last_synced_at, granted_scopes,
+       created_at, updated_at
      ) values ($1, $2, 'youtube', $3, $4, $5, $6::jsonb, 'active', 'v1:fixture',
-       4860, null, 35700, 29, $7, now(), now())
+       4860, null, 35700, 29, $7, $8::jsonb, now(), now())
      on conflict (id) do update set
        username = excluded.username,
        display_name = excluded.display_name,
-       status = 'active'`,
+       status = 'active',
+       granted_scopes = excluded.granted_scopes`,
     [
       "fixture-account-youtube",
       member.id,
@@ -69,6 +70,7 @@ try {
         biography: "Jamie Frames · Travel and photography",
       }),
       now.toISOString(),
+      JSON.stringify(["https://www.googleapis.com/auth/youtube.upload"]),
     ],
   );
 
@@ -88,21 +90,24 @@ try {
 
   for (let i = 1; i <= videoCount; i++) {
     const id = `fixture-video-${String(i).padStart(2, "0")}`;
-    const publishedAt = new Date(now.getTime() - i * 86400000).toISOString();
+    const day = new Date(now.getTime() - i * 86400000);
+    const metricDate = day.toISOString().slice(0, 10);
+    const publishedAt = day.toISOString();
     await client.query(
       `insert into video_performance_snapshots (
          user_id, platform, social_account_id, platform_video_id, metric_date,
          collected_at, view_count, like_count, share_count, comment_count,
          platform_title, platform_published_at, data_status, metric_states
        ) values ($1, 'youtube', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
-         'available', '{}'::jsonb)
+         'available',
+         '{"views":"available","likes":"available","comments":"available"}'::jsonb)
        on conflict do nothing`,
       [
         member.id,
         "fixture-account-youtube",
         id,
-        today,
-        now.toISOString(),
+        metricDate,
+        day.toISOString(),
         1000 + i,
         100 + i,
         10 + i,
