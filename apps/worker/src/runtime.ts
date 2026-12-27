@@ -26,6 +26,7 @@ import {
   withLease,
 } from "./queue.js";
 import { invalidateMetrics } from "./redis.js";
+import { runTemporalWorker } from "./temporal/runtime.js";
 import { sweepTourAssets } from "./tour-cleanup.js";
 
 type Logger = ReturnType<typeof createLogger>;
@@ -40,6 +41,8 @@ export async function runWorker(
   stop: AbortSignal,
   workerId = randomUUID(),
 ) {
+  if (env.WORKER_ENGINE === "temporal")
+    return runTemporalWorker(db, env, logger, stop, workerId);
   const startedAt = new Date();
   const tasks = new Map<string, Task>();
   let settings = await readScheduler(db, env);
