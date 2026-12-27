@@ -1,7 +1,9 @@
 import {
+  assertCollection,
   mediaFiles,
   mediaFileTags,
   mediaTags,
+  missingResource,
   publishRecords,
   storageNodes,
 } from "@tikhub/db";
@@ -19,7 +21,6 @@ import {
 import { and, count, eq, inArray, isNotNull, isNull, ne } from "drizzle-orm";
 import type { z } from "zod";
 import { webDb } from "./database";
-import { assertCollection, missingResource } from "./governance-collections";
 import { ApiFailure, itemError } from "./http";
 import { webLogger } from "./log";
 import { deleteMedia } from "./media";

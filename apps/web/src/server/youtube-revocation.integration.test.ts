@@ -2,14 +2,12 @@ import { randomUUID } from "node:crypto";
 import {
   closeDb,
   getDb,
-  jobs,
-  jobType,
   quotaTiers,
   socialAccounts,
   users,
   youtubeRevocations,
 } from "@tikhub/db";
-import { ERROR_CODES, platformSchema } from "@tikhub/shared";
+import { platformSchema } from "@tikhub/shared";
 import { encryptSecret } from "@tikhub/shared/server";
 import { eq, inArray } from "drizzle-orm";
 import {
@@ -21,7 +19,6 @@ import {
   it,
   vi,
 } from "vitest";
-import { unlinkAccount } from "./accounts";
 import { deleteUser as adminDelete } from "./admin/users";
 import { webRedis } from "./redis";
 import { deleteUser } from "./settings";
@@ -66,7 +63,7 @@ describe.runIf(!!url)("YouTube revocation from Web", () => {
     });
     return { id, email, account };
   }
-  it.each(["disconnect", "delete", "admin"] as const)(
+  it.each(["delete", "admin"] as const)(
     "sends only after commit on %s",
     async (mode) => {
       const { id, account, email } = await fixture();
@@ -80,34 +77,10 @@ describe.runIf(!!url)("YouTube revocation from Web", () => {
         return new Response("");
       });
       vi.stubGlobal("fetch", fetch);
-      if (mode === "disconnect") await unlinkAccount(id, account);
-      else if (mode === "delete") await deleteUser(id, email);
+      if (mode === "delete") await deleteUser(id, email);
       else await adminDelete(id);
       expect(fetch).toHaveBeenCalledTimes(1);
       expect(await db.select().from(youtubeRevocations)).toHaveLength(0);
     },
   );
-  it("forbids foreign disconnect and retains only a sealed retry on outage", async () => {
-    const { id, account } = await fixture();
-    const other = await fixture();
-    const fetch = vi.fn(async () => new Response(null, { status: 503 }));
-    vi.stubGlobal("fetch", fetch);
-    await expect(unlinkAccount(other.id, account)).rejects.toMatchObject({
-      code: ERROR_CODES.NOT_FOUND,
-    });
-    expect(fetch).not.toHaveBeenCalled();
-    expect(await unlinkAccount(id, account)).toEqual({
-      googleRevocationPending: true,
-    });
-    expect(fetch).toHaveBeenCalledTimes(1);
-    const [pending] = await db.select().from(youtubeRevocations);
-    expect(pending.tokenEncrypted).toMatch(/^v1:/);
-    const [job] = await db
-      .select()
-      .from(jobs)
-      .where(eq(jobs.id, pending.jobId));
-    expect(job.type).toBe(jobType.revoke_youtube);
-    expect(JSON.stringify(job)).not.toContain("local-fixture");
-    await db.delete(jobs).where(eq(jobs.id, job.id));
-  });
 });

@@ -25,7 +25,7 @@ import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { webDb } from "./database";
 import { getTikTokWebhookMode } from "./env";
 import { ApiFailure, readBoundedBody } from "./http";
-import { clientFor } from "./oauth";
+import { clientFor } from "./platform-oauth";
 
 import { InvalidWebhookSignature, trackWebhook } from "./webhook-monitor";
 

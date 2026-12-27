@@ -1,17 +1,21 @@
-import { socialAccounts } from "@tikhub/db";
+import { queueDueSync, socialAccounts } from "@tikhub/db";
 import {
   type OverviewData,
   type ProfileUser,
   userRoleSchema,
 } from "@tikhub/shared";
 import { eq } from "drizzle-orm";
-import { queueDueSync } from "./accounts";
 import { readSchedulingPolicy, webDb } from "./database";
 import { platformServices } from "./insights/dashboard";
 
 async function scheduleSync(owner: string) {
   const policy = await readSchedulingPolicy();
-  await queueDueSync(owner, policy.activeWindowDays, policy.syncCooldownHours);
+  await queueDueSync(
+    owner,
+    policy.activeWindowDays,
+    policy.syncCooldownHours,
+    webDb(),
+  );
 }
 
 export async function getOverview(user: ProfileUser): Promise<OverviewData> {

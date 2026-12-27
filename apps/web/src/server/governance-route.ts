@@ -1,23 +1,19 @@
-import { collectionNameSchema, paginationQuerySchema } from "@tikhub/shared";
-import type { z } from "zod";
 import {
   type CollectionKind,
   deleteCollection,
   getCollection,
   listCollections,
   writeCollection,
-} from "./governance-collections";
+} from "@tikhub/db";
+import { collectionNameSchema, paginationQuerySchema } from "@tikhub/shared";
+import type { z } from "zod";
 import { okJson, parseJsonBody } from "./http";
 import { queryInput, userRoute } from "./user-route";
 
 type Run<T> = (owner: string) => T | Promise<T>;
 type Context = { params: Promise<{ id: string }> };
 
-export function governanceRoute<T>(
-  request: Request,
-  live: Run<T>,
-  status = 200,
-) {
+function governanceRoute<T>(request: Request, live: Run<T>, status = 200) {
   return userRoute(request, async ({ id }) => okJson(await live(id), status));
 }
 

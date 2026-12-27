@@ -1,5 +1,6 @@
 import {
   jobState,
+  missingResource,
   publishKey,
   publishRecords,
   scheduleMediaRetention,
@@ -17,7 +18,6 @@ import {
 } from "@tikhub/shared";
 import { and, count, eq, ne, sql } from "drizzle-orm";
 import { webDb } from "./database";
-import { missingResource } from "./governance-collections";
 import { ApiFailure } from "./http";
 import { cancelQueuedJobs } from "./jobs";
 import { assertMediaOwner } from "./media-organization";

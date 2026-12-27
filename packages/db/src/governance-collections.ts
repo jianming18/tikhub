@@ -173,3 +173,23 @@ export function deleteCollection(
     return { deletedId: deleted.id };
   });
 }
+
+export class GovernanceCollectionsService {
+  constructor(private readonly getDb: () => Db) {}
+
+  list(kind: CollectionKind, owner: string, page: Page) {
+    return listCollections(kind, owner, page, this.getDb());
+  }
+
+  get(kind: CollectionKind, owner: string, id: string) {
+    return getCollection(kind, owner, id, this.getDb());
+  }
+
+  write(kind: CollectionKind, owner: string, name: string, id?: string) {
+    return writeCollection(kind, owner, name, id, this.getDb());
+  }
+
+  delete(kind: CollectionKind, owner: string, id: string) {
+    return deleteCollection(kind, owner, id, this.getDb());
+  }
+}

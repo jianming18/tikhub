@@ -19,6 +19,7 @@ const config: NextConfig = {
     "@tikhub/redis",
     "@tikhub/shared",
     "@tikhub/db",
+    "@tikhub/accounts",
     "@tikhub/platforms",
     "@tikhub/auth",
     "@tikhub/storage",

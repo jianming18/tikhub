@@ -1,10 +1,12 @@
 import { randomUUID } from "node:crypto";
+import { requestRevocations } from "@tikhub/accounts";
 import {
   jobState,
   jobs,
   jobType,
   publishRecords,
   quotaTiers,
+  removeAccountData,
   scheduleMediaRetention,
   socialAccounts,
   users,
@@ -25,11 +27,12 @@ import {
   utcDay,
 } from "@tikhub/shared";
 import { and, asc, count, desc, eq, ilike, inArray, sql } from "drizzle-orm";
-import { removeAccountData, requestRevocations } from "../account-cleanup";
 import { escapeLike, webDb } from "../database";
 import { clearSessionCache, revokeSessions } from "../device-sessions";
+import { getWebEnv } from "../env";
 import { ApiFailure } from "../http";
 import { webLogger } from "../log";
+import { webPlatformGate } from "../platform-gate";
 import { pageUsage, type Transaction, userStorageTotals } from "../quota";
 import { webRedis } from "../redis";
 import { paginate } from "../serialization";
@@ -200,7 +203,11 @@ export async function deleteUser(id: string, actorId?: string) {
   });
   await Promise.all([
     invalidateAdminMetrics(),
-    requestRevocations(removed.revocations),
+    requestRevocations(webDb(), removed.revocations, {
+      master: getWebEnv().ENCRYPTION_MASTER_KEY,
+      gate: webPlatformGate,
+      logger: webLogger,
+    }),
     clearSessionCache(id, removed.revoked),
   ]);
   return null;

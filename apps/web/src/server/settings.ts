@@ -1,4 +1,10 @@
-import { authAccounts, storageNodes, users } from "@tikhub/db";
+import { requestRevocations } from "@tikhub/accounts";
+import {
+  authAccounts,
+  removeAccountData,
+  storageNodes,
+  users,
+} from "@tikhub/db";
 import {
   ERROR_CODES,
   type PasswordChange,
@@ -10,10 +16,12 @@ import {
 import { hashPassword, verifyPassword } from "better-auth/crypto";
 import { and, eq } from "drizzle-orm";
 import { storageSummary } from "../lib/storage-summary";
-import { removeAccountData, requestRevocations } from "./account-cleanup";
 import { webDb } from "./database";
 import { clearSessionCache, revokeSessions } from "./device-sessions";
+import { getWebEnv } from "./env";
 import { ApiFailure } from "./http";
+import { webLogger } from "./log";
+import { webPlatformGate } from "./platform-gate";
 import {
   accountUsage,
   lockUser,
@@ -163,7 +171,11 @@ export async function deleteUser(owner: string, email: string) {
     return { revoked, revocations };
   });
   await Promise.all([
-    requestRevocations(removed.revocations),
+    requestRevocations(webDb(), removed.revocations, {
+      master: getWebEnv().ENCRYPTION_MASTER_KEY,
+      gate: webPlatformGate,
+      logger: webLogger,
+    }),
     clearSessionCache(owner, removed.revoked),
   ]);
   return null;

@@ -22,6 +22,11 @@ export const jobState = jobStatusSchema.enum;
 export const jobType = jobTypeSchema.enum;
 export const syncKey = (id: string) => `sync:account:${id}`;
 export const publishKey = (id: string) => `publish:${id}`;
+export const queuedPublishJob = and(
+  eq(jobs.dedupeKey, sql`'publish:' || ${publishRecords.id}`),
+  eq(jobs.type, jobType.publish_video),
+  eq(jobs.status, jobState.queued),
+);
 const media = mediaFileStatusSchema.enum;
 const publication = publishStatusSchema.enum;
 const openMediaReferences = [

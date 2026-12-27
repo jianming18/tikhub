@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import {
   socialAccounts as accounts,
   type Db,
+  queueSync,
   youtubeSubscriptions as subs,
   users,
 } from "@tikhub/db";
@@ -14,7 +15,6 @@ import {
 } from "@tikhub/shared";
 import { decryptSecret } from "@tikhub/shared/server";
 import { and, eq, gt } from "drizzle-orm";
-import { queueSync } from "../accounts";
 import { authRuntime } from "../auth";
 import { readSchedulingPolicy, webDb } from "../database";
 import { getWebEnv, getYouTubeWebhookMode } from "../env";

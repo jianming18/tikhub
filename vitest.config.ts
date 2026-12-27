@@ -47,6 +47,12 @@ export default defineConfig({
         ),
       },
       {
+        find: /^@tikhub\/accounts$/,
+        replacement: fileURLToPath(
+          new URL("./packages/accounts/src/index.ts", import.meta.url),
+        ),
+      },
+      {
         find: /^@tikhub\/auth$/,
         replacement: fileURLToPath(
           new URL("./packages/auth/src/index.ts", import.meta.url),

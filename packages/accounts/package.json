@@ -1,0 +1,24 @@
+{
+  "name": "@tikhub/accounts",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "node": {
+        "types": "./src/index.ts",
+        "default": "./dist/index.js"
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@tikhub/db": "workspace:0.0.0",
+    "@tikhub/platforms": "workspace:0.0.0",
+    "@tikhub/shared": "workspace:0.0.0",
+    "drizzle-orm": "0.45.4"
+  }
+}

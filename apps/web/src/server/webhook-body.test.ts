@@ -8,7 +8,7 @@ import { receiveTikTokWebhook } from "./tiktok-webhook";
 import { InvalidWebhookSignature } from "./webhook-monitor";
 import { acceptNotification } from "./youtube/callback";
 
-vi.mock("./oauth", () => ({
+vi.mock("./platform-oauth", () => ({
   clientFor: async () => ({ clientSecret: "test" }),
 }));
 vi.mock("./admin/request-samples", () => ({ recordWebhook: vi.fn() }));

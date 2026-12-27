@@ -546,8 +546,8 @@ describe.runIf(run)("AuthModule API with PostgreSQL", () => {
     await db.update(users).set({ privacyVersion: "previous" }).where(owned);
     for (const response of [
       await webGet("/api/settings/profile", context),
-      await webPost("/api/accounts/groups", {}, context),
-      await webGet("/api/accounts/oauth/youtube/callback", context),
+      await apiPost("/api/accounts/groups", {}, context),
+      await apiGet("/api/accounts/oauth/youtube/callback", context),
     ]) {
       await expectError(response, 403, ERROR_CODES.POLICY_CONSENT_REQUIRED);
     }
@@ -595,7 +595,7 @@ describe.runIf(run)("AuthModule API with PostgreSQL", () => {
     expect((await webGet("/api/settings/profile", context)).status).toBe(200);
     await db.update(users).set({ policiesAcceptedAt: null }).where(owned);
     await expectError(
-      await webGet("/api/accounts", context),
+      await apiGet("/api/accounts", context),
       403,
       ERROR_CODES.POLICY_CONSENT_REQUIRED,
     );

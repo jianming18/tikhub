@@ -1,4 +1,6 @@
 import {
+  missingTraffic,
+  siteTraffic,
   socialAccounts,
   adminStorageMetricsDaily as storageDaily,
   storageNodes,
@@ -20,7 +22,6 @@ import { and, count, eq, gte, lt, max, sql } from "drizzle-orm";
 import { webDb } from "../database";
 import { getYouTubeWebhookMode } from "../env";
 import { ApiFailure } from "../http";
-import { missingTraffic, siteTraffic } from "../platform-traffic";
 import { webRedis } from "../redis";
 
 type Period = { from?: string; to?: string };
@@ -160,7 +161,7 @@ export async function platformMetrics() {
       .from(socialAccounts)
       .where(eq(socialAccounts.status, socialAccountStatusSchema.enum.active))
       .groupBy(socialAccounts.platform),
-    siteTraffic(),
+    siteTraffic(webDb()),
   ]);
   const { tiktok, youtube } = platformSchema.enum;
   const authorized = { [tiktok]: 0, [youtube]: 0 };
