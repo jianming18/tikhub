@@ -361,21 +361,27 @@ describe.runIf(Boolean(databaseUrl && origin && master))(
         mime: "image/png",
         sizeBytes: BigInt(bytes.length),
       });
-      try {
-        expect((await api(`/api/admin/tour/${id}`, "GET", "")).status).toBe(
-          401,
+      const tour = async (cookie?: string, range?: string) => {
+        const { GET } = await import("@/app/api/admin/tour/[id]/route");
+        return GET(
+          new Request(new URL(`/api/admin/tour/${id}`, origin), {
+            headers: {
+              ...(cookie ? { cookie } : {}),
+              ...(range ? { range } : {}),
+            },
+          }),
+          { params: Promise.resolve({ id }) },
         );
-        expect(
-          (await api(`/api/admin/tour/${id}`, "GET", ordinaryCookie)).status,
-        ).toBe(403);
-        const full = await api(`/api/admin/tour/${id}`);
+      };
+      try {
+        expect((await tour()).status).toBe(401);
+        expect((await tour(ordinaryCookie)).status).toBe(403);
+        const full = await tour(adminCookie);
         expect(full.status).toBe(200);
         expect(full.headers.get("Content-Type")).toBe("image/png");
         expect(full.headers.get("Accept-Ranges")).toBe("bytes");
         expect(Buffer.from(await full.arrayBuffer())).toEqual(bytes);
-        const ranged = await fetch(new URL(`/api/admin/tour/${id}`, origin), {
-          headers: { cookie: adminCookie, range: "bytes=2-5" },
-        });
+        const ranged = await tour(adminCookie, "bytes=2-5");
         expect(ranged.status).toBe(206);
         expect(ranged.headers.get("Content-Range")).toBe(
           `bytes 2-5/${bytes.length}`,

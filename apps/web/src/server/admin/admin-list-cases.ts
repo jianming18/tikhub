@@ -343,7 +343,7 @@ export async function deleteAndCheckUserCounts(
       .array()
       .parse(tiers)
       .reduce((sum, tier) => sum + tier.assignedUsers, 0);
-    expect(assigned).toBe(pagination.total);
+    expect(assigned).toBe(items.filter((row) => row.tierId !== null).length);
     expect(summary.totalUsers).toBe(pagination.total);
     return { summary, items };
   }

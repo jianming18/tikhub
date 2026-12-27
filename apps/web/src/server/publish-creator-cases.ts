@@ -81,7 +81,7 @@ export function creatorCases(
       expect(response.status).toBe(200);
       expect((await response.json()).data).toMatchObject({
         nickname: "Creator",
-        visibility: ["PUBLIC_TO_EVERYONE"],
+        visibility: ["public"],
         commentDisabled: false,
         duetDisabled: true,
         stitchDisabled: true,

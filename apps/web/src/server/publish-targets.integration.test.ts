@@ -27,6 +27,7 @@ import {
   publishStatusSchema,
   uploadScopes,
 } from "@tikhub/shared";
+import { encryptSecret } from "@tikhub/shared/server";
 import { eq, inArray, sql } from "drizzle-orm";
 import { NextRequest } from "next/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -415,8 +416,14 @@ describe.runIf(Boolean(databaseUrl))(
         id: coverNode,
         name: coverNode,
         ...r2Fixture(`http://127.0.0.1:${address.port}`, "covers"),
-        accessKeyEncrypted: "fixture",
-        secretKeyEncrypted: "fixture",
+        accessKeyEncrypted: encryptSecret(
+          "fixture-access",
+          process.env.ENCRYPTION_MASTER_KEY ?? "",
+        ),
+        secretKeyEncrypted: encryptSecret(
+          "fixture-secret",
+          process.env.ENCRYPTION_MASTER_KEY ?? "",
+        ),
         capacityLimitBytes: 1000n,
       });
       await db.insert(mediaFiles).values({
@@ -508,13 +515,16 @@ describe.runIf(Boolean(databaseUrl))(
           id: recordId,
           userId: owner,
           batchId: mixedBatch,
-          socialAccountId: account,
+          socialAccountId: accounts[index],
           mediaFileId: media[0],
           platform: platformSchema.enum.youtube,
           status: statuses[index],
           title: recordId,
-          scheduledAt: new Date(`${year}-12-01T12:00:00Z`),
-          quotaDate: `${year}-12-01`,
+          scheduledAt:
+            statuses[index] === state.draft
+              ? null
+              : new Date(`${year}-12-01T12:00:00Z`),
+          quotaDate: statuses[index] === state.draft ? null : `${year}-12-01`,
         })),
       );
       try {
