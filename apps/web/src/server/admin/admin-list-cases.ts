@@ -474,3 +474,55 @@ export async function rotateNodeCase(
     "updated-storage-secret",
   );
 }
+
+export async function preflightRouteCases(
+  adminCookie: string,
+  ordinaryCookie: string,
+) {
+  const { getWebEnv } = await import("../env");
+  const origin = getWebEnv().BETTER_AUTH_URL;
+  const { POST } = await import(
+    "@/app/api/admin/storage-nodes/preflight/route"
+  );
+  const body = {
+    accountId: "a".repeat(32),
+    bucket: "test-bucket",
+    accessKeyId: "fixture-api-key",
+    secretAccessKey: "fixture-api-secret",
+    analyticsToken: "fixture-analytics-token",
+  };
+  const call = (cookie: string, input: object) =>
+    POST(
+      new Request(new URL("/api/admin/storage-nodes/preflight", origin), {
+        method: "POST",
+        headers: { cookie, origin, "content-type": "application/json" },
+        body: JSON.stringify(input),
+      }),
+    );
+  const report = {
+    storage: true,
+    analytics: true,
+    cors: "compatible" as const,
+    period: {
+      periodStart: new Date(Date.now() - 60000).toISOString(),
+      periodEnd: new Date(Date.now() + 86400000).toISOString(),
+    },
+  };
+  const spy = vi.spyOn(preflight, "inspectR2").mockResolvedValue(report);
+  try {
+    expect((await call(ordinaryCookie, body)).status).toBe(403);
+    expect(spy).not.toHaveBeenCalled();
+    const invalid = await call(adminCookie, { ...body, accessKeyId: "" });
+    expect(invalid.status).toBe(400);
+    expect((await invalid.json()).error.code).toBe(
+      ERROR_CODES.VALIDATION_ERROR,
+    );
+    expect(spy).not.toHaveBeenCalled();
+    const response = await call(adminCookie, body);
+    expect(response.status).toBe(200);
+    expect((await response.json()).data).toEqual(report);
+    expect(spy).toHaveBeenCalledWith(body);
+  } finally {
+    spy.mockRestore();
+  }
+}

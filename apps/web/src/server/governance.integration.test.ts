@@ -47,6 +47,7 @@ import {
   GET as listGroups,
 } from "@/app/api/accounts/groups/route";
 import { GET as listAccounts } from "@/app/api/accounts/route";
+import { PATCH as organizeRoute } from "@/app/api/media/[id]/organization/route";
 import { listAdminLogs } from "./admin/logs";
 import { adminOverview, platformMetrics } from "./admin/metrics";
 import { webDb } from "./database";
@@ -62,7 +63,6 @@ import { listPublications } from "./publishing";
 import { subscriptionCases } from "./youtube/subscription-cases";
 
 vi.mock("./database", () => ({ webDb: vi.fn() }));
-vi.mock("@/lib/config", () => ({ mockEnabled: false }));
 vi.mock("./auth-guard", () => import("./test-user"));
 const databaseUrl = process.env.TIKHUB_GOVERNANCE_TEST_DATABASE_URL;
 const publication = publishStatusSchema.enum;
@@ -607,6 +607,38 @@ describe.runIf(Boolean(databaseUrl))("P1 governance with PostgreSQL", () => {
         publishQuerySchema.parse({ mediaFileId: blocked }),
       ),
     ).rejects.toMatchObject({ code: ERROR_CODES.NOT_FOUND });
+  });
+
+  it("organizes media through the route handler with ownership checks", async () => {
+    const folder = await writeCollection("folders", owner, "Route folder");
+    const tag = await writeCollection("tags", owner, "Route tag");
+    const organize = (actor: string | undefined, input: object) =>
+      organizeRoute(request("PATCH", actor, input), params(cleanable));
+    try {
+      await expectError(
+        await organize(undefined, { folderId: folder.id, tagIds: [tag.id] }),
+        401,
+        ERROR_CODES.UNAUTHORIZED,
+      );
+      await expectError(
+        await organize(other, { folderId: folder.id, tagIds: [tag.id] }),
+        404,
+        ERROR_CODES.NOT_FOUND,
+      );
+      const response = await organize(owner, {
+        folderId: folder.id,
+        tagIds: [tag.id],
+      });
+      expect(response.status).toBe(200);
+      expect((await response.json()).data).toEqual({
+        id: cleanable,
+        folderId: folder.id,
+        tagIds: [tag.id],
+      });
+    } finally {
+      await deleteCollection("folders", owner, folder.id);
+      await deleteCollection("tags", owner, tag.id);
+    }
   });
 
   it("reports blocked media, deduplicates cleanup and accounts for completion once", async () => {
