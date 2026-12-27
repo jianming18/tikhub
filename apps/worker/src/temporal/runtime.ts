@@ -1,5 +1,5 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import type { Worker } from "@temporalio/worker";
+import { IllegalStateError, type Worker } from "@temporalio/worker";
 import { type Db, workerHeartbeats } from "@tikhub/db";
 import { workerHeartbeatStatusSchema } from "@tikhub/shared";
 import {
@@ -146,7 +146,14 @@ export async function runTemporalWorker(
     failure = error;
   } finally {
     const deadline = AbortSignal.timeout(35_000);
-    for (const worker of workers) worker.shutdown();
+    for (const worker of workers) {
+      try {
+        worker.shutdown();
+      } catch (error) {
+        // The SDK runtime may already be shutting workers down on SIGTERM/SIGINT.
+        if (!(error instanceof IllegalStateError)) failure ??= error;
+      }
+    }
     while (tasks.size && !deadline.aborted) {
       await tasks
         .refreshLeases(db)

@@ -191,6 +191,26 @@ provision_setup_token() {
   progress '请通过 HTTPS 或安全隧道输入令牌，创建管理员后令牌文件将自动删除。'
 }
 
+init_temporal_schema() {
+  "${compose[@]}" run --rm -T --no-deps temporal-admin-tools sh -ec '
+    set -e
+    temporal-sql-tool --db temporal create-database
+    temporal-sql-tool --db temporal setup-schema -v 0.0
+    temporal-sql-tool --db temporal update-schema -d /etc/temporal/schema/postgresql/v12/temporal/versioned
+    temporal-sql-tool --db temporal_visibility create-database
+    temporal-sql-tool --db temporal_visibility setup-schema -v 0.0
+    temporal-sql-tool --db temporal_visibility update-schema -d /etc/temporal/schema/postgresql/v12/visibility/versioned
+  ' </dev/null
+}
+
+ensure_temporal_namespace() {
+  "${compose[@]}" run --rm -T --no-deps temporal-admin-tools sh -ec '
+    set -e
+    temporal operator namespace describe --namespace "$TEMPORAL_NAMESPACE" --address "$TEMPORAL_ADDRESS" >/dev/null 2>&1 ||
+      temporal operator namespace create --namespace "$TEMPORAL_NAMESPACE" --address "$TEMPORAL_ADDRESS"
+  ' </dev/null
+}
+
 # Bash parses the installation body before any command can read from the script pipe.
 main() {
   repository=docker.cnb.cool/mrzhang193/tikhub
@@ -327,6 +347,12 @@ ENV
   "${compose[@]}" run --rm -T --no-deps web node /app/packages/db/dist/migrate.js </dev/null
   progress "正在写入基础数据"
   "${compose[@]}" run --rm -T --no-deps web node /app/packages/db/dist/seed.js </dev/null
+  progress "正在初始化 Temporal 数据库结构"
+  init_temporal_schema
+  progress "正在启动 Temporal 服务并等待健康检查通过"
+  "${compose[@]}" up -d --wait temporal
+  progress "正在创建 Temporal namespace"
+  ensure_temporal_namespace
   progress "正在启动全部服务并等待健康检查通过"
   "${compose[@]}" up -d --wait
   printf '{"revision":"%s","webImage":"%s","workerImage":"%s","source":"%s"}\n' \

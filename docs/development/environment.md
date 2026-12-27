@@ -41,13 +41,13 @@ Web 可选 `TRUST_CADDY_CLIENT_IP` 为 `true` 或 `false`，默认关闭。仅�
 | `WORKER_MEDIA_CONCURRENCY`   | 否   | Worker 媒体探测并发数，默认 1。仅启动时读取，部署镜像见 [Dockerfile](../../deploy/Dockerfile) |
 | `WORKER_SYNC_CONCURRENCY`    | 否   | Worker 数据同步并发兜底默认值（默认 `5`，优先读取 PostgreSQL 运行期配置）                     |
 | `WORKER_CLEANUP_CONCURRENCY` | 否   | Worker 对象清理并发兜底默认值（默认 `3`，优先读取 PostgreSQL 运行期配置）                     |
-| `WORKER_ENGINE`              | 否   | Worker 执行引擎：`bullmq`（默认）或 `temporal`。阶段一默认 `bullmq`，生产行为不变             |
+| `WORKER_ENGINE`              | 否   | Worker 执行引擎：`temporal`（默认）或 `bullmq`（回滚开关）。阶段二默认 `temporal`             |
 | `TEMPORAL_ADDRESS`           | 否   | Temporal Server 地址，默认 `127.0.0.1:7233`，格式为 `host:port`                               |
 | `TEMPORAL_NAMESPACE`         | 否   | Temporal namespace，默认 `default`                                                            |
 | `TEMPORAL_TLS`               | 否   | 是否启用 Temporal TLS，`true` 或 `false`，默认关闭                                            |
 | `TEMPORAL_API_KEY`           | 否   | Temporal API key（可选，连接 Temporal Cloud 或启用鉴权时使用）                                |
 
-Worker 使用站点设置的域名为通知邮件生成链接，未配置站点域名时读取 `BETTER_AUTH_URL`。部署模板向 Web 和 Worker 提供同一个 URL。`WORKER_ENGINE=temporal` 时 Worker 连接 `TEMPORAL_ADDRESS` 指定的 Temporal Server 并创建 `tikhub-maintenance` Schedule；Web 不读取 `TEMPORAL_*` 与 `WORKER_ENGINE`。本地启动方式见[本地开发指南](local.md#temporal-开发服务器可选)。
+Worker 使用站点设置的域名为通知邮件生成链接，未配置站点域名时读取 `BETTER_AUTH_URL`。部署模板向 Web 和 Worker 提供同一个 URL。默认 `WORKER_ENGINE=temporal`，Worker 连接 `TEMPORAL_ADDRESS` 指定的 Temporal Server 并创建 `tikhub-maintenance` Schedule；回滚时设置 `WORKER_ENGINE=bullmq`。Web 不读取 `TEMPORAL_*` 与 `WORKER_ENGINE`。本地启动方式见[本地开发指南](local.md#temporal-开发服务器)。
 
 生成本地随机密钥示例：
 

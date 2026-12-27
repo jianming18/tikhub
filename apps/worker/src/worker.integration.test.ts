@@ -107,6 +107,7 @@ describe.runIf(Boolean(databaseUrl))("Worker with PostgreSQL and S3", () => {
     DATABASE_URL: databaseUrl ?? "postgres://localhost/tikhub_unused",
     ENCRYPTION_MASTER_KEY: master,
     NODE_ENV: "test",
+    WORKER_ENGINE: "bullmq",
   });
   const logger = createLogger({ service: "worker-test" });
   beforeAll(async () => {

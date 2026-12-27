@@ -35,8 +35,8 @@ try {
     stop.signal,
     workerId,
   );
-} catch {
-  logger.error("Worker could not run");
+} catch (error) {
+  logger.error({ err: error }, "Worker could not run");
   process.exitCode = 1;
 } finally {
   closeRedis();

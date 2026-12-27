@@ -6,6 +6,7 @@ import type { Client } from "@temporalio/client";
 import { WorkflowExecutionAlreadyStartedError } from "@temporalio/client";
 import type { NativeConnection } from "@temporalio/worker";
 import {
+  adminMetricEvents,
   createDb,
   type Db,
   jobState,
@@ -50,7 +51,7 @@ import { runWorker } from "../runtime.js";
 import { reconcileJob } from "./activities.js";
 import { connectTemporal } from "./client.js";
 import { jobWorkflowNames, workflowIdFor } from "./contracts.js";
-import { workflowStartOptions } from "./dispatcher.js";
+import { dispatchTemporal, workflowStartOptions } from "./dispatcher.js";
 import { type S3Fixture, startS3Fixture } from "./temporal-fixture-cases.js";
 
 const databaseUrl = process.env.TIKHUB_WORKER_TEST_DATABASE_URL;
@@ -415,6 +416,16 @@ describe.runIf(enabled)("Temporal worker integration", () => {
       expect(executions).toMatchObject([
         { attempt: 1, result: jobState.succeeded },
       ]);
+      const metrics = await db
+        .select()
+        .from(adminMetricEvents)
+        .where(
+          and(
+            eq(adminMetricEvents.metric, "queue_wait"),
+            eq(adminMetricEvents.eventKey, job.id),
+          ),
+        );
+      expect(metrics).toHaveLength(1);
     } finally {
       vi.unstubAllGlobals();
     }
@@ -1099,6 +1110,382 @@ describe.runIf(enabled)("Temporal worker integration", () => {
       expect(row.attempts).toBe(1);
     } finally {
       vi.unstubAllGlobals();
+    }
+  });
+
+  it("reschedules a future publish while the worker is stopped and executes once at the new time", async () => {
+    await stopWorker();
+    const mediaId = await createMedia("reschedule-stopped-media");
+    const recordId = await createPublishRecord(
+      "reschedule-stopped-record",
+      "tiktok",
+      {
+        mediaFileId: mediaId,
+        scheduledAt: new Date(Date.now() + 3_600_000),
+      },
+    );
+    const { calls } = stubTikTokPublish();
+    try {
+      const job = await insertJob(
+        "reschedule-stopped-job",
+        jobType.publish_video,
+        { publishRecordId: recordId, userId: id("user") },
+        {
+          dedupeKey: `publish:${recordId}`,
+          maxAttempts: 1,
+          runAt: new Date(Date.now() + 3_600_000),
+          dispatchAfter: new Date(Date.now() + 3_600_000),
+        },
+      );
+      const oldDeliveryId = job.deliveryId;
+      await db.transaction(async (tx) => {
+        await tx
+          .update(jobs)
+          .set({
+            ...nextDelivery(),
+            runAt: sql`now()`,
+            dispatchAfter: sql`now()`,
+          })
+          .where(eq(jobs.id, job.id));
+        await tx
+          .update(publishRecords)
+          .set({ scheduledAt: sql`now()` })
+          .where(eq(publishRecords.id, recordId));
+      });
+      await startWorker();
+      await waitForJob(job.id, jobState.succeeded);
+      expect(calls.filter((call) => call.includes("video/init"))).toHaveLength(
+        1,
+      );
+      await expect(
+        client.workflow
+          .getHandle(workflowIdFor(job.id, oldDeliveryId))
+          .describe(),
+      ).rejects.toThrow();
+    } finally {
+      vi.unstubAllGlobals();
+      if (!stop) await startWorker();
+    }
+  });
+
+  it("cancels a future publish while the worker is stopped without starting a workflow", async () => {
+    await stopWorker();
+    const mediaId = await createMedia("cancel-stopped-media");
+    const recordId = await createPublishRecord(
+      "cancel-stopped-record",
+      "tiktok",
+      {
+        mediaFileId: mediaId,
+        scheduledAt: new Date(Date.now() + 3_600_000),
+      },
+    );
+    const { calls } = stubTikTokPublish();
+    try {
+      const job = await insertJob(
+        "cancel-stopped-job",
+        jobType.publish_video,
+        { publishRecordId: recordId, userId: id("user") },
+        {
+          dedupeKey: `publish:${recordId}`,
+          maxAttempts: 1,
+          runAt: new Date(Date.now() + 3_600_000),
+          dispatchAfter: new Date(Date.now() + 3_600_000),
+        },
+      );
+      await db.transaction(async (tx) => {
+        await tx
+          .update(jobs)
+          .set({ status: jobState.cancelled })
+          .where(eq(jobs.id, job.id));
+        await tx
+          .update(publishRecords)
+          .set({ status: publication.cancelled })
+          .where(eq(publishRecords.id, recordId));
+      });
+      await startWorker();
+      await sleep(1500);
+      expect(calls).toEqual([]);
+      expect((await jobRow(job.id)).status).toBe(jobState.cancelled);
+      await expect(
+        client.workflow
+          .getHandle(workflowIdFor(job.id, job.deliveryId))
+          .describe(),
+      ).rejects.toThrow();
+    } finally {
+      vi.unstubAllGlobals();
+      if (!stop) await startWorker();
+    }
+  });
+
+  it("starts a due queued job after the worker restarts across runAt", async () => {
+    await stopWorker();
+    const mediaId = await createMedia("restart-due-media");
+    const recordId = await createPublishRecord("restart-due-record", "tiktok", {
+      mediaFileId: mediaId,
+    });
+    const { calls } = stubTikTokPublish();
+    try {
+      const job = await insertJob(
+        "restart-due-job",
+        jobType.publish_video,
+        { publishRecordId: recordId, userId: id("user") },
+        {
+          dedupeKey: `publish:${recordId}`,
+          maxAttempts: 1,
+          runAt: new Date(Date.now() - 1000),
+          dispatchAfter: new Date(Date.now() - 1000),
+        },
+      );
+      await sleep(500);
+      expect((await jobRow(job.id)).status).toBe(jobState.queued);
+      await startWorker();
+      await waitForJob(job.id, jobState.succeeded);
+      expect(calls.filter((call) => call.includes("video/init"))).toHaveLength(
+        1,
+      );
+    } finally {
+      vi.unstubAllGlobals();
+      if (!stop) await startWorker();
+    }
+  });
+
+  it("reconciles an expired lease before the submission boundary into failed without resubmitting", async () => {
+    const mediaId = await createMedia("pre-boundary-media");
+    const recordId = await createPublishRecord(
+      "pre-boundary-record",
+      "tiktok",
+      {
+        mediaFileId: mediaId,
+        status: publication.queued,
+      },
+    );
+    const jobId = id("pre-boundary-job");
+    const deliveryId = randomUUID();
+    await db.insert(jobs).values({
+      id: jobId,
+      type: jobType.publish_video,
+      status: jobState.running,
+      attempts: 1,
+      maxAttempts: 1,
+      lockedBy: "dead-worker",
+      lockedAt: new Date(Date.now() - 120_000),
+      lockedUntil: new Date(Date.now() - 60_000),
+      deliveryId,
+      payload: { publishRecordId: recordId, userId: id("user") },
+    });
+    expect(
+      await reconcileJob(db, {
+        jobId,
+        deliveryId,
+        type: jobType.publish_video,
+      }),
+    ).toEqual({ status: "reconciled" });
+    const [job] = await db.select().from(jobs).where(eq(jobs.id, jobId));
+    expect(job.status).toBe(jobState.failed);
+    const [record] = await db
+      .select()
+      .from(publishRecords)
+      .where(eq(publishRecords.id, recordId));
+    expect(record).toMatchObject({
+      status: publication.failed,
+      errorCode: WORKER_FAILURE_CODES.PUBLISH_ATTEMPTS_EXHAUSTED,
+    });
+  });
+
+  it("reconciles an expired poll lease into a new delivery and manual_review after five failures", async () => {
+    const recordId = await createPublishRecord("poll-crash-record", "tiktok", {
+      status: publication.platform_accepted,
+      platformPostId: "publish-id",
+    });
+    const jobId = id("poll-crash-job");
+    const deliveryId = randomUUID();
+    await db.insert(jobs).values({
+      id: jobId,
+      type: jobType.poll_publish_status,
+      status: jobState.running,
+      attempts: 1,
+      maxAttempts: 90,
+      lockedBy: "dead-worker",
+      lockedAt: new Date(Date.now() - 120_000),
+      lockedUntil: new Date(Date.now() - 60_000),
+      deliveryId,
+      payload: {
+        publishRecordId: recordId,
+        userId: id("user"),
+        pollFailures: 0,
+      },
+    });
+    expect(
+      await reconcileJob(db, {
+        jobId,
+        deliveryId,
+        type: jobType.poll_publish_status,
+      }),
+    ).toEqual({ status: "reconciled" });
+    let current = (await db.select().from(jobs).where(eq(jobs.id, jobId)))[0];
+    expect(current.status).toBe(jobState.queued);
+    expect(current.deliveryId).not.toBe(deliveryId);
+    expect(current.payload).toMatchObject({ pollFailures: 1 });
+    for (let attempt = 2; attempt <= 5; attempt++) {
+      await db
+        .update(jobs)
+        .set({
+          status: jobState.running,
+          attempts: attempt,
+          lockedBy: "dead-worker",
+          lockedAt: new Date(Date.now() - 120_000),
+          lockedUntil: new Date(Date.now() - 60_000),
+        })
+        .where(eq(jobs.id, jobId));
+      expect(
+        await reconcileJob(db, {
+          jobId,
+          deliveryId: current.deliveryId,
+          type: jobType.poll_publish_status,
+        }),
+      ).toEqual({ status: "reconciled" });
+      current = (await db.select().from(jobs).where(eq(jobs.id, jobId)))[0];
+      if (attempt < 5) {
+        expect(current.status).toBe(jobState.queued);
+        expect(current.payload).toMatchObject({ pollFailures: attempt });
+      }
+    }
+    expect(current.status).toBe(jobState.failed);
+    const [record] = await db
+      .select()
+      .from(publishRecords)
+      .where(eq(publishRecords.id, recordId));
+    expect(record).toMatchObject({
+      status: publication.manual_review,
+      errorCode: WORKER_FAILURE_CODES.PUBLICATION_RESULT_UNKNOWN,
+    });
+  });
+
+  it("reconciles an expired cleanup lease into a new delivery and records the failure metric", async () => {
+    const fileId = await createMedia("cleanup-crash-media", {
+      status: media.deleting,
+      cleanupAccountingGeneration: 0n,
+    });
+    const jobId = id("cleanup-crash-job");
+    const deliveryId = randomUUID();
+    await db.insert(jobs).values({
+      id: jobId,
+      type: jobType.cleanup_object,
+      status: jobState.running,
+      attempts: 1,
+      maxAttempts: 3,
+      lockedBy: "dead-worker",
+      lockedAt: new Date(Date.now() - 120_000),
+      lockedUntil: new Date(Date.now() - 60_000),
+      deliveryId,
+      dedupeKey: `cleanup:${fileId}`,
+      payload: { mediaFileId: fileId, userId: id("user") },
+    });
+    expect(
+      await reconcileJob(db, {
+        jobId,
+        deliveryId,
+        type: jobType.cleanup_object,
+      }),
+    ).toEqual({ status: "reconciled" });
+    const [job] = await db.select().from(jobs).where(eq(jobs.id, jobId));
+    expect(job.status).toBe(jobState.queued);
+    expect(job.deliveryId).not.toBe(deliveryId);
+    expect(job.payload).toMatchObject({ mediaFileId: fileId });
+    const [file] = await db
+      .select()
+      .from(mediaFiles)
+      .where(eq(mediaFiles.id, fileId));
+    expect(file.status).toBe(media.deleting);
+    const metrics = await db
+      .select()
+      .from(adminMetricEvents)
+      .where(
+        and(
+          eq(adminMetricEvents.metric, "cleanup_result"),
+          eq(adminMetricEvents.eventKey, `${jobId}:1`),
+        ),
+      );
+    expect(metrics).toHaveLength(1);
+    await db
+      .update(jobs)
+      .set({
+        runAt: sql`now() + interval '1 hour'`,
+        dispatchAfter: sql`now() + interval '1 hour'`,
+      })
+      .where(eq(jobs.id, jobId));
+  });
+
+  it("retries the same workflow id after a dispatcher crash without duplicating execution", async () => {
+    await stopWorker();
+    const mediaId = await createMedia("dispatch-crash-media");
+    const recordId = await createPublishRecord(
+      "dispatch-crash-record",
+      "tiktok",
+      { mediaFileId: mediaId },
+    );
+    const { calls } = stubTikTokPublish();
+    try {
+      const job = await insertJob(
+        "dispatch-crash-job",
+        jobType.publish_video,
+        { publishRecordId: recordId, userId: id("user") },
+        { dedupeKey: `publish:${recordId}`, maxAttempts: 1 },
+      );
+      await client.workflow.start(
+        jobWorkflowNames.publish_video,
+        workflowStartOptions({
+          id: job.id,
+          type: jobType.publish_video,
+          deliveryId: job.deliveryId,
+        }),
+      );
+      await sleep(500);
+      const [queued] = await db.select().from(jobs).where(eq(jobs.id, job.id));
+      expect(queued.status).toBe(jobState.queued);
+      expect(queued.dispatchedAt).toBeNull();
+      const result = await dispatchTemporal(db, client, logger);
+      expect(result.started).toBeGreaterThanOrEqual(1);
+      await startWorker();
+      await waitForJob(job.id, jobState.succeeded);
+      expect(calls.filter((call) => call.includes("video/init"))).toHaveLength(
+        1,
+      );
+    } finally {
+      vi.unstubAllGlobals();
+      if (!stop) await startWorker();
+    }
+  });
+
+  it("lets only one of two concurrent dispatchers claim a due row", async () => {
+    await stopWorker();
+    const mediaId = await createMedia("multi-dispatch-media");
+    const recordId = await createPublishRecord(
+      "multi-dispatch-record",
+      "tiktok",
+      { mediaFileId: mediaId },
+    );
+    const { calls } = stubTikTokPublish();
+    try {
+      const job = await insertJob(
+        "multi-dispatch-job",
+        jobType.publish_video,
+        { publishRecordId: recordId, userId: id("user") },
+        { dedupeKey: `publish:${recordId}`, maxAttempts: 1 },
+      );
+      const [first, second] = await Promise.all([
+        dispatchTemporal(db, client, logger),
+        dispatchTemporal(db, client, logger),
+      ]);
+      expect(first.selected + second.selected).toBe(1);
+      await startWorker();
+      await waitForJob(job.id, jobState.succeeded);
+      expect(calls.filter((call) => call.includes("video/init"))).toHaveLength(
+        1,
+      );
+    } finally {
+      vi.unstubAllGlobals();
+      if (!stop) await startWorker();
     }
   });
 });

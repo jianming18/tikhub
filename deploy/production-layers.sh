@@ -20,6 +20,9 @@ done
 for entry in /web/$store/*@*/; do
   name=$(basename "$entry")
   if [ -d "/worker/$store/$name" ]; then
+    # pnpm leaves empty .tmp dirs after lifecycle scripts and .pnpm-shared-files
+    # markers when reusing the side-effects cache; neither is package content.
+    find "$entry" "/worker/$store/$name" \( -name .tmp -o -name .pnpm-shared-files \) -prune -exec rm -rf {} +
     # The same peer-qualified key must resolve to identical files and links.
     diff -qr --no-dereference "$entry" "/worker/$store/$name"
     rm -rf "/worker/$store/$name"

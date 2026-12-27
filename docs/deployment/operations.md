@@ -50,13 +50,15 @@
 # 查看容器运行状态与健康检查
 docker compose ps
 
-# 查看实时日志（按需指定服务：caddy / web / worker / postgres / redis-core / redis-cache）
+# 查看实时日志（按需指定服务：caddy / web / worker / temporal / postgres / redis-core / redis-cache）
 docker compose logs -f --tail=200 web worker
 
 # 查看宿主机完整磁盘余量与容器资源占用
 df -h
 docker stats --no-stream
 ```
+
+Temporal 服务检查、切换、回滚与对账见 [Temporal 服务运维](temporal.md)。
 
 ## 2. 版本升级与回滚
 
@@ -91,7 +93,7 @@ flowchart TD
    curl -fsSL https://cnb.cool/mrzhang193/tikhub/-/git/raw/main/deploy/install.sh | bash -s -- --version <目标40位SHA>
    ```
 3. 按[进度说明](install.md#镜像拉取进度)核对当前镜像。[下载并发](images.md#镜像下载并发)不能按终端列出的层数判断。若长时间无输出，另开终端运行 `ps -ef | grep '[d]ocker pull'`，使用 systemd 时可查 `journalctl -u docker --since "10 minutes ago" --no-pager`。
-4. 安装器按[安装指南](install.md#一键在线安装与校验流程)校验并固定镜像，提取配套部署包，执行数据库迁移并启动服务。
+4. 安装器按[安装指南](install.md#一键在线安装与校验流程)校验并固定镜像，提取配套部署包，执行数据库迁移与种子、初始化 Temporal 并创建 namespace，最后启动全部服务。
 5. **升级后验证**。看到 `[Tikhub] 部署完成` 后，核对输出的提交 SHA 与 `deployment.json` 中的 `revision`，再检查 `docker compose ps`、日志及管理页「服务状态」，确认站点页面、登录态与后台任务消费正常。
 
 ### 镜像摘要解析失败
@@ -106,6 +108,7 @@ flowchart TD
   curl -fsSL https://cnb.cool/mrzhang193/tikhub/-/git/raw/main/deploy/install.sh | bash -s -- --version <旧版40位SHA>
   ```
 - **已执行不可逆数据库迁移时**：先停止 `web` 与 `worker`，核对升级后的写入和外部结果，确认可恢复后按第 3 节还原升级前的 PostgreSQL 逻辑备份，再执行上述命令切回旧版镜像。
+- **仅回滚 Worker 引擎（阶段二，不换镜像）**：见 [Temporal 服务运维](temporal.md#回滚步骤)。
 
 ## 3. PostgreSQL 备份与恢复
 
@@ -120,6 +123,8 @@ backup="/var/backups/tikhub/tikhub_$(date +%Y%m%d_%H%M%S).dump"
 docker compose exec -T postgres sh -ec 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom' > "$backup" &&
   docker compose exec -T postgres pg_restore --list < "$backup" > /dev/null
 ```
+
+Temporal 的 `temporal` 与 `temporal_visibility` 数据库建议一并备份，命令见 [Temporal 服务运维](temporal.md#备份与恢复)。
 
 - 建议通过系统 `cron` 每日凌晨执行一次自动备份，并保留最近 7~30 天副本，定期同步至异地存储（如独立 S3 备份桶）。
 - **备份有效性校验**：定期在隔离环境恢复到独立库。参考隔离演练步骤，比较记录数与内容摘要，并验证新增任务仅写入目标库。
