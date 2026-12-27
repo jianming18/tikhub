@@ -4,6 +4,12 @@ import createNextIntlPlugin from "next-intl/plugin";
 import { securityHeaders } from "./src/server/security-headers.mjs";
 
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
+const apiInternalUrl = (
+  process.env.API_INTERNAL_URL ??
+  (process.env.NODE_ENV === "development"
+    ? "http://127.0.0.1:3001"
+    : "http://api:3001")
+).replace(/\/$/, "");
 const config: NextConfig = {
   agentRules: false,
   allowedDevOrigins: [
@@ -16,6 +22,9 @@ const config: NextConfig = {
     "@tikhub/shared",
     "@tikhub/db",
     "@tikhub/platforms",
+    "@tikhub/auth",
+    "@tikhub/storage",
+    "@tikhub/ai",
   ],
   logging: {
     incomingRequests: {
@@ -32,7 +41,24 @@ const config: NextConfig = {
   async headers() {
     return securityHeaders;
   },
-  experimental: { agentUpgrade: false, authInterrupts: true },
+  async rewrites() {
+    return {
+      beforeFiles: [],
+      afterFiles: [],
+      fallback: [
+        {
+          source: "/api/:path*",
+          destination: `${apiInternalUrl}/api/:path*`,
+        },
+      ],
+    };
+  },
+  experimental: {
+    agentUpgrade: false,
+    authInterrupts: true,
+    proxyTimeout: 90_000,
+    proxyClientMaxBodySize: "20mb",
+  },
 };
 
 export default withNextIntl(config);
