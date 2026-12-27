@@ -1,0 +1,24 @@
+branch:
+  - reg: ^main$
+    buttons:
+      - name: 构建并发布生产镜像
+        description: "手动构建并推送 Tikhub Web 与 Worker 镜像（标签：${RELEASE_TAG}）"
+        event: web_trigger_release
+        isDefault: true
+        inputs:
+          RELEASE_TAG:
+            name: 发布标签
+            description: 可填语义版本号（如 v1.0.0）或保持 latest，同时自动附带短 SHA 标签。
+            type: input
+            required: true
+            default: "latest"
+          PUSH_LATEST:
+            name: 同步更新 latest
+            description: 选择非 latest 的发布标签时，控制是否同时更新 latest。
+            type: select
+            default: "true"
+            options:
+              - name: 更新
+                value: "true"
+              - name: 保持原标签
+                value: "false"

@@ -1,0 +1,131 @@
+{
+  "title": "Tikhub",
+  "metadataTitle": "Tikhub｜创作者的 TikTok 与 YouTube 发布工作台",
+  "description": "为不同账号准备文案、安排视频发布，再跟踪播放量和互动变化。",
+  "badge": "创作者视频发布工具",
+  "headline": "统一规划并发布到 <accent>TikTok 与 YouTube</accent>",
+  "workspace": "进入工作台",
+  "login": "登录",
+  "skip": "跳到正文",
+  "navigation": "产品导航",
+  "footerNavigation": "法律条款与支持",
+  "features": "功能特性",
+  "workflow": "工作流程",
+  "security": "隐私与安全",
+  "privacy": "隐私政策",
+  "terms": "服务条款",
+  "viewPrivacy": "查看隐私政策",
+  "support": "支持邮箱",
+  "step": "第 {number} 步",
+  "disclaimer": "Tikhub 是独立的创作者工具，与 TikTok 或 YouTube 无隶属关系，未获其背书或赞助。",
+  "securityBody": "我们仅请求连接账号、读取创作者指标及发布你所授权视频所需的 OAuth 权限。令牌加密存储，工作台数据按用户隔离，管理权限单独校验。我们不出售用户数据。",
+  "steps": {
+    "connect": {
+      "title": "连接平台账号",
+      "body": "前往 TikTok 或 Google 的官方授权页面登录并确认是否授予权限。Tikhub 不会接触你的平台密码。"
+    },
+    "publish": {
+      "title": "选好素材，安排发布",
+      "body": "从素材库选择视频或上传新视频。填写标题、描述与标签，按平台设置可见性、评论或合拍权限，再立即发布或选择时间。"
+    },
+    "measure": {
+      "title": "查看数据与管理授权",
+      "body": "在工作台查看平台提供的粉丝数、订阅数与播放量。你可在 Tikhub 解绑，也可随时在 TikTok 或 Google 账号设置中撤销授权。"
+    }
+  },
+  "capabilities": {
+    "schedule": {
+      "title": "跨平台定时发布",
+      "body": "在同一个工作台为 TikTok 与 YouTube 安排发布，并分别设置各平台支持的选项。"
+    },
+    "writing": {
+      "title": "AI 文案辅助",
+      "body": "启用 AI 后，可对标题和描述进行中英互译或扩写。发布前可预览和编辑结果。"
+    }
+  },
+  "platformSupport": "平台与权限",
+  "faqTitle": "常见问题",
+  "revoke": "撤销平台授权",
+  "disconnect": "查看解绑步骤",
+  "delete": "申请删除数据",
+  "supportUnavailable": "支持邮箱暂不可用",
+  "registration": {
+    "closed": "目前暂停新用户注册，已有账号可登录。",
+    "failed": "无法读取注册状态，请刷新页面后重试。",
+    "unavailable": "本站尚未开放。"
+  },
+  "permissions": {
+    "tiktok": "查看账号资料、粉丝和公开作品数据。发布时手动选择可见范围，互动选项以账号权限为准。",
+    "youtube": "读取频道和作品，上传你确认的视频。拒绝分析权限后，频道日报不可用，其他功能取决于已授权限。",
+    "details": "查看每项权限的用途",
+    "revoke": "隐私政策与撤销授权",
+    "connect": "连接 {platform} 前请确认权限",
+    "identity": "识别账号，显示昵称与头像",
+    "profile": "展示简介和主页链接",
+    "stats": "查看粉丝与获赞统计",
+    "publish": "检查发布限制并发布确认后的视频",
+    "videos": "同步公开作品及互动数据",
+    "channel": "读取频道资料和作品数据",
+    "upload": "向所选频道上传视频",
+    "reports": "读取观看时长和订阅变化等日报指标",
+    "continue": "继续授权"
+  },
+  "faq": {
+    "signup": {
+      "q": "如何注册？",
+      "a": "开放注册时，使用邮箱创建账号。若收到验证邮件，先完成验证再登录。"
+    },
+    "access": {
+      "q": "需要提供平台密码吗？",
+      "a": "无需向本站提供平台密码。你在 TikTok 或 Google 授权页确认访问范围，缺少相应权限会限制功能。"
+    },
+    "schedule": {
+      "q": "排期时间就是公开时间吗？",
+      "a": "排期决定何时开始提交。平台接受后还可能需要处理和审核，是否公开取决于可见性和平台结果。"
+    },
+    "metrics": {
+      "q": "为什么有些指标没有数值？",
+      "a": "平台未返回、权限不足或同步未完成时，指标可能缺失，不能视为零。"
+    },
+    "ai": {
+      "q": "使用 AI 文案会发送哪些内容？",
+      "a": "主动使用时，待翻译或扩写的标题或描述会发给配置的 AI 服务商。"
+    },
+    "remove": {
+      "q": "解绑后视频会被删除吗？",
+      "a": "解绑会清理本站关联数据。已发布的视频仍由平台管理。可在隐私政策中查看撤权和注销步骤。"
+    }
+  },
+  "tour": {
+    "sample": "产品演示",
+    "watch": "观看演示 · {duration}",
+    "zoom": "放大查看{name}",
+    "title": "工作台预览",
+    "close": "关闭预览",
+    "error": "演示资源暂时无法加载。",
+    "screen": "截图 {index}",
+    "heading": "公开页展示",
+    "description": "未保存的素材将在 24 小时后自动清理。",
+    "video": "演示视频",
+    "screens": "产品截图",
+    "showVideo": "展示视频",
+    "showScreens": "展示截图",
+    "addVideo": "上传视频",
+    "addScreen": "添加截图",
+    "poster": "视频封面",
+    "videoHint": "MP4，最大 256 MB",
+    "imageHint": "JPG / PNG / WebP，单张 ≤ 8 MB，最多 12 张（首张作分享图）",
+    "uploading": "正在上传，请稍候…",
+    "badFile": "文件类型、大小或内容不符合要求，请检查后重新选择。",
+    "replace": "替换",
+    "remove": "移除",
+    "up": "上移",
+    "down": "下移",
+    "caption": "截图标题",
+    "reset": "撤销更改",
+    "save": "保存",
+    "saved": "已保存，刷新首页即可查看。",
+    "pending": "有未保存的更改",
+    "previewError": "预览失败，请检查文件或重新上传。"
+  }
+}

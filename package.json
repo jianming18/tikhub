@@ -1,0 +1,39 @@
+{
+  "name": "tikhub",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "26.15.0"
+  },
+  "packageManager": "pnpm@12.29.0",
+  "scripts": {
+    "dev": "pnpm --filter @tikhub/web dev",
+    "build": "pnpm -r run build",
+    "typecheck": "pnpm -r run typecheck",
+    "lint": "biome check .",
+    "test": "vitest run",
+    "test:csp:browser": "node scripts/check-csp-browser.mjs",
+    "test:settings:browser": "node scripts/check-settings-browser.mjs",
+    "test:storage:browser": "node scripts/check-storage-browser.mjs",
+    "test:publish-groups:browser": "node scripts/check-publish-groups.mjs",
+    "test:pagination:browser": "node scripts/check-pagination-browser.mjs",
+    "knip": "knip",
+    "docs:check": "node scripts/check-doc-links.mjs",
+    "size:report": "node scripts/report-file-sizes.mjs",
+    "db:generate": "pnpm --filter @tikhub/db db:generate",
+    "db:migrate": "pnpm --filter @tikhub/db db:migrate",
+    "db:seed": "pnpm --filter @tikhub/db db:seed"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10",
+    "@types/node": "26.6.12",
+    "github-slugger": "2.0.0",
+    "knip": "6.55.0",
+    "mdast-util-from-markdown": "2.1.0",
+    "mdast-util-to-string": "4.0.0",
+    "typescript": "6.0.3",
+    "unist-util-visit": "5.2.0",
+    "vite": "8.4.2",
+    "vitest": "5.1.2"
+  }
+}

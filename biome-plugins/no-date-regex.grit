@@ -1,0 +1,4 @@
+JsRegexLiteralExpression() as $regex where {
+  $regex <: r"^/\^\(?\\d\{4\}\)?-\(?\\d\{2\}\)?-\(?\\d\{2\}\)?\$/",
+  register_diagnostic(span=$regex, message="改用 @tikhub/shared 的 utcDaySchema 或 @/components/shadcn/date-time-picker 的 parseDateOnly。")
+}

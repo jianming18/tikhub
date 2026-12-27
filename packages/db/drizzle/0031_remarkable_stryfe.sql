@@ -1,0 +1,1 @@
+CREATE INDEX "jobs_dedupe_history_idx" ON "task_outbox" USING btree ("dedupe_key","created_at" DESC NULLS LAST);

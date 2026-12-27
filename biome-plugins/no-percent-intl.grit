@@ -1,0 +1,7 @@
+or {
+  `new Intl.NumberFormat($locale, $options)`,
+  `$value.toLocaleString($locale, $options)`
+} as $call where {
+  $options <: contains `style: "percent"`,
+  register_diagnostic(span=$call, message="改用 useFormatter().number(value, 'percent')，格式定义在 i18n/request.ts。")
+}

@@ -1,0 +1,11 @@
+{
+  "heading": "个人设置",
+  "basic": "个人资料",
+  "email": "电子邮箱",
+  "role": "账号角色",
+  "cancel": "取消更改",
+  "changes": "保存更改",
+  "resetUTC": "每日 UTC 00:00 重置",
+  "remaining": "剩余 {value}",
+  "overLimit": "超出 {value}"
+}

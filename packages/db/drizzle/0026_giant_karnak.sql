@@ -1,0 +1,1 @@
+ALTER TABLE "social_accounts" ADD COLUMN "paused" boolean DEFAULT false NOT NULL;

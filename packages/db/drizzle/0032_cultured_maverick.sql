@@ -1,0 +1,1 @@
+ALTER TABLE "quota_tiers" ADD CONSTRAINT "quota_tiers_capacity_check" CHECK ("quota_tiers"."max_file_size_bytes" > 0 AND "quota_tiers"."max_file_size_bytes" <= "quota_tiers"."max_storage_bytes");

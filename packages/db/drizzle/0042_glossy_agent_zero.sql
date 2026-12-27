@@ -1,0 +1,1 @@
+CREATE INDEX "publish_records_queued_reads_idx" ON "publish_records" USING btree ("scheduled_at","media_file_id") WHERE "publish_records"."status" = 'queued';

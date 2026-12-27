@@ -1,0 +1,3 @@
+`$date.toISOString().slice(0, 10)` as $call where {
+  register_diagnostic(span=$call, message="改用 @tikhub/shared 的 utcDay(date) 取 UTC 日期。")
+}

@@ -1,0 +1,22 @@
+{
+  "name": "@tikhub/redis",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "node": {
+        "types": "./src/index.ts",
+        "default": "./dist/index.js"
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "ioredis": "5.11.1",
+    "@tikhub/shared": "workspace:0.0.0"
+  }
+}

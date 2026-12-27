@@ -1,0 +1,2 @@
+ALTER TABLE "admin_alert_subscriptions" DROP CONSTRAINT "admin_subscription_type";--> statement-breakpoint
+ALTER TABLE "admin_alert_subscriptions" ADD CONSTRAINT "admin_subscription_type" CHECK ("admin_alert_subscriptions"."alert_type" in ('auth_rate_limited', 'webhook_signature_failed', 'worker_offline', 'queue_backlog', 'storage_unhealthy', 'cleanup_consecutive_failures'));

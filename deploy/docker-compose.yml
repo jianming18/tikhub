@@ -1,0 +1,175 @@
+name: tikhub
+services:
+  caddy:
+    image: caddy:2.11.2-alpine
+    restart: unless-stopped
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        if [ -f /config/caddy/autosave.json ]; then
+          exec caddy run --resume
+        fi
+        exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
+    ports:
+      - "${CADDY_BIND_IP:+${CADDY_BIND_IP}:}80:80"
+      - "${CADDY_BIND_IP:+${CADDY_BIND_IP}:}443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      web:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "wget",
+          "-q",
+          "-O",
+          "/dev/null",
+          "http://127.0.0.1:2019/config/",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks: [tikhub]
+
+  web:
+    volumes:
+      - setup_data:/var/lib/tikhub-setup
+    image: ${TIKHUB_WEB_IMAGE:?Run install.sh to select the Web image}
+    restart: unless-stopped
+    environment:
+      REDIS_CORE_URL: redis://:${REDIS_CORE_PASSWORD:?REDIS_CORE_PASSWORD is required}@redis-core:6379
+      REDIS_CACHE_URL: redis://:${REDIS_CACHE_PASSWORD:?REDIS_CACHE_PASSWORD is required}@redis-cache:6379
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
+      ENCRYPTION_MASTER_KEY: ${ENCRYPTION_MASTER_KEY:?ENCRYPTION_MASTER_KEY is required}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?BETTER_AUTH_SECRET is required}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:?BETTER_AUTH_URL is required}
+      SETUP_TOKEN_FILE: /var/lib/tikhub-setup/setup-token
+      TRUST_CADDY_CLIENT_IP: "true"
+      CADDY_ADMIN_URL: ${CADDY_ADMIN_URL:-http://caddy:2019}
+      TIKTOK_WEBHOOK_MODE: ${TIKTOK_WEBHOOK_MODE:-observe}
+      YOUTUBE_WEBHOOK_MODE: ${YOUTUBE_WEBHOOK_MODE:-off}
+      WORKER_PUBLISH_CONCURRENCY: ${WORKER_PUBLISH_CONCURRENCY:-3}
+      WORKER_SYNC_CONCURRENCY: ${WORKER_SYNC_CONCURRENCY:-5}
+      WORKER_CLEANUP_CONCURRENCY: ${WORKER_CLEANUP_CONCURRENCY:-3}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/setup/status').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    networks: [tikhub]
+
+  worker:
+    image: ${TIKHUB_WORKER_IMAGE:?Run install.sh to select the Worker image}
+    restart: unless-stopped
+    stop_grace_period: 50s
+    environment:
+      REDIS_CORE_URL: redis://:${REDIS_CORE_PASSWORD:?REDIS_CORE_PASSWORD is required}@redis-core:6379
+      REDIS_CACHE_URL: redis://:${REDIS_CACHE_PASSWORD:?REDIS_CACHE_PASSWORD is required}@redis-cache:6379
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
+      ENCRYPTION_MASTER_KEY: ${ENCRYPTION_MASTER_KEY:?ENCRYPTION_MASTER_KEY is required}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:?BETTER_AUTH_URL is required}
+      WORKER_PUBLISH_CONCURRENCY: ${WORKER_PUBLISH_CONCURRENCY:-3}
+      WORKER_SYNC_CONCURRENCY: ${WORKER_SYNC_CONCURRENCY:-5}
+      WORKER_MEDIA_CONCURRENCY: ${WORKER_MEDIA_CONCURRENCY:-1}
+      WORKER_CLEANUP_CONCURRENCY: ${WORKER_CLEANUP_CONCURRENCY:-3}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "dist/healthcheck.js"]
+      interval: 15s
+      timeout: 8s
+      retries: 8
+    networks: [tikhub]
+
+  redis-core:
+    image: redis:8.2.3-alpine
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_CORE_PASSWORD:?REDIS_CORE_PASSWORD is required}
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        umask 077
+        printf 'requirepass %s\n' "$$REDIS_PASSWORD" > /tmp/redis.conf
+        chown redis:redis /tmp/redis.conf
+        exec docker-entrypoint.sh redis-server /tmp/redis.conf --appendonly yes --save "" --maxmemory 512mb --maxmemory-policy noeviction
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -qx PONG',
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [tikhub]
+    volumes:
+      - redis_core_data:/data
+
+  redis-cache:
+    image: redis:8.2.3-alpine
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_CACHE_PASSWORD:?REDIS_CACHE_PASSWORD is required}
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        umask 077
+        printf 'requirepass %s\n' "$$REDIS_PASSWORD" > /tmp/redis.conf
+        chown redis:redis /tmp/redis.conf
+        exec docker-entrypoint.sh redis-server /tmp/redis.conf --appendonly no --save "" --maxmemory 256mb --maxmemory-policy allkeys-lfu
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -qx PONG',
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [tikhub]
+    tmpfs: [/data]
+
+  postgres:
+    image: postgres:18.3
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-tikhub}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_DB: ${POSTGRES_DB:-tikhub}
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    networks: [tikhub]
+
+networks:
+  tikhub:
+    driver: bridge
+
+volumes:
+  setup_data:
+  redis_core_data:
+  postgres_data:
+  caddy_data:
+  caddy_config:

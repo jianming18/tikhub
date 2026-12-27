@@ -1,0 +1,2 @@
+ALTER TABLE "social_accounts" ADD COLUMN "next_authorization_check_at" timestamp with time zone DEFAULT now() + interval '25 days' NOT NULL;--> statement-breakpoint
+CREATE INDEX "social_accounts_authorization_check_idx" ON "social_accounts" USING btree ("status","next_authorization_check_at");

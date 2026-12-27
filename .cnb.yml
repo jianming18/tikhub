@@ -1,0 +1,88 @@
+main:
+  push:
+    - name: 代码检查
+      lock:
+        key: ci-check
+        cancel-in-progress: true
+      docker:
+        image: node:26.15.0-bookworm-slim
+      stages:
+        - name: 安装依赖
+          script: |
+            apt-get update
+            apt-get install -y --no-install-recommends git
+            rm -rf /var/lib/apt/lists/*
+            npm install --global pnpm@12.29.0
+            pnpm install --frozen-lockfile
+        - name: 格式与 lint
+          script: pnpm run lint
+        - name: 类型检查
+          script: pnpm run typecheck
+        - name: 构建内部包
+          script: pnpm --filter "./packages/*" run build
+        - name: 构建 Web 应用
+          script: pnpm --filter @tikhub/web build
+        - name: 单元测试
+          script: pnpm test
+        - name: 未使用代码
+          script: pnpm run knip
+        - name: 文档链接
+          script: pnpm run docs:check
+  web_trigger_release:
+    - name: 构建并发布生产镜像
+      services: [docker]
+      lock:
+        wait: true
+      stages:
+        - name: 构建并推送 Web 和 Worker
+          script: |
+            set -eu
+            export LC_ALL=C
+            release_tag=${RELEASE_TAG-latest}
+            push_latest=${PUSH_LATEST-true}
+            repository="${CNB_DOCKER_REGISTRY}/${CNB_REPO_SLUG_LOWERCASE}"
+
+            case "$release_tag" in
+              ''|[.-]*|*[!A-Za-z0-9_.-]*)
+                printf '%s\n' 'RELEASE_TAG must be a valid Docker tag.' >&2
+                exit 1 ;;
+            esac
+            if [ "${#release_tag}" -gt 128 ]; then
+              printf '%s\n' 'RELEASE_TAG must be at most 128 characters.' >&2
+              exit 1
+            fi
+            case "$push_latest" in
+              true|false) ;;
+              *) printf '%s\n' 'PUSH_LATEST must be true or false.' >&2; exit 1 ;;
+            esac
+
+            # Keep SHA tags tied to the actual revision for installer rollback.
+            if printf '%s\n' "$release_tag" | grep -Exq '[0-9a-f]{8}|[0-9a-f]{40}' &&
+              [ "$release_tag" != "$CNB_COMMIT" ] && [ "$release_tag" != "$CNB_COMMIT_SHORT" ]; then
+              printf '%s\n' 'RELEASE_TAG cannot name a different commit.' >&2
+              exit 1
+            fi
+
+            for target in web worker; do
+              docker build -f deploy/Dockerfile --target "$target" \
+                --build-arg "REVISION=$CNB_COMMIT" -t "$repository/$target:$CNB_COMMIT" .
+            done
+
+            set -- "$CNB_COMMIT" "$CNB_COMMIT_SHORT"
+            case "$release_tag" in
+              latest|"$CNB_COMMIT"|"$CNB_COMMIT_SHORT") ;;
+              *) set -- "$@" "$release_tag" ;;
+            esac
+            if [ "$release_tag" = latest ] || [ "$push_latest" = true ]; then
+              set -- "$@" latest
+            fi
+
+            for tag in "$@"; do
+              for target in web worker; do
+                image="$repository/$target"
+                if [ "$tag" != "$CNB_COMMIT" ]; then
+                  docker tag "$image:$CNB_COMMIT" "$image:$tag"
+                fi
+                docker push "$image:$tag"
+              done
+            done

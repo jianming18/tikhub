@@ -1,0 +1,66 @@
+{
+  "privacy": {
+    "title": "隐私政策",
+    "intro": "本政策说明你使用 Tikhub 创作者工作台或连接 TikTok、YouTube 时，我们如何收集、使用、共享和保护你的信息。政策版本更新后，进入工作台时会提示你重新确认。你也可从“其他选项”解绑平台或注销账号。",
+    "collection": {
+      "title": "我们收集哪些信息",
+      "body": "我们收集 Tikhub 注册邮箱和个人资料，并使用 Cookie 维持登录。经你授权连接平台后，我们会接收平台账号标识、平台提供的昵称和头像、OAuth 访问令牌和刷新令牌，以及平台提供的粉丝数、订阅数和播放量等只读创作者统计数据。我们也会保存你提交的视频、标题、描述、标签、发布设置和排期。注册或重新确认协议时，我们记录你最近一次同意的服务条款版本、隐私政策版本和同意时间。"
+    },
+    "use": {
+      "title": "我们如何使用信息",
+      "body": "我们使用 Tikhub 账号信息提供服务并保障安全。你提交的内容与平台授权数据用于你主动授权的发布、排期以及工作台数据展示。我们不会出售个人信息，也不会将其用于广告或广告画像。"
+    },
+    "disclosure": {
+      "title": "何时共享信息",
+      "body": "你发起发布后，我们向所选平台发送视频、文案和发布设置。托管与对象存储服务处理网站运行所需的数据。使用 AI 文案辅助时，配置的 AI 服务商会收到你选择的原文或草稿文案（可含标题、描述、说明和标签）。生成候选时还会发送目标平台、操作类型、候选数量，以及你填写的语言和风格偏好。系统不会自动附带视频文件、OAuth 令牌或创作者统计数据。请勿在文案中填写敏感信息。法律要求时，我们可能依法披露信息。"
+    },
+    "platforms": {
+      "title": "TikTok 与 YouTube API",
+      "body": "Tikhub 使用 TikTok 和 YouTube API 服务。这些功能受适用的 <tiktokTerms>TikTok 服务条款</tiktokTerms>、<youtubeTerms>YouTube 服务条款</youtubeTerms>及 <youtubeApiTerms>YouTube API 服务条款</youtubeApiTerms>约束。Google 对数据的处理方式见 <googlePrivacy>Google 隐私权政策</googlePrivacy>。 我们将 Google API 数据用于你授权的频道管理、发布、状态查询和数据展示，不用于广告定向、出售或训练通用 AI 模型。有关用途和转移限制，见 <googleData>Google API 服务用户数据政策的有限使用要求</googleData>。"
+    },
+    "retention": {
+      "title": "数据保留与安全",
+      "body": "我们加密保存 OAuth 令牌，并按用户限制数据访问。账号有效期间，我们按服务所需保留账号资料、发布记录、媒体与授权统计。YouTube 频道日报按采集时间保留 30 天。解绑时删除本站的关联平台数据，无其他引用的关联视频进入清理队列。注销时删除账号记录并将剩余存储视频加入清理队列。为完成 YouTube 撤权，系统会临时保留一份加密凭据和频道标识摘要。撤权成功或重试耗尽时清除，超过六天未完成的凭据由后台维护任务清理。法律要求时，我们可能依法保留相关信息。"
+    },
+    "disconnect": {
+      "title": "在 Tikhub 解绑账号",
+      "body": "登录后打开<accounts>账号管理</accounts>，在对应的 TikTok 或 YouTube 账号上选择解绑并确认。Tikhub 将移除连接及其关联平台数据，同时取消已排队的发布。若有发布正在执行，请在结束后重试。已发布的视频请直接到目标平台管理。解绑有效的 YouTube 连接或删除本站账号时，我们会向 Google 请求撤销授权。此操作可能影响同一 Google 账号在本项目下的其他连接。请求失败时系统会重试，你也可直接在 Google 账号中撤权。"
+    },
+    "revoke": {
+      "title": "在 TikTok 或 Google 撤销授权",
+      "body": "在 TikTok 应用中依次打开个人资料、菜单、设置与隐私、安全与权限、应用与服务权限，选择 Tikhub 并移除访问权限。详见 <tiktokHelp>TikTok 第三方应用操作说明</tiktokHelp>。对 YouTube，请访问 <googlePermissions>Google 账号权限设置</googlePermissions>，选择 Tikhub 并移除访问权限。要删除 Tikhub 已保存的数据，请同时在 Tikhub 解绑账号或联系支持。系统定期核验 YouTube 授权。检测到授权失效后会停止同步并清除令牌、平台资料及统计快照。绑定标识、你的设置和发布记录保留至解绑或注销。"
+    },
+    "delete": {
+      "title": "注销 Tikhub 账号或申请删除数据",
+      "body": "登录后进入<settings>个人设置中的「账号与安全」</settings>，在危险区域选择注销账号，并输入注册邮箱确认。有发布正在执行时，请等任务结束后重试。若无法登录或只希望删除部分数据，请用注册邮箱联系支持并说明要删除的内容。请勿发送密码或授权令牌。"
+    },
+    "contact": {
+      "title": "隐私问题与数据请求",
+      "body": "如需咨询隐私问题、访问数据或申请删除，请发送邮件至 <email>支持邮箱</email>。"
+    }
+  },
+  "terms": {
+    "title": "服务条款",
+    "intro": "本条款适用于你使用 Tikhub 的视频发布、排期和创作者数据工具。条款或隐私政策版本更新后，普通用户需重新确认才能继续使用工作台。你仍可退出登录、解绑平台或注销账号。",
+    "service": {
+      "title": "服务范围",
+      "body": "Tikhub 帮助创作者连接 TikTok 和 YouTube 账号、上传视频、编辑文案、立即或定时发布，以及查看平台提供的指标。可选的 AI 辅助支持生成和改写文案，发布前请自行核对结果。注册时须阅读并同意本条款与隐私政策。通过 Tikhub 使用 YouTube 也须遵守 <youtubeTerms>YouTube 服务条款</youtubeTerms>，使用 TikTok 须遵守适用的 <tiktokTerms>TikTok 服务条款</tiktokTerms>。"
+    },
+    "content": {
+      "title": "内容与用户责任",
+      "body": "你保留对自身内容的权利，并授权 Tikhub 按照你的操作存储、处理和传送内容。你必须拥有视频、音乐、图片和文案的必要权利，取得所需许可，并遵守适用法律、<tiktokGuidelines>TikTok 社区准则</tiktokGuidelines>与 <tiktokCopyright>TikTok 知识产权政策</tiktokCopyright>，以及 <youtubeGuidelines>YouTube 社区准则</youtubeGuidelines>与 <youtubeCopyright>YouTube 版权规定</youtubeCopyright>。提交前请核对文案、披露信息和发布设置。"
+    },
+    "accounts": {
+      "title": "账号与授权管理",
+      "body": "请仅连接你拥有或获准管理的账号，妥善保管 Tikhub 的登录凭据，并核对 TikTok 或 Google 显示的权限。你可以按照<privacy>隐私政策</privacy>中的步骤解绑账号、撤销授权或申请删除数据。"
+    },
+    "availability": {
+      "title": "平台可用性与独立性",
+      "body": "平台规则、账号权限、配额和服务故障可能影响发布、可见性和指标。Tikhub 提供排期及状态信息，无法保证视频在指定时间发布或公开可见。Tikhub 是独立的创作者工具，与 TikTok 或 YouTube 无隶属关系，未获其背书或赞助。"
+    },
+    "contact": {
+      "title": "联系我们",
+      "body": "如对条款有疑问或需要使用帮助，请发送邮件至 <email>支持邮箱</email>。"
+    }
+  }
+}

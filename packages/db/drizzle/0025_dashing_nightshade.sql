@@ -1,0 +1,1 @@
+ALTER TABLE "publish_records" ADD COLUMN "submission_completed_at" timestamp with time zone;

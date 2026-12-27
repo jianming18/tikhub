@@ -1,0 +1,44 @@
+# 系统架构关键决策
+
+本页只保留**从代码里不易一眼看出的架构决策与不变量**。具体字段、接口契约和表结构以代码为唯一真理：
+
+- 共享契约、枚举与错误码：`packages/shared/src/`
+- 数据库表结构与迁移：`packages/db/src/schema/`、`packages/db/drizzle/`
+- API 路由与业务服务：`apps/web/src/app/api/`、`apps/web/src/server/`
+- 异步任务与维护调度：`apps/worker/src/`、`packages/queue/src/`
+- 平台适配器：`packages/platforms/src/`
+
+## 1. 服务与存储分工
+
+| 组件                       | 唯一职责                                                                                           |
+| -------------------------- | -------------------------------------------------------------------------------------------------- |
+| **PostgreSQL**             | 业务事实、权限、有效会话、加密凭据、配额、排期、事务 Outbox（`task_outbox`）、执行历史、告警与审计 |
+| **Redis Core**             | BullMQ 队列、Better Auth 辅助存储、限流、分布式锁。启用 AOF、`noeviction`                          |
+| **Redis Cache**            | 可重建的查询缓存（关闭持久化、`allkeys-lfu`）。与 Core 分实例、独立凭据与内存上限                  |
+| **Web (`apps/web`)**       | 鉴权、业务事务、预签名 URL 签发、Webhook 验签、旁路缓存读取与管理操作                              |
+| **Worker (`apps/worker`)** | Outbox 投递、BullMQ 消费、周期维护、平台发布/同步、R2 清理与用量采集、ffprobe/FFmpeg 探测与取帧    |
+
+- 队列命名空间使用 BullMQ `prefix`，避免 ioredis `keyPrefix` 改写内部键。
+- 仅在事务提交后由 Outbox 投递器把 `{ id, deliveryId }` 写入 BullMQ（数据库 `task_outbox.payload` 可保存业务 ID 供投递与核对）；消费者在主库核对代次与状态，避免双层重试。
+- 凭证不随 BullMQ 任务载荷传递；Web 与 Worker 不互相导入，客户端禁用 Redis 依赖。
+
+## 2. 安全、限额与发布底线
+
+- **单管理员**：仅 `admin` 可访问管理页与管理接口，唯一管理员仅经 `/setup` 配合 `SETUP_TOKEN` 创建；管理员固定不绑定个人套餐，不可降级、停用或删除，自身绑定账号、上传文件和发布免查个人套餐额度。
+- **密钥加密**：平台令牌/密钥、R2 凭据、OpenAI API Key、SMTP 密码等经 AES-256-GCM（独立随机 IV、`v1:` 前缀）加密落库；管理页已保存密钥只可覆写，永不回显明文。
+- **行锁与预占**：普通用户的连接账号数、每日发布数、存储容量和单文件大小均在 PostgreSQL 事务行锁内校验并原子预占；管理员代操作普通用户资源时仍按该用户所属套餐执行，全站 R2 实际容量与平台限额对所有角色生效。
+- **运行设置原子保存**：管理员经 `PUT /api/admin/settings/runtime` 保存存储策略与调度设置，按组校验 `expectedUpdatedAt`；任一组版本冲突返回 `409`，本次全部变更和审计一并回滚。
+- **发布结果不明**：提交阶段持久化；外部调用结果不明必须进入只读的 `manual_review`（发布结果未确认）状态并提醒用户核对平台账号，禁止自动重发。
+- **日志与告警**：管理端「日志中心」严格只读，由 Worker 维护任务按保留期与容量阈值（已恢复告警 50 MB → 15 MB、审计 100 MB → 30 MB、未恢复告警固定 30 天兜底）自动清理。
+
+## 3. Cloudflare R2 存储与免费额度保护
+
+- 仅使用 Cloudflare R2 Standard 私有桶，单账号单桶、多账号轮询（`lastSelectedAt`）。有文件、预占或清理任务时禁止切换账号或桶。
+- 对象传/读/删走官方 S3 兼容接口（浏览器 ≥ 16 MiB 启用 Multipart 分片上传，默认 8 MiB，24 小时内可续传）；用量统计走 Cloudflare GraphQL Analytics API。
+- Worker 从 R2 读取视频只允许 `Readable` 流或 HTTP `Range` 分片，禁止整文件读入内存。
+- 默认以 **90%** 免费额度作为暂停新写入保护线（存储 9 GB、Class A 90 万次、Class B 900 万次）：暂停时保留读取、发布和清理；空间释放或计费周期恢复且其余额度充足时自动恢复轮询。用量统计失败时暂时跳过新分配。
+
+## 4. 平台接入与运维
+
+- 平台授权、发布参数、封面规则和联调边界见[平台接入与验收边界](platform-integration.md)。
+- 本地环境变量分层见[环境变量与配置分层](../development/environment.md)，生产安装与排障见[生产部署指南](../deployment/install.md)和[日常运维指南](../deployment/operations.md)。

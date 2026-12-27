@@ -1,0 +1,2 @@
+ALTER TABLE "task_outbox" DROP CONSTRAINT "jobs_type_check";--> statement-breakpoint
+ALTER TABLE "task_outbox" ADD CONSTRAINT "jobs_type_check" CHECK ("task_outbox"."type" in ('publish_video', 'poll_publish_status', 'set_youtube_cover', 'sync_account', 'cleanup_object', 'revoke_youtube', 'r2_usage_sync', 'send_notification', 'inspect_media'));

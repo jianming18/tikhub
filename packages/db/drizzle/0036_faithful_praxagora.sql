@@ -1,0 +1,2 @@
+ALTER TABLE "admin_audit_logs" DROP CONSTRAINT "admin_audit_action";--> statement-breakpoint
+ALTER TABLE "admin_audit_logs" ADD CONSTRAINT "admin_audit_action" CHECK ("admin_audit_logs"."action_type" in ('update_site_settings', 'create_quota_tier', 'update_quota_tier', 'delete_quota_tier', 'update_user', 'delete_user', 'create_storage_node', 'update_storage_node', 'delete_storage_node', 'recalibrate_storage', 'request_r2_sync', 'delete_media', 'update_alert_subscription', 'resolve_manual_review', 'retry_media_cleanup', 'request_queue_pause', 'request_queue_resume'));

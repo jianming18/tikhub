@@ -1,0 +1,3 @@
+CREATE INDEX "publish_records_history_idx" ON "publish_records" USING btree ("user_id","created_at" DESC NULLS LAST,"id" DESC NULLS LAST);--> statement-breakpoint
+CREATE INDEX "publish_records_recent_idx" ON "publish_records" USING btree ("user_id",(coalesce("published_at", "updated_at")) desc,"id" DESC NULLS LAST);--> statement-breakpoint
+CREATE INDEX "media_files_user_created_idx" ON "media_files" USING btree ("user_id","created_at" DESC NULLS LAST,"id" DESC NULLS LAST);

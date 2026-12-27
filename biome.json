@@ -1,0 +1,141 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "formatter": {
+    "indentStyle": "space"
+  },
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
+    }
+  },
+  "linter": {
+    "rules": {
+      "preset": "recommended",
+      "style": {
+        "noProcessEnv": "error"
+      }
+    }
+  },
+  "plugins": [
+    {
+      "path": "./biome-plugins/no-iso-day-slice.grit",
+      "includes": [
+        "apps/**",
+        "packages/**",
+        "!**/*.test.*",
+        "!**/*-cases.ts",
+        "!packages/shared/src/insights.ts"
+      ]
+    },
+    {
+      "path": "./biome-plugins/no-percent-intl.grit",
+      "includes": ["apps/web/src/**", "!**/*.test.*"]
+    },
+    {
+      "path": "./biome-plugins/no-date-regex.grit",
+      "includes": ["apps/web/src/**", "!**/*.test.*"]
+    }
+  ],
+  "overrides": [
+    {
+      "includes": ["packages/db/drizzle/meta/*_snapshot.json"],
+      "formatter": {
+        "enabled": false
+      }
+    },
+    {
+      "includes": [
+        "**/env.ts",
+        "apps/web/src/lib/config.ts",
+        "apps/web/src/instrumentation.ts",
+        "**/*.test.*",
+        "scripts/**",
+        "**/*.config.*"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noProcessEnv": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/worker/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@tikhub/web", "@tikhub/web/**", "**/web/src/**"],
+                    "message": "不得引用 apps/web。Web 与 Worker 共用的逻辑放进 packages/shared。"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/web/**", "!**/*.integration.test.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@tikhub/worker",
+                      "@tikhub/worker/**",
+                      "**/worker/src/**"
+                    ],
+                    "message": "不得引用 apps/worker。Web 与 Worker 共用的逻辑放进 packages/shared。"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@tikhub/web", "@tikhub/web/**", "**/web/src/**"],
+                    "message": "不得引用 apps/web。Web 与 Worker 共用的逻辑放进 packages/shared。"
+                  },
+                  {
+                    "group": [
+                      "@tikhub/worker",
+                      "@tikhub/worker/**",
+                      "**/worker/src/**"
+                    ],
+                    "message": "不得引用 apps/worker。Web 与 Worker 共用的逻辑放进 packages/shared。"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

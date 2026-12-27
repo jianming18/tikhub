@@ -1,0 +1,405 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1797151999157,
+      "tag": "0000_initial",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797153276632,
+      "tag": "0001_auth_credentials",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797154080366,
+      "tag": "0002_user_preferences",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797155884692,
+      "tag": "0003_ancient_zodiak",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797175509716,
+      "tag": "0004_storage_round_robin",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797223494335,
+      "tag": "0005_p0_publish_targets",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797226077170,
+      "tag": "0006_p0_publish_calendar",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797227516093,
+      "tag": "0007_p1_workspace_governance",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797231058401,
+      "tag": "0008_p1_personal_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797232604927,
+      "tag": "0009_p1_insights",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797235641445,
+      "tag": "0010_p2_upload_reports",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797238009052,
+      "tag": "0011_p2_site_sessions",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797314809753,
+      "tag": "0012_parched_jack_power",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797419624818,
+      "tag": "0013_misty_jean_grey",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797421346806,
+      "tag": "0014_remarkable_patch",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1797421634222,
+      "tag": "0015_charming_rockslide",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797422330861,
+      "tag": "0016_bright_darkhawk",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797427011242,
+      "tag": "0017_flowery_domino",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797432599690,
+      "tag": "0018_minor_stephen_strange",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797434177897,
+      "tag": "0019_wandering_umar",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797434656436,
+      "tag": "0020_large_risque",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797435168785,
+      "tag": "0021_nosy_william_stryker",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797442211689,
+      "tag": "0022_fine_starfox",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797442654046,
+      "tag": "0023_milky_the_renegades",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797444257961,
+      "tag": "0024_luxuriant_baron_strucker",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797483791147,
+      "tag": "0025_dashing_nightshade",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797496799509,
+      "tag": "0026_giant_karnak",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1797500109362,
+      "tag": "0027_premium_supreme_intelligence",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1797501461324,
+      "tag": "0028_violet_skaar",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1797511520179,
+      "tag": "0029_simple_the_executioner",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1797522101369,
+      "tag": "0030_wonderful_vin_gonzales",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1797522509582,
+      "tag": "0031_remarkable_stryfe",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797575046161,
+      "tag": "0032_cultured_maverick",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797601266315,
+      "tag": "0033_blue_madripoor",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797601269877,
+      "tag": "0034_outstanding_princess_powerful",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1797602862021,
+      "tag": "0035_safe_george_stacy",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797653220538,
+      "tag": "0036_faithful_praxagora",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1797773202681,
+      "tag": "0037_fixed_grayscale",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1797778198486,
+      "tag": "0038_fearless_robin_chapel",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1797778235637,
+      "tag": "0039_cuddly_vanisher",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1797778996845,
+      "tag": "0040_slow_thor_girl",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1797779497858,
+      "tag": "0041_swift_odin",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1797780732652,
+      "tag": "0042_glossy_agent_zero",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1797833925880,
+      "tag": "0043_wet_grim_reaper",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1797834047225,
+      "tag": "0044_perpetual_shatterstar",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1797908938094,
+      "tag": "0045_remove_profile_locale",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1797956526154,
+      "tag": "0046_platform_auth_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1797964732376,
+      "tag": "0047_remove_queue_controls",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1798039316972,
+      "tag": "0048_remove_personal_preferences",
+      "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1798039999152,
+      "tag": "0049_remove_content_templates",
+      "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1798043356909,
+      "tag": "0050_remove_retired_notification_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1798219717527,
+      "tag": "0051_remove_media_favorites",
+      "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1798270496834,
+      "tag": "0052_trim_account_profile",
+      "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1798274517420,
+      "tag": "0053_account_admin_audit",
+      "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1798275025812,
+      "tag": "0054_workspace_admin_audit",
+      "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1798302904440,
+      "tag": "0055_web_errors",
+      "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1798311860231,
+      "tag": "0056_fixed_admin_quota",
+      "breakpoints": true
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+ALTER TABLE "platform_requests" DROP CONSTRAINT "platform_requests_endpoint";--> statement-breakpoint
+ALTER TABLE "platform_requests" DROP CONSTRAINT "platform_requests_outcome";--> statement-breakpoint
+ALTER TABLE "platform_requests" ADD CONSTRAINT "platform_requests_endpoint" CHECK ("platform_requests"."endpoint" in ('oauth_token', 'oauth_callback', 'identity', 'creator_info', 'video_list', 'video_query', 'analytics', 'publish_init', 'publish_status', 'thumbnail', 'video_chunk'));--> statement-breakpoint
+ALTER TABLE "platform_requests" ADD CONSTRAINT "platform_requests_outcome" CHECK ("platform_requests"."outcome" in ('success', 'limited', 'rejected', 'auth_error', 'upstream', 'network'));
