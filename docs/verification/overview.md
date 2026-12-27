@@ -47,13 +47,24 @@ pnpm --filter @tikhub/api typecheck
 - **Knip**：`knip.json` 增加 `apps/api` entry `src/main.ts` 后无 NestJS 装饰器/依赖误报；`@public` 未使用。
 - **fresh clone typecheck**：`next.config.ts` 顶层不能加载依赖未构建 workspace 包的模块；`securityHeaders` 改为在 `headers()` 内动态导入 `security-headers.mjs`，保持 `tourPolicy` 单一实现（`@tikhub/shared`），fresh clone 无 `dist` 时 `pnpm install --frozen-lockfile && pnpm run typecheck` 通过。
 - **Next 代理**：使用临时 API spike 路由（不提交）验证 raw body 字节、多 `Set-Cookie`、303 不跟随、Range 200/206/416、HEAD 无 body、CSV BOM/CRLF、`X-Tikhub-Client-IP`/`Origin`/`Cookie`/`Accept` 透传、错误 envelope（400/401/429/500/404）、安全头（tour CSP 不被 Next 全局 CSP 覆盖、auth/setup/oauth `no-referrer`）、30 并发 keep-alive、客户端断开取消 API 流、35 秒流式响应。现有 `app/api/**` route 优先命中，未迁移路径才落到 API。
-- **rewrite 阶段修正**：Next `afterFiles` 在动态路由之前匹配，会遮蔽 `/api/auth/[...all]` 等现有动态 route（集成测试复现 `/api/auth/sign-in/email` 被转发到 API）；改用 `fallback` 后静态与动态 route 均优先命中，仅未匹配的 `/api/*` 落到 API。集成测试需同时启动 API（未匹配路径如 `/api/setup/mock-state` 由 API 返回 404 envelope）；由于 `tikhub_it_up` 使用 `next start` 读取构建产物，需先以 `API_INTERNAL_URL=http://127.0.0.1:3001 pnpm --filter @tikhub/web build` 构建 Web，再启动集成环境与 API。
+- **rewrite 阶段修正**：Next `afterFiles` 在动态路由之前匹配，会遮蔽 `/api/auth/[...all]` 等现有动态 route（集成测试复现 `/api/auth/sign-in/email` 被转发到 API）；改用 `fallback` 后静态与动态 route 均优先命中，仅未匹配的 `/api/*` 落到 API。集成测试需同时启动 API（未匹配路径如 `/api/setup/mock-state` 由 API 返回 404 envelope）；由于 `tikhub_it_up` 使用 `next start` 读取构建产物，需先以 `API_INTERNAL_URL=http://127.0.0.1:3001 pnpm --filter @tikhub/web build` 构建 Web，再启动集成环境与 API。批次 1 起 Web 就绪检查 `/api/setup/status` 已由 API 提供，需先启动 API 3001 再执行 `tikhub_it_web_start_all`。
 - **代理配置修正**：`experimental.proxyTimeout` 单位为毫秒，`90` 会在约 90ms 断开流式响应，实际设为 `90_000`；`experimental.proxyClientMaxBodySize` 默认 10MB，超过会截断/断连，设为 `20mb` 后 12MB/16MB 原样到达 API，17MB 由 API 返回 `VALIDATION_ERROR` 400 JSON envelope。
 - **Host 行为**：Next 代理把 `x-forwarded-host` 设为原始 `Host`，并把上游 `Host` 改为目标地址；API `WebResponseAdapter` 优先用 `x-forwarded-host` 归一化 `host`，`authOrigin`/`client-errors` 逻辑不变。`x-forwarded-proto` 由上游（Caddy/客户端）透传；`x-tikhub-next` 不经过 `/api`（`proxy.ts` matcher 排除），API 不依赖该头。
-- **方法不匹配**：Nest/Express 默认返回 404 `NOT_FOUND` envelope，Next 原 route 为 405 + `Allow`；列为批次 1 对齐项（可加路由方法表中间件），批次 0 记录差异。
-- **回退结论**：Next `fallback` 代理满足当前硬要求，保持默认方案；Caddy `/api/*` 直连继续作为可选二期，不在批次 0 修改 `deploy/`。
+- **方法不匹配**：Nest/Express 默认返回 404 `NOT_FOUND` envelope，Next 原 route 为 405 + `Allow`；批次 1 未新增路由方法表中间件，保留为已知差异（未知 auth 子路径与 `POST /api/setup/mock-state` 均返回 404 `NOT_FOUND`）。
+- **回退结论**：Next `fallback` 代理满足当前硬要求，保持默认方案；Caddy `/api/*` 直连继续作为可选二期，不在批次 0–1 修改 `deploy/`。
 
-## 4. 验收边界
+## 4. 批次 1 验收记录（AuthModule：8 个 live 方法）
+
+- **迁移范围**：`GET/POST /api/auth/[...all]`（展开为 `config`、`get-session`、`reset-password/:token`、`verify-email`、`sign-up/email`、`sign-in/email`、`request-password-reset`、`reset-password`、`sign-out` 9 个显式子路由）、`GET /api/setup/status`、`GET /api/setup/preflight`、`POST /api/setup/admin`、`GET /api/site/status`、`GET /api/tour/:id`、`POST /api/client-errors`；`POST /api/setup/mock-state` 不移植（404）。
+- **API 集成测试**：`apps/api/src/modules/auth/auth.integration.test.ts` 在进程内启动 Nest 应用，覆盖初装令牌/事务/并发/清理、注册/登录/退出/验证/重置密码、SMTP 收件器、限流 429、站点公告 `no-store`、client-errors 204/400/403/415、tour 200/206/416/HEAD/CSP、cookie 属性、`Referrer-Policy: no-referrer`、`Cache-Control`，以及 `/`、`/privacy`、`/terms`、`/setup`、`/overview`、`/admin` 页面重定向与登录态。
+- **单元测试**：`AccessGuard`（user/admin/scope=all/待同意/Origin 顺序）、`RateLimitService`、`ClientErrorsService`（含 503）、`WebResponseAdapter`/`ApiExceptionFilter`/`ApiResponseInterceptor`（`apps/api/src/app.test.ts`）、`packages/auth` 的 setup/setup-token、`packages/storage` 的 `tourRange`/`deliverTourFile`。
+- **Web 集成测试**：`auth.integration.test.ts` 迁入 `apps/api`；`site-availability`、`business`、`insights`、`personal-settings`、`admin` 通过 `apps/web/src/server/test-auth.ts` 直接调用共享 `@tikhub/auth` 运行时完成登录/会话操作，避免多套件共用单一 API 进程时串库；`admin/logs.integration.test.ts` 改为直接写入 `web_errors`。
+- **Temporal 集成**：25 个用例通过；修正测试夹具 `publish_records.quota_utc_date` 与 `scheduled_at` 的 UTC 日期一致性（跨 UTC 午夜时未来排期会触发 `publish_records_quota_utc_date_check`）。
+- **代理验证**：以 `API_INTERNAL_URL=http://127.0.0.1:3001` 构建 Web，API 3001 + Web 3101 验证 `/api/setup/status`、`/api/auth/config`、`/api/site/status`、`/api/client-errors`、`/api/tour/:id`（Range/HEAD/CSP）、`Set-Cookie`、`Referrer-Policy` 与 `Cache-Control` 经 Next `fallback` rewrite 原样透传。
+- **浏览器实测**：1920×1080 简体中文真实模式，`/setup` 创建管理员 → 登录 → 退出 → 忘记密码页 → 公开页 `/`、`/privacy`、`/terms` → 六个业务页（`/overview`、`/accounts`、`/publish`、`/media`、`/calendar`、`/settings`）与 `/admin` 控制台；控制台无新增错误（仅保留基线已知的 `Overview.unlimited` 缺失 key）。
+- **已知差异/未验边界**：方法不匹配仍为 404 而非 405；`deploy/`、`.cnb.yml`、`.cnb/` 未修改，生产 Compose 尚无 `api` 服务（部署接入待确认）；真实 R2/SMTP/TikTok/YouTube/OpenAI 未联调，tour 集成测试使用本地 S3 替身，client-errors 503 由单元测试覆盖。
+
+## 5. 验收边界
 
 - 单元测试与集成测试中的故障模拟不等价于生产验收。
 - **真实外部服务必须单独验收**：TikTok / YouTube OAuth 与发布权限、公网 Webhook 回调、Cloudflare R2 真实配额与分片上传、OpenAI 兼容接口、SMTP 发信、ffprobe/FFmpeg 生产镜像与大视频峰值内存。
