@@ -26,17 +26,14 @@ import {
 export async function uploadPublishVideo(
   file: File,
   options: {
-    mock: boolean;
     control?: TransferControl;
-    simulateFailure?: boolean;
     maxFileSize?: number;
     ownerId?: string;
     signal: AbortSignal;
     progress: (value: number) => void;
   },
 ) {
-  const { mock, maxFileSize, ownerId, signal, progress, simulateFailure } =
-    options;
+  const { maxFileSize, ownerId, signal, progress } = options;
   const control = options.control ?? new TransferControl();
   const input = mediaPresignSchema.safeParse({
     originalFilename: file.name,
@@ -52,7 +49,7 @@ export async function uploadPublishVideo(
   const { cover, ...metadata } = await extractVideoMetadata(file, signal);
   signal.throwIfAborted();
   const fingerprint =
-    !mock && file.size >= multipartThreshold
+    file.size >= multipartThreshold
       ? await uploadFingerprint(file, signal, control)
       : undefined;
   await control.wait(signal);
@@ -81,7 +78,7 @@ export async function uploadPublishVideo(
   const directPut = (initial: string, thumbnail: boolean) => {
     let attempted = false;
     return async (active: AbortSignal) => {
-      if (!attempted || mock) {
+      if (!attempted) {
         attempted = true;
         return initial;
       }
@@ -98,15 +95,7 @@ export async function uploadPublishVideo(
   };
   try {
     signal.throwIfAborted();
-    if (mock) {
-      const { simulateVideoUpload } = await import("@/mocks/browser-upload");
-      await simulateVideoUpload(
-        progress,
-        signal,
-        simulateFailure ?? false,
-        control,
-      );
-    } else if (reservation.partSize) {
+    if (reservation.partSize) {
       await sendParts(
         path,
         file,
@@ -128,15 +117,12 @@ export async function uploadPublishVideo(
       const { url, headers } = reservation.thumbnailUpload;
       const nextUrl = directPut(url, true);
       await control.transfer(signal, async (active) => {
-        const response = await fetch(
-          mock ? `${path}/thumbnail` : await nextUrl(active),
-          {
-            method: "PUT",
-            headers,
-            body: cover.blob,
-            signal: AbortSignal.any([active, AbortSignal.timeout(60000)]),
-          },
-        );
+        const response = await fetch(await nextUrl(active), {
+          method: "PUT",
+          headers,
+          body: cover.blob,
+          signal: AbortSignal.any([active, AbortSignal.timeout(60000)]),
+        });
         if (!response.ok && response.status !== 412)
           throw new WorkspaceRequestError(ERROR_CODES.UPLOAD_REJECTED);
       });

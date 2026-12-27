@@ -40,7 +40,6 @@ export function AdminConnectionSettings({
 
 function AiEditor({ initial }: { initial: AdminSettings["ai"] }) {
   const t = useTranslations("Admin.Settings");
-  const labels = useTranslations("AdminInsights.connections");
   const admin = useTranslations("Admin");
   const actions = useConnectionActions();
   const { form, test, busy, reset } = actions;
@@ -81,9 +80,7 @@ function AiEditor({ initial }: { initial: AdminSettings["ai"] }) {
         aiTestResultSchema,
         jsonMutation("POST", parsed),
       );
-      return actions.mock
-        ? labels("mockAi", { path: result.path })
-        : t("aiTestPassed", { path: result.path });
+      return t("aiTestPassed", { path: result.path });
     });
   }
   return (
@@ -198,7 +195,6 @@ function draft(smtp: AdminSettings["smtp"]) {
 
 function SmtpEditor({ initial }: { initial: AdminSettings["smtp"] }) {
   const t = useTranslations("Admin.Settings");
-  const labels = useTranslations("AdminInsights.connections");
   const admin = useTranslations("Admin");
   const actions = useConnectionActions();
   const { form, test, busy, reset } = actions;
@@ -234,9 +230,7 @@ function SmtpEditor({ initial }: { initial: AdminSettings["smtp"] }) {
         smtpTestResultSchema,
         jsonMutation("POST", parsed),
       );
-      return actions.mock
-        ? labels("mockMail", { email: result.to })
-        : t("smtpTestPassed", { email: result.to });
+      return t("smtpTestPassed", { email: result.to });
     });
   }
   return (

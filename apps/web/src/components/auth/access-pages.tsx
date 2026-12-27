@@ -19,7 +19,7 @@ import { AuthGate, useAuthPreview } from "./auth-preview";
 
 function LoginContent({ loginTarget }: { loginTarget?: string }) {
   const t = useTranslations("Auth");
-  const { flags, saving } = useAuthPreview();
+  const { flags } = useAuthPreview();
   if (!flags) return null;
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -32,7 +32,6 @@ function LoginContent({ loginTarget }: { loginTarget?: string }) {
             fields={["email", "password"]}
             path="/api/auth/sign-in/email"
             submitLabel={t("signIn")}
-            disabled={saving}
             onSuccess={() =>
               window.location.replace(loginTarget ?? "/overview")
             }
@@ -67,19 +66,13 @@ function LoginContent({ loginTarget }: { loginTarget?: string }) {
 
 function RegisterContent() {
   const t = useTranslations("Auth");
-  const { flags, enabled, saving } = useAuthPreview();
+  const { flags } = useAuthPreview();
   const [created, setCreated] = useState(false);
   if (!flags) return null;
   if (created)
     return (
       <div role="status" className="text-sm text-muted-foreground">
-        {t(
-          flags.smtpEnabled
-            ? enabled
-              ? "registeredWithSmtp"
-              : "verifyAfterRegistration"
-            : "registered",
-        )}
+        {t(flags.smtpEnabled ? "verifyAfterRegistration" : "registered")}
       </div>
     );
   if (!flags.initialized)
@@ -94,7 +87,7 @@ function RegisterContent() {
     <>
       {flags.smtpEnabled && (
         <p className="m-0 text-muted-foreground text-sm">
-          {t(enabled ? "registrationSmtpHint" : "realRegistrationSmtpHint")}
+          {t("realRegistrationSmtpHint")}
         </p>
       )}
       <AuthForm
@@ -102,7 +95,6 @@ function RegisterContent() {
         fields={["email", "name", "password", "confirmPassword"]}
         path="/api/auth/sign-up/email"
         submitLabel={t("register")}
-        disabled={saving}
         onSuccess={() => setCreated(true)}
       />
     </>
@@ -111,7 +103,7 @@ function RegisterContent() {
 
 function ForgotContent() {
   const t = useTranslations("Auth");
-  const { flags, enabled, saving } = useAuthPreview();
+  const { flags } = useAuthPreview();
   const [sent, setSent] = useState(false);
   const [complete, setComplete] = useState(false);
   const [token, setToken] = useState<string | null | undefined>();
@@ -178,7 +170,6 @@ function ForgotContent() {
           path="/api/auth/reset-password"
           submitLabel={t("savePassword")}
           resetToken={token}
-          disabled={saving}
           onInvalidReset={() => setInvalid(true)}
           onSuccess={() => setComplete(true)}
         />
@@ -191,7 +182,7 @@ function ForgotContent() {
   if (sent)
     return (
       <div role="status" className="text-sm text-muted-foreground">
-        {t(enabled ? "resetRequested" : "realResetRequested")}
+        {t("realResetRequested")}
       </div>
     );
   return (
@@ -204,7 +195,6 @@ function ForgotContent() {
         fields={["email"]}
         path="/api/auth/request-password-reset"
         submitLabel={t("sendReset")}
-        disabled={saving}
         onSuccess={() => setSent(true)}
       />
     </>

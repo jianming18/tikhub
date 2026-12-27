@@ -41,7 +41,7 @@ export function SetupPage() {
 
 function SetupContent() {
   const t = useTranslations("Auth");
-  const { flags, saving } = useAuthPreview();
+  const { flags } = useAuthPreview();
   const tokenInput = useRef<HTMLInputElement>(null);
   const [token, setToken] = useState("");
   const [step, setStep] = useState(0);
@@ -150,9 +150,7 @@ function SetupContent() {
                   invalidToken ? t("errors.INVALID_SETUP_TOKEN") : undefined
                 }
               />
-              <Button type="submit" disabled={saving}>
-                {t("setup.check")}
-              </Button>
+              <Button type="submit">{t("setup.check")}</Button>
             </div>
           </form>
         ) : !result ? (
@@ -206,7 +204,7 @@ function SetupContent() {
                   {t("retry")}
                 </Button>
               )}
-              <Button disabled={!ready || saving} onClick={() => setStep(1)}>
+              <Button disabled={!ready} onClick={() => setStep(1)}>
                 {t("setup.continue")}
               </Button>
             </div>
@@ -219,7 +217,7 @@ function SetupContent() {
           path="/api/setup/admin"
           submitLabel={t("setup.create")}
           setupToken={token}
-          disabled={saving || !ready}
+          disabled={!ready}
           onSuccess={() => {
             setToken("");
             setPreflight(undefined);

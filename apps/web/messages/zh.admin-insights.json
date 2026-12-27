@@ -296,8 +296,6 @@
     "retries": "最多重试",
     "seconds": "{seconds} 秒",
     "times": "{count} 次",
-    "mockAi": "模拟测试通过 · {path}",
-    "mockMail": "模拟测试通过，未向 {email} 发信。",
     "testing": "测试中",
     "passed": "测试通过",
     "failed": "测试失败",

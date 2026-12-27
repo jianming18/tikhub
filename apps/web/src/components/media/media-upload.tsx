@@ -40,7 +40,7 @@ export function MediaUpload({
   const t = useTranslations("Publish");
   const media = useTranslations("Media");
   const locale = useLocale();
-  const { mock, profile, profileError } = useDevSession();
+  const { profile, profileError } = useDevSession();
   const [progress, setProgress] = useState<number>();
   const [error, setError] = useState<WorkspaceError>();
   const [uploaded, setUploaded] = useState<string>();
@@ -64,7 +64,6 @@ export function MediaUpload({
       const targetOwnerId =
         ownerId && ownerId !== profile.user.id ? ownerId : undefined;
       const result = await uploadPublishVideo(file, {
-        mock,
         control,
         maxFileSize: targetOwnerId
           ? undefined
@@ -201,10 +200,8 @@ export function MediaUpload({
           {media("uploadComplete")}
         </p>
       )}
-      {uploaded && !mock && (
-        <InspectionStatus id={uploaded} refresh={onUploaded} />
-      )}
-      {!mock && !uploaded && (
+      {uploaded && <InspectionStatus id={uploaded} refresh={onUploaded} />}
+      {!uploaded && (
         <p className="text-muted-foreground m-0 text-xs">{t("resumeHint")}</p>
       )}
       <BusinessError

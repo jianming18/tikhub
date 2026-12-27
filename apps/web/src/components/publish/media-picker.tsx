@@ -19,10 +19,8 @@ import {
   DropReject,
   VideoDrop,
 } from "@/components/shadcn/file-picker";
-import { CheckField } from "@/components/shadcn/workspace-fields";
 import { BusinessError } from "@/components/workspace/workspace-ui";
 import { cn } from "@/lib/cn";
-import { useDevSession } from "@/lib/dev-session";
 import { leaveUpload, TransferControl } from "@/lib/multipart-upload";
 import { uploadPublishVideo } from "@/lib/publish-upload";
 import { requestError, type WorkspaceError } from "@/lib/workspace-api";
@@ -53,10 +51,8 @@ export function MediaPicker({
   maxFileSize?: number;
   ownerId?: string;
 }) {
-  const { mock } = useDevSession();
   const t = useTranslations("Publish");
   const [upload, setUpload] = useState<UploadState>({ phase: "idle" });
-  const [simulateFailure, setSimulateFailure] = useState(false);
 
   const [control, setControl] = useState(() => new TransferControl());
   const transfer = useRef<AbortController | null>(null);
@@ -71,12 +67,9 @@ export function MediaPicker({
     const { signal } = controller;
     transfer.current = controller;
     setUpload({ phase: "uploading", progress: 0 });
-    setSimulateFailure(false);
     try {
       const result = await uploadPublishVideo(candidate, {
-        mock,
         control,
-        simulateFailure,
         maxFileSize,
         ownerId,
         signal,
@@ -118,16 +111,6 @@ export function MediaPicker({
       data-media
       tabIndex={-1}
     >
-      {mock && upload.phase === "error" && (
-        <div className="pointer-events-auto rounded-panel border border-border bg-panel/92 p-3 shadow-panel backdrop-blur-sm">
-          <CheckField
-            label={t("simulateUploadFailure")}
-            checked={simulateFailure}
-            disabled={busy}
-            onCheckedChange={setSimulateFailure}
-          />
-        </div>
-      )}
       {preview ? (
         busy && (
           <div className="pointer-events-auto mx-auto flex w-[min(100%,16rem)] min-w-0 flex-col gap-2 rounded-panel border border-border bg-panel/92 p-4 shadow-panel backdrop-blur-sm">
@@ -212,7 +195,7 @@ export function MediaPicker({
           </div>
         </VideoDrop>
       )}
-      {!mock && file && selected && upload.phase === "idle" && (
+      {file && selected && upload.phase === "idle" && (
         <div className="pointer-events-auto mx-auto w-fit rounded-full border border-border bg-panel/92 px-3 py-1 shadow-panel backdrop-blur-sm">
           <InspectionStatus id={selected.id} refresh={onChange} />
         </div>

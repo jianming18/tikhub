@@ -10,7 +10,6 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useState } from "react";
-import { RoleSwitcher } from "@/components/dev/role-switcher";
 import { Button } from "@/components/shadcn/button";
 import {
   Dialog,
@@ -191,7 +190,7 @@ function AccountMenu({
   signOut: () => void;
   signingOut: boolean;
 }) {
-  const { mock, role, user, profileError } = useDevSession();
+  const { role, user, profileError } = useDevSession();
   const t = useTranslations("Shell");
   if (!role) return null;
   if (!user && !profileError)
@@ -250,7 +249,6 @@ function AccountMenu({
               )}
             </Button>
           </div>
-          {mock && <RoleSwitcher />}
           <Button
             disabled={signingOut}
             aria-busy={signingOut}
