@@ -726,6 +726,122 @@ describe.runIf(Boolean(databaseUrl))(
         },
       });
     });
+    it("rejects cancellation after the worker claims the job", async () => {
+      const past = new Date(Date.now() - 10_000);
+      const scheduled = await calendarRecord(
+        "calendar-cancel-claim",
+        past.toISOString(),
+      );
+      try {
+        const claimed = await claim(
+          db,
+          "calendar-test-worker",
+          [jobType.publish_video],
+          50,
+        );
+        expect(claimed.some(({ id: jobId }) => jobId === scheduled)).toBe(true);
+        const response = await cancel(
+          new Request(`http://localhost/api/publish/${scheduled}/cancel`, {
+            method: "POST",
+            headers: { "x-test-user": owner },
+          }),
+          { params: Promise.resolve({ id: scheduled }) },
+        );
+        expect(response.status).toBe(400);
+        expect(await response.json()).toMatchObject({
+          error: { code: ERROR_CODES.INVALID_STATE_TRANSITION },
+        });
+        const [job] = await db
+          .select()
+          .from(jobs)
+          .where(eq(jobs.id, scheduled));
+        expect(job.status).toBe(jobState.running);
+        const [record] = await db
+          .select()
+          .from(publishRecords)
+          .where(eq(publishRecords.id, scheduled));
+        expect(record.status).toBe(state.queued);
+      } finally {
+        await db.delete(jobs).where(eq(jobs.id, scheduled));
+        await db.delete(publishRecords).where(eq(publishRecords.id, scheduled));
+      }
+    });
+
+    it("serializes reschedule against a concurrent worker claim", async () => {
+      const past = new Date(Date.now() - 10_000);
+      const scheduled = await calendarRecord(
+        "calendar-reschedule-race",
+        past.toISOString(),
+      );
+      const time = `${year}-03-09T18:00:00-05:00`;
+      try {
+        const [claimed, response] = await Promise.all([
+          claim(db, "calendar-race-worker", [jobType.publish_video], 50),
+          scheduleRequest(scheduled, time, 1, owner),
+        ]);
+        const claimedJob = claimed.some(({ id: jobId }) => jobId === scheduled);
+        if (claimedJob) {
+          expect(response.status).toBe(409);
+          expect(await response.json()).toMatchObject({
+            error: { code: ERROR_CODES.ACTIVE_PUBLISH_IN_PROGRESS },
+          });
+        } else {
+          expect(response.status).toBe(200);
+          const [job] = await db
+            .select()
+            .from(jobs)
+            .where(eq(jobs.id, scheduled));
+          expect(job.status).toBe(jobState.queued);
+          expect(job.runAt.toISOString()).toBe(new Date(time).toISOString());
+        }
+      } finally {
+        await db.delete(jobs).where(eq(jobs.id, scheduled));
+        await db.delete(publishRecords).where(eq(publishRecords.id, scheduled));
+      }
+    });
+
+    it("serializes cancellation against a concurrent worker claim", async () => {
+      const past = new Date(Date.now() - 10_000);
+      const scheduled = await calendarRecord(
+        "calendar-cancel-race",
+        past.toISOString(),
+      );
+      try {
+        const [claimed, response] = await Promise.all([
+          claim(db, "calendar-race-worker", [jobType.publish_video], 50),
+          cancel(
+            new Request(`http://localhost/api/publish/${scheduled}/cancel`, {
+              method: "POST",
+              headers: { "x-test-user": owner },
+            }),
+            { params: Promise.resolve({ id: scheduled }) },
+          ),
+        ]);
+        const claimedJob = claimed.some(({ id: jobId }) => jobId === scheduled);
+        if (claimedJob) {
+          expect(response.status).toBe(400);
+          expect(await response.json()).toMatchObject({
+            error: { code: ERROR_CODES.INVALID_STATE_TRANSITION },
+          });
+        } else {
+          expect(response.status).toBe(200);
+          const [job] = await db
+            .select()
+            .from(jobs)
+            .where(eq(jobs.id, scheduled));
+          expect(job.status).toBe(jobState.cancelled);
+          const [record] = await db
+            .select()
+            .from(publishRecords)
+            .where(eq(publishRecords.id, scheduled));
+          expect(record.status).toBe(state.cancelled);
+        }
+      } finally {
+        await db.delete(jobs).where(eq(jobs.id, scheduled));
+        await db.delete(publishRecords).where(eq(publishRecords.id, scheduled));
+      }
+    });
+
     it("publishes without drafts and serializes duplicate and competing submissions", async () => {
       const send = async (input: PublishSubmit) =>
         publishNow(
