@@ -56,13 +56,9 @@ docker compose logs -f --tail=200 web worker
 # 查看宿主机完整磁盘余量与容器资源占用
 df -h
 docker stats --no-stream
-
-# 检查 Temporal 服务与 namespace（一次性 admin-tools 容器）
-docker compose run --rm -T --no-deps temporal-admin-tools temporal operator cluster health
-docker compose run --rm -T --no-deps temporal-admin-tools temporal operator namespace describe --namespace default
 ```
 
-Temporal 仅在内网 `tikhub` 网络提供 7233 端口，不映射宿主机端口，也不启用 Elasticsearch 或默认 UI。管理端健康接口暂不汇总 Temporal 状态；Temporal 不可用会通过 Worker 日志、`outbox_backlog` / `queue_backlog` 告警和 `docker compose ps` 暴露。
+Temporal 服务检查、切换、回滚与对账见 [Temporal 服务运维](temporal.md)。
 
 ## 2. 版本升级与回滚
 
@@ -97,7 +93,7 @@ flowchart TD
    curl -fsSL https://cnb.cool/mrzhang193/tikhub/-/git/raw/main/deploy/install.sh | bash -s -- --version <目标40位SHA>
    ```
 3. 按[进度说明](install.md#镜像拉取进度)核对当前镜像。[下载并发](images.md#镜像下载并发)不能按终端列出的层数判断。若长时间无输出，另开终端运行 `ps -ef | grep '[d]ocker pull'`，使用 systemd 时可查 `journalctl -u docker --since "10 minutes ago" --no-pager`。
-4. 安装器按[安装指南](install.md#一键在线安装与校验流程)校验并固定镜像，提取配套部署包，执行数据库迁移与种子、初始化 Temporal schema、启动 Temporal 并创建 namespace，最后启动全部服务。
+4. 安装器按[安装指南](install.md#一键在线安装与校验流程)校验并固定镜像，提取配套部署包，执行数据库迁移与种子、初始化 Temporal 并创建 namespace，最后启动全部服务。
 5. **升级后验证**。看到 `[Tikhub] 部署完成` 后，核对输出的提交 SHA 与 `deployment.json` 中的 `revision`，再检查 `docker compose ps`、日志及管理页「服务状态」，确认站点页面、登录态与后台任务消费正常。
 
 ### 镜像摘要解析失败
@@ -112,31 +108,7 @@ flowchart TD
   curl -fsSL https://cnb.cool/mrzhang193/tikhub/-/git/raw/main/deploy/install.sh | bash -s -- --version <旧版40位SHA>
   ```
 - **已执行不可逆数据库迁移时**：先停止 `web` 与 `worker`，核对升级后的写入和外部结果，确认可恢复后按第 3 节还原升级前的 PostgreSQL 逻辑备份，再执行上述命令切回旧版镜像。
-- **仅回滚 Worker 引擎（阶段二，不换镜像）**：在部署目录 `.env` 增加 `WORKER_ENGINE=bullmq`，执行 `docker compose up -d worker`；旧 BullMQ 路径会重新投递 `task_outbox` 中 `queued` 行，旧 Redis 延迟消息由 `claim` 按 `deliveryId`/状态忽略。Temporal 服务可保留运行（不消费），观察窗口结束后再清理。恢复 Temporal 时删除该行或改为 `temporal` 后执行 `docker compose up -d worker`。
-
-### Temporal 切换、回滚与对账
-
-阶段二默认 `WORKER_ENGINE=temporal`，保留 BullMQ 代码与依赖作为回滚开关。切换采用受控停旧启新（短暂 Worker 暂停，Web 不停）：
-
-1. 备份 PostgreSQL（含 `temporal` / `temporal_visibility` 库）与部署配置，记录 `deployment.json` 的 `revision`、`webImage`、`workerImage`。
-2. 执行[对账 SQL](../../deploy/reconcile.sql)并保存输出。
-3. `docker compose stop worker`，等待日志 `Worker stopped` 或最多 50 秒；核对 `worker_heartbeats` 为 `stopped`。Web 保持运行，期间新任务继续写入 `task_outbox`。
-4. 再次对账；若有 `running` 且租约未到期的行，等待其完成或租约到期（最长 120 秒）。不要手工把发布记录改为 `published`。
-5. 按安装流程升级到包含 Temporal 的版本（安装器会初始化 schema、启动 Temporal 并创建 namespace），或对已有部署执行 `docker compose up -d --wait temporal` 后创建 namespace，再 `docker compose up -d --wait worker`。
-6. 核对 Worker 心跳 `running`、Temporal Worker 已轮询、`tikhub-maintenance` Schedule 已创建、dispatcher 开始处理到期行；再次执行对账 SQL，确认未来排期数量/时间一致、无活跃 dedupe 重复、各业务表均有活跃任务。
-
-回滚步骤：
-
-1. `docker compose stop worker`，等待在途 activity 结束或租约到期；Temporal 服务可保留运行。
-2. 在 `.env` 设置 `WORKER_ENGINE=bullmq` 后 `docker compose up -d worker`（或切回旧镜像/旧 compose）。
-3. 等待租约过期（≤120 秒）或旧 Worker 维护 `recoverLeases` 处理遗留 `running` 行：发布结果不明转 `manual_review`，其他按现有 `failJob` 规则重试/失败。
-4. 再次执行对账 SQL，核对平台结果；无需恢复数据库（无 schema 变更）。
-
-对账 SQL 位于 [deploy/reconcile.sql](../../deploy/reconcile.sql)，只读，可在切换前后与灰度期重复执行：
-
-```bash
-docker compose exec -T postgres sh -ec 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1' < deploy/reconcile.sql
-```
+- **仅回滚 Worker 引擎（阶段二，不换镜像）**：见 [Temporal 服务运维](temporal.md#回滚步骤)。
 
 ## 3. PostgreSQL 备份与恢复
 
@@ -152,13 +124,7 @@ docker compose exec -T postgres sh -ec 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRE
   docker compose exec -T postgres pg_restore --list < "$backup" > /dev/null
 ```
 
-Temporal 的 `temporal` 与 `temporal_visibility` 数据库与业务库位于同一 PostgreSQL 实例，建议一并备份（Temporal 历史可按需从 `task_outbox` 重建，但备份可保留 workflow 历史与 Schedule 状态）：
-
-```bash
-for db in temporal temporal_visibility; do
-  docker compose exec -T postgres sh -ec "pg_dump -U \"\$POSTGRES_USER\" -d $db --format=custom" > "/var/backups/tikhub/${db}_$(date +%Y%m%d_%H%M%S).dump"
-done
-```
+Temporal 的 `temporal` 与 `temporal_visibility` 数据库建议一并备份，命令见 [Temporal 服务运维](temporal.md#备份与恢复)。
 
 - 建议通过系统 `cron` 每日凌晨执行一次自动备份，并保留最近 7~30 天副本，定期同步至异地存储（如独立 S3 备份桶）。
 - **备份有效性校验**：定期在隔离环境恢复到独立库。参考隔离演练步骤，比较记录数与内容摘要，并验证新增任务仅写入目标库。
