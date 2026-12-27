@@ -68,6 +68,23 @@ export const webEnvSchema = commonEnvSchema.extend({
   YOUTUBE_WEBHOOK_MODE: youtubeWebhookModeSchema.optional(),
 });
 
+const apiPortSchema = z
+  .string()
+  .regex(/^\d+$/)
+  .transform(Number)
+  .pipe(z.int().min(1).max(65535));
+
+const bodyLimitSchema = z
+  .string()
+  .regex(/^\d+(?:b|kb|mb|gb)?$/i, "Expected a byte size such as 16mb");
+
+export const apiEnvSchema = webEnvSchema.extend({
+  API_PORT: apiPortSchema.default(3001),
+  API_HOST: z.string().min(1).default("0.0.0.0"),
+  API_BODY_LIMIT: bodyLimitSchema.default("16mb"),
+  API_DISABLE_BACKGROUND_JOBS: z.enum(["true", "false"]).default("false"),
+});
+
 const temporalAddressSchema = z
   .string()
   .trim()
@@ -103,7 +120,7 @@ type EnvIssue = {
   reason: "missing" | "invalid";
 };
 
-class EnvironmentValidationError extends Error {
+export class EnvironmentValidationError extends Error {
   readonly code = "INVALID_ENVIRONMENT";
 
   constructor(readonly issues: EnvIssue[]) {
@@ -137,6 +154,10 @@ function parseEnv<T extends z.ZodType>(
 
 export function parseWebEnv(env: Environment = process.env) {
   return parseEnv(webEnvSchema, env);
+}
+
+export function parseApiEnv(env: Environment = process.env) {
+  return parseEnv(apiEnvSchema, env);
 }
 
 export function parseWorkerEnv(env: Environment = process.env) {

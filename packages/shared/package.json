@@ -13,6 +13,10 @@
         "types": "./src/server/index.ts",
         "default": "./dist/server/index.js"
       }
+    },
+    "./messages/*": {
+      "types": "./src/messages/*",
+      "default": "./dist/messages/*"
     }
   },
   "scripts": {

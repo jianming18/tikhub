@@ -26,6 +26,30 @@ export default defineConfig({
           new URL("./packages/shared/src/server/index.ts", import.meta.url),
         ),
       },
+      {
+        find: /^@tikhub\/shared\/messages\//,
+        replacement: fileURLToPath(
+          new URL("./packages/shared/src/messages/", import.meta.url),
+        ),
+      },
+      {
+        find: /^@tikhub\/auth$/,
+        replacement: fileURLToPath(
+          new URL("./packages/auth/src/index.ts", import.meta.url),
+        ),
+      },
+      {
+        find: /^@tikhub\/storage$/,
+        replacement: fileURLToPath(
+          new URL("./packages/storage/src/index.ts", import.meta.url),
+        ),
+      },
+      {
+        find: /^@tikhub\/ai$/,
+        replacement: fileURLToPath(
+          new URL("./packages/ai/src/index.ts", import.meta.url),
+        ),
+      },
     ],
   },
   test: {

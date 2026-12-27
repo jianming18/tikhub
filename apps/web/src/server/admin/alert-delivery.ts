@@ -13,13 +13,13 @@ import {
   userRoleSchema,
   userStatusSchema,
 } from "@tikhub/shared";
+import home from "@tikhub/shared/messages/zh.home.json";
 import {
   mailerFromSettings,
   renderEmail,
   smtpFailure,
 } from "@tikhub/shared/server";
 import { and, asc, eq, lte, sql } from "drizzle-orm";
-import home from "../../../messages/zh.home.json";
 
 import { siteOrigin } from "../site";
 

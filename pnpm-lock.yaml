@@ -266,6 +266,12 @@ importers:
       '@tanstack/react-query':
         specifier: 5.108.9
         version: 5.108.9(@types/react@19.3.3)(react@19.3.1)
+      '@tikhub/ai':
+        specifier: workspace:0.0.0
+        version: link:../../packages/ai
+      '@tikhub/auth':
+        specifier: workspace:0.0.0
+        version: link:../../packages/auth
       '@tikhub/db':
         specifier: workspace:0.0.0
         version: link:../../packages/db
@@ -278,6 +284,9 @@ importers:
       '@tikhub/shared':
         specifier: workspace:0.0.0
         version: link:../../packages/shared
+      '@tikhub/storage':
+        specifier: workspace:0.0.0
+        version: link:../../packages/storage
       better-auth:
         specifier: 1.7.30
         version: 1.7.30(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1))(next@16.5.1(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2(@types/node@26.6.12)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1)))
@@ -395,6 +404,42 @@ importers:
         specifier: 4.23.15
         version: 4.23.15
 
+  packages/ai:
+    dependencies:
+      '@tikhub/db':
+        specifier: workspace:0.0.0
+        version: link:../db
+      '@tikhub/shared':
+        specifier: workspace:0.0.0
+        version: link:../shared
+      openai:
+        specifier: 7.74.0
+        version: 7.74.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(google-auth-library@11.4.1(supports-color@8.1.1))(zod@4.6.7)
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+
+  packages/auth:
+    dependencies:
+      '@tikhub/db':
+        specifier: workspace:0.0.0
+        version: link:../db
+      '@tikhub/redis':
+        specifier: workspace:0.0.0
+        version: link:../redis
+      '@tikhub/shared':
+        specifier: workspace:0.0.0
+        version: link:../shared
+      better-auth:
+        specifier: 1.7.30
+        version: 1.7.30(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1))(next@16.5.1(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2(@types/node@26.6.12)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1)))
+      drizzle-orm:
+        specifier: 0.45.4
+        version: 0.45.4(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1)
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+
   packages/db:
     dependencies:
       '@tikhub/shared':
@@ -474,6 +519,18 @@ importers:
       pino-pretty:
         specifier: 13.2.0
         version: 13.2.0
+
+  packages/storage:
+    dependencies:
+      '@aws-sdk/client-s3':
+        specifier: 3.1189.0
+        version: 3.1189.0
+      '@aws-sdk/s3-request-presigner':
+        specifier: 3.1189.0
+        version: 3.1189.0
+      '@tikhub/shared':
+        specifier: workspace:0.0.0
+        version: link:../shared
 
 packages:
 

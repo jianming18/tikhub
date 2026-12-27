@@ -1,10 +1,10 @@
+import chineseAnalytics from "@tikhub/shared/messages/zh.analytics.json";
+import chineseHome from "@tikhub/shared/messages/zh.home.json";
+import chineseInsights from "@tikhub/shared/messages/zh.insights.json";
 import { getRequestConfig } from "next-intl/server";
 import chineseAdminInsights from "../../messages/zh.admin-insights.json";
 import chineseStorage from "../../messages/zh.admin-storage.json";
-import chineseAnalytics from "../../messages/zh.analytics.json";
 import chineseGovernance from "../../messages/zh.governance.json";
-import chineseHome from "../../messages/zh.home.json";
-import chineseInsights from "../../messages/zh.insights.json";
 import chinese from "../../messages/zh.json";
 import chineseLegal from "../../messages/zh.legal.json";
 import chineseMedia from "../../messages/zh.media.json";

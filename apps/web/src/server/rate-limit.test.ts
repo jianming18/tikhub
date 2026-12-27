@@ -9,7 +9,10 @@ import {
 
 const proxy = vi.hoisted(() => ({ trusted: false }));
 const consume = vi.hoisted(() => vi.fn());
-vi.mock("@tikhub/redis", () => ({ consumeLimit: consume }));
+vi.mock("@tikhub/redis", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tikhub/redis")>()),
+  consumeLimit: consume,
+}));
 vi.mock("./redis", () => ({
   webRedis: () => ({
     core: {},

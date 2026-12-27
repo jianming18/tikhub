@@ -1,6 +1,10 @@
-import { existsSync, readFileSync, unlinkSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import process from "node:process";
+import {
+  readSetupEnv,
+  removeSetupTokenFile as removeSetupTokenFileFromEnv,
+} from "@tikhub/auth";
 import {
   tiktokWebhookModeSchema,
   youtubeWebhookModeSchema,
@@ -21,43 +25,14 @@ export function getWebEnv() {
   return parseWebEnv();
 }
 
-function readSetupTokenFile(file: string) {
-  try {
-    const value = readFileSync(file, "utf8");
-    return /^[a-f0-9]{64}$/.test(value) ? value : undefined;
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
-    throw error;
-  }
-}
-
 export function removeSetupTokenFile() {
   loadServerEnv();
-  const file = webEnvSchema.shape.SETUP_TOKEN_FILE.parse(
-    process.env.SETUP_TOKEN_FILE,
-  );
-  if (!file) return;
-  try {
-    unlinkSync(file);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-  }
+  removeSetupTokenFileFromEnv();
 }
 
 export function getSetupEnv() {
   loadServerEnv();
-  const file = webEnvSchema.shape.SETUP_TOKEN_FILE.parse(
-    process.env.SETUP_TOKEN_FILE,
-  );
-  return {
-    token: webEnvSchema.shape.SETUP_TOKEN.safeParse(
-      file ? readSetupTokenFile(file) : process.env.SETUP_TOKEN,
-    ),
-    caddy: webEnvSchema.shape.CADDY_ADMIN_URL.safeParse(
-      process.env.CADDY_ADMIN_URL,
-    ),
-    complete: webEnvSchema.safeParse(process.env).success,
-  };
+  return readSetupEnv();
 }
 
 export function getTikTokWebhookMode() {

@@ -1,9 +1,11 @@
 import { ERROR_CODES, type ProfileUser, userRoleSchema } from "@tikhub/shared";
-import type { z } from "zod";
+import { parseInput, queryInput } from "@tikhub/shared/server";
 import { requireUser } from "./auth-guard";
 import { assertAuthOrigin } from "./auth-response";
 import { ApiFailure, handleApiError, okJson } from "./http";
 import { webLogger } from "./log";
+
+export { parseInput, queryInput };
 
 export async function userRoute(
   request: Request,
@@ -39,27 +41,4 @@ export async function userRoute(
   } catch (error) {
     return handleApiError(error, webLogger);
   }
-}
-
-export function parseInput<T extends z.ZodType>(
-  schema: T,
-  input: unknown,
-): z.output<T> {
-  const result = schema.safeParse(input);
-  if (!result.success)
-    throw new ApiFailure(
-      ERROR_CODES.VALIDATION_ERROR,
-      "Invalid request parameters",
-    );
-  return result.data;
-}
-
-export function queryInput<T extends z.ZodType>(
-  request: Request,
-  schema: T,
-): z.output<T> {
-  return parseInput(
-    schema,
-    Object.fromEntries(new URL(request.url).searchParams),
-  );
 }

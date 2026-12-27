@@ -6,9 +6,9 @@ import {
   smtpSettingsInputSchema,
   type smtpTestInputSchema,
 } from "@tikhub/shared";
+import home from "@tikhub/shared/messages/zh.home.json";
 import { decryptJson, encryptJson, renderEmail } from "@tikhub/shared/server";
 import type { z } from "zod";
-import home from "../../../messages/zh.home.json";
 import { fetchAiModels, testAiConnection } from "../ai";
 import { readSetting } from "../database";
 import { getWebEnv } from "../env";

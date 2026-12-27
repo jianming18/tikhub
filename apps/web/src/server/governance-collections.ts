@@ -1,105 +1,25 @@
 import {
-  accountGroups,
-  mediaFiles,
-  mediaFileTags,
-  mediaFolders,
-  mediaTags,
-  socialAccounts,
+  assertCollection,
+  type CollectionKind,
+  missingResource,
+  getCollection as readCollection,
+  listCollections as readCollections,
+  deleteCollection as removeCollection,
+  writeCollection as saveCollection,
 } from "@tikhub/db";
-import {
-  ERROR_CODES,
-  mediaFileStatusSchema,
-  socialAccountStatusSchema,
-} from "@tikhub/shared";
-import { and, asc, count, eq, getTableName, ne, sql } from "drizzle-orm";
 import { webDb } from "./database";
-import { ApiFailure } from "./http";
-import { lockUser } from "./quota";
-import { paginate } from "./serialization";
 
-const collections = {
-  groups: accountGroups,
-  folders: mediaFolders,
-  tags: mediaTags,
-};
-export type CollectionKind = keyof typeof collections;
-type Reader = Pick<ReturnType<typeof webDb>, "select">;
+export { assertCollection, type CollectionKind, missingResource };
+
 type Page = { page: number; pageSize: number };
-
-export function missingResource() {
-  return new ApiFailure(ERROR_CODES.NOT_FOUND, "Resource was not found");
-}
-
-export async function assertCollection(
-  db: Reader,
-  kind: CollectionKind,
-  owner: string,
-  id: string,
-) {
-  const table = collections[kind];
-  const [row] = await db
-    .select({ id: table.id })
-    .from(table)
-    .where(and(eq(table.userId, owner), eq(table.id, id)));
-  if (!row) throw missingResource();
-}
-
-function collectionRows(db: Reader, kind: CollectionKind) {
-  const table = collections[kind];
-  const owner = sql`${sql.identifier(getTableName(table))}.${sql.identifier(table.userId.name)}`;
-  const id = sql`${sql.identifier(getTableName(table))}.${sql.identifier(table.id.name)}`;
-  const memberCount = {
-    groups: sql<number>`(select count(*) from ${socialAccounts} where ${sql.identifier(socialAccounts.userId.name)} = ${owner} and ${sql.identifier(socialAccounts.groupId.name)} = ${id} and ${sql.identifier(socialAccounts.status.name)} <> ${socialAccountStatusSchema.enum.disconnected})`,
-    folders: sql<number>`(select count(*) from ${mediaFiles} where ${sql.identifier(mediaFiles.userId.name)} = ${owner} and ${sql.identifier(mediaFiles.folderId.name)} = ${id} and ${sql.identifier(mediaFiles.status.name)} <> ${mediaFileStatusSchema.enum.deleted})`,
-    tags: sql<number>`(select count(*) from ${mediaFileTags} where ${sql.identifier(mediaFileTags.userId.name)} = ${owner} and ${sql.identifier(mediaFileTags.tagId.name)} = ${id})`,
-  };
-  return db
-    .select({
-      id: table.id,
-      name: table.name,
-      createdAt: table.createdAt,
-      updatedAt: table.updatedAt,
-      memberCount: memberCount[kind].mapWith(Number),
-    })
-    .from(table);
-}
-
-function serialize(
-  kind: CollectionKind,
-  row: Awaited<ReturnType<typeof collectionRows>>[number],
-) {
-  const { memberCount, createdAt, updatedAt, ...fields } = row;
-  return {
-    ...fields,
-    createdAt: createdAt.toISOString(),
-    updatedAt: updatedAt.toISOString(),
-    ...(kind === "groups"
-      ? { accountCount: memberCount }
-      : { mediaCount: memberCount }),
-  };
-}
+type Reader = Pick<ReturnType<typeof webDb>, "select">;
 
 export async function listCollections(
   kind: CollectionKind,
   owner: string,
   page: Page,
 ) {
-  const db = webDb();
-  const table = collections[kind];
-  const where = eq(table.userId, owner);
-  const [rows, [{ total }]] = await Promise.all([
-    collectionRows(db, kind)
-      .where(where)
-      .orderBy(asc(table.name), asc(table.id))
-      .limit(page.pageSize)
-      .offset((page.page - 1) * page.pageSize),
-    db.select({ total: count() }).from(table).where(where),
-  ]);
-  return paginate(
-    rows.map((row) => serialize(kind, row)),
-    total,
-    page,
-  );
+  return readCollections(kind, owner, page, webDb());
 }
 
 export async function getCollection(
@@ -108,12 +28,7 @@ export async function getCollection(
   id: string,
   db: Reader = webDb(),
 ) {
-  const table = collections[kind];
-  const [row] = await collectionRows(db, kind).where(
-    and(eq(table.userId, owner), eq(table.id, id)),
-  );
-  if (!row) throw missingResource();
-  return serialize(kind, row);
+  return readCollection(kind, owner, id, db);
 }
 
 export function writeCollection(
@@ -122,37 +37,7 @@ export function writeCollection(
   name: string,
   id?: string,
 ) {
-  const table = collections[kind];
-  return webDb().transaction(async (tx) => {
-    await lockUser(tx, owner);
-    if (id) await assertCollection(tx, kind, owner, id);
-    const [duplicate] = await tx
-      .select({ id: table.id })
-      .from(table)
-      .where(
-        and(
-          eq(table.userId, owner),
-          sql`lower(${table.name}) = lower(${name})`,
-          id ? ne(table.id, id) : undefined,
-        ),
-      );
-    if (duplicate)
-      throw new ApiFailure(
-        ERROR_CODES.NAME_ALREADY_EXISTS,
-        "Name already exists",
-        { field: "name" },
-      );
-    if (id) {
-      await tx
-        .update(table)
-        .set({ name, updatedAt: new Date() })
-        .where(and(eq(table.userId, owner), eq(table.id, id)));
-      return getCollection(kind, owner, id, tx);
-    }
-    const createdId = crypto.randomUUID();
-    await tx.insert(table).values({ id: createdId, userId: owner, name });
-    return getCollection(kind, owner, createdId, tx);
-  });
+  return saveCollection(kind, owner, name, id, webDb());
 }
 
 export function deleteCollection(
@@ -160,14 +45,5 @@ export function deleteCollection(
   owner: string,
   id: string,
 ) {
-  const table = collections[kind];
-  return webDb().transaction(async (tx) => {
-    await lockUser(tx, owner);
-    const [deleted] = await tx
-      .delete(table)
-      .where(and(eq(table.userId, owner), eq(table.id, id)))
-      .returning({ id: table.id });
-    if (!deleted) throw missingResource();
-    return { deletedId: deleted.id };
-  });
+  return removeCollection(kind, owner, id, webDb());
 }
