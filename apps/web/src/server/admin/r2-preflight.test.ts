@@ -21,7 +21,7 @@ const allow = {
   ExposeHeaders: ["etag"],
 };
 const mocks = vi.hoisted(() => ({ reserve: vi.fn(), site: vi.fn() }));
-vi.mock("../site", () => ({ siteOrigin: mocks.site }));
+vi.mock("../auth", () => ({ authRuntime: { siteOrigin: mocks.site } }));
 vi.mock("../database", () => ({ webDb: () => ({}) }));
 vi.mock("../env", () => ({
   getWebEnv: () => ({ ENCRYPTION_MASTER_KEY: "ab".repeat(32) }),

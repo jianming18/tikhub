@@ -1,13 +1,30 @@
-import { storageNodes, tourAssets } from "@tikhub/db";
-import { ERROR_CODES, tourId, visibleTour } from "@tikhub/shared";
-import { eq } from "drizzle-orm";
-import { webDb } from "./database";
-import { ApiFailure } from "./http";
-import { tourPolicy } from "./security-headers.mjs";
-import { tourStream } from "./storage";
-import { getTour } from "./tour";
+import {
+  ApiFailure,
+  ERROR_CODES,
+  type Tour,
+  tourId,
+  tourPolicy,
+  visibleTour,
+} from "@tikhub/shared";
+import type { StorageNode } from "./runtime.js";
 
-export function tourRange(header: string | null, size: number) {
+export type TourAsset = {
+  id: string;
+  retired: boolean;
+  expiresAt: Date | null;
+  sizeBytes: bigint | number | string;
+  mime: string;
+};
+
+export type TourAssetRow<TNode extends StorageNode = StorageNode> = {
+  asset: TourAsset;
+  node: TNode;
+};
+
+export function tourRange(
+  header: string | null,
+  size: number,
+): { start: number; end: number } | undefined {
   if (header === null) return { start: 0, end: size - 1 };
   const match = /^bytes=(\d*)-(\d*)$/.exec(header);
   if (!match || (!match[1] && !match[2])) return;
@@ -23,31 +40,37 @@ function missing(): never {
   throw new ApiFailure(ERROR_CODES.NOT_FOUND, "Asset not found");
 }
 
-export async function deliverTourFile(
-  req: Request,
+export async function deliverTourFile<TNode extends StorageNode>(
+  request: Request,
   id: string,
-  preview = false,
-) {
+  options: {
+    preview?: boolean;
+    getTour: () => Promise<Tour>;
+    loadAsset: (id: string) => Promise<TourAssetRow<TNode> | undefined>;
+    stream: (
+      node: TNode,
+      key: string,
+      start: number,
+      end: number,
+      signal: AbortSignal,
+    ) => Promise<ReadableStream<Uint8Array>>;
+  },
+): Promise<Response> {
   if (!tourId.safeParse(id).success) missing();
-  if (!preview) {
-    const tour = await getTour();
+  if (!options.preview) {
+    const tour = await options.getTour();
     const { screens, video } = visibleTour(tour);
     const visible =
       screens.some((s) => s.id === id) ||
       [video?.id, video?.poster].includes(id);
     if (!visible) missing();
   }
-  const row = (
-    await webDb()
-      .select({ asset: tourAssets, node: storageNodes })
-      .from(tourAssets)
-      .innerJoin(storageNodes, eq(storageNodes.id, tourAssets.storageNodeId))
-      .where(eq(tourAssets.id, id))
-  )[0];
-  if (!row || row.asset.retired || (!preview && row.asset.expiresAt)) missing();
+  const row = await options.loadAsset(id);
+  if (!row || row.asset.retired || (!options.preview && row.asset.expiresAt))
+    missing();
   const size = Number(row.asset.sizeBytes);
   const mime = row.asset.mime;
-  const range = req.headers.get("range");
+  const range = request.headers.get("range");
   const part = tourRange(range, size);
   if (!part)
     return new Response(null, {
@@ -56,9 +79,15 @@ export async function deliverTourFile(
     });
   const { start, end } = part;
   const body =
-    req.method === "HEAD"
+    request.method === "HEAD"
       ? null
-      : await tourStream(row.node, `tour/${id}`, start, end, req.signal);
+      : await options.stream(
+          row.node,
+          `tour/${id}`,
+          start,
+          end,
+          request.signal,
+        );
   return new Response(body, {
     status: range ? 206 : 200,
     headers: {

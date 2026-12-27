@@ -5,12 +5,7 @@ import type {
   Request as ExpressRequest,
   Response as ExpressResponse,
 } from "express";
-
-function firstHeader(value: string | string[] | undefined) {
-  if (value === undefined) return undefined;
-  const raw = Array.isArray(value) ? value[0] : value;
-  return raw?.split(",")[0]?.trim() || undefined;
-}
+import { firstHeader, normalizedHeaders } from "./request.js";
 
 @Injectable()
 export class WebResponseAdapter {
@@ -25,22 +20,15 @@ export class WebResponseAdapter {
     return `${proto}://${host}`;
   }
 
+  toHeaders(req: ExpressRequest): Headers {
+    return normalizedHeaders(req);
+  }
+
   toWebRequest(
     req: ExpressRequest,
     externalOrigin = this.externalOrigin(req),
   ): Request {
-    const headers = new Headers();
-    for (const [key, value] of Object.entries(req.headers)) {
-      if (value === undefined) continue;
-      if (Array.isArray(value)) {
-        for (const item of value) headers.append(key, item);
-      } else {
-        headers.set(key, value);
-      }
-    }
-    const host =
-      firstHeader(req.headers["x-forwarded-host"]) ?? req.headers.host;
-    if (host) headers.set("host", host);
+    const headers = this.toHeaders(req);
     const controller = new AbortController();
     req.on("close", () => controller.abort());
     const rawBody = Buffer.isBuffer(req.body) ? req.body : undefined;

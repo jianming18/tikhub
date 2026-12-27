@@ -27,12 +27,12 @@ import { decryptJson, encryptSecret } from "@tikhub/shared/server";
 import { and, eq, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { authRuntime } from "./auth";
 import { readSetting, webDb } from "./database";
 import { getWebEnv } from "./env";
 import { ApiFailure } from "./http";
 import { webPlatformGate } from "./platform-gate";
 import { accountUsage, lockUser, type Reader, userTier } from "./quota";
-import { siteOrigin } from "./site";
 
 const lifetime = 600;
 const stateSchema = z.object({
@@ -110,7 +110,10 @@ export async function clientFor(platform: Platform) {
         return {
           clientId: parsed.data.clientId,
           clientSecret,
-          redirectUri: new URL(pathFor(platform), await siteOrigin()).href,
+          redirectUri: new URL(
+            pathFor(platform),
+            await authRuntime.siteOrigin(),
+          ).href,
         };
       }
     } catch {
@@ -247,7 +250,7 @@ export async function finishOAuth(
   owner: string,
   platform: Platform,
 ) {
-  const url = new URL("/accounts", await siteOrigin());
+  const url = new URL("/accounts", await authRuntime.siteOrigin());
   let recorded = false;
   try {
     const { state, code, accountId } = readState(request, owner, platform);
@@ -406,6 +409,6 @@ export async function finishOAuth(
     url.searchParams.set("oauthError", error.code);
   }
   const response = redirect(url);
-  setCookie(response, platform, "", 0, await siteOrigin());
+  setCookie(response, platform, "", 0, await authRuntime.siteOrigin());
   return response;
 }

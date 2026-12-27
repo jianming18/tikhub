@@ -1,5 +1,5 @@
 import { oauthStartQuerySchema, platformSchema } from "@tikhub/shared";
-import { assertAuthOrigin } from "@/server/auth-response";
+import { authRuntime } from "@/server/auth";
 import { startOAuth } from "@/server/oauth";
 import { parseInput, queryInput, userRoute } from "@/server/user-route";
 
@@ -8,7 +8,7 @@ export function GET(
   { params }: { params: Promise<{ platform: string }> },
 ) {
   return userRoute(request, async ({ id }) => {
-    await assertAuthOrigin(request);
+    await authRuntime.assertAuthOrigin(request);
     const platform = parseInput(platformSchema, (await params).platform);
     return startOAuth(
       id,

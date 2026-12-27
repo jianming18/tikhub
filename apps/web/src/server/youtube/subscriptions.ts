@@ -13,11 +13,11 @@ import {
 } from "@tikhub/shared";
 import { decryptSecret, encryptSecret } from "@tikhub/shared/server";
 import { and, eq, isNull, lte, ne, or, sql } from "drizzle-orm";
+import { authRuntime } from "../auth";
 import { readSchedulingPolicy, webDb } from "../database";
 import { getWebEnv, getYouTubeWebhookMode } from "../env";
 import { webLogger } from "../log";
 import { webPlatformGate } from "../platform-gate";
-import { siteOrigin } from "../site";
 
 export const topicFor = (channel: string) =>
   `https://www.youtube.com/xml/feeds/videos.xml?channel_id=${encodeURIComponent(channel)}`;
@@ -175,7 +175,7 @@ export function startYouTubeSubscriptions() {
       const { activeWindowDays } = await readSchedulingPolicy();
       await maintainSubscriptions(
         webDb(),
-        await siteOrigin(),
+        await authRuntime.siteOrigin(),
         getWebEnv().ENCRYPTION_MASTER_KEY,
         activeWindowDays,
       );

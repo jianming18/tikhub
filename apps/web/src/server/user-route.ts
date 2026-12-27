@@ -1,7 +1,7 @@
 import { ERROR_CODES, type ProfileUser, userRoleSchema } from "@tikhub/shared";
 import { parseInput, queryInput } from "@tikhub/shared/server";
+import { authRuntime } from "./auth";
 import { requireUser } from "./auth-guard";
-import { assertAuthOrigin } from "./auth-response";
 import { ApiFailure, handleApiError, okJson } from "./http";
 import { webLogger } from "./log";
 
@@ -16,7 +16,7 @@ export async function userRoute(
     const user = await requireUser(request.headers, {
       authorize: async (_user, consentRequired) => {
         if (request.method !== "GET" && request.method !== "HEAD")
-          await assertAuthOrigin(request);
+          await authRuntime.assertAuthOrigin(request);
         if (consentRequired && !options?.allowPendingConsent)
           throw new ApiFailure(
             ERROR_CODES.POLICY_CONSENT_REQUIRED,

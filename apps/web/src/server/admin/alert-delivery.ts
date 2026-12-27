@@ -21,7 +21,7 @@ import {
 } from "@tikhub/shared/server";
 import { and, asc, eq, lte, sql } from "drizzle-orm";
 
-import { siteOrigin } from "../site";
+import { authRuntime } from "../auth";
 
 const status = notificationStatusSchema.enum;
 const redisLabels = {
@@ -54,7 +54,7 @@ export async function sendAlert(
       ? redisLabels[target.data]
       : labels[event.alertType];
 
-  const origin = await siteOrigin().catch(() => null);
+  const origin = await authRuntime.siteOrigin().catch(() => null);
   const query = new URLSearchParams({
     tab: "logs",
     kind: "alert",

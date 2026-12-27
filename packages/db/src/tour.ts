@@ -1,7 +1,7 @@
 import { emptyTour, type Tour, tourSchema, visibleTour } from "@tikhub/shared";
 import { eq } from "drizzle-orm";
 import { type Db, getDb } from "./client.js";
-import { systemSettings } from "./schema/index.js";
+import { storageNodes, systemSettings, tourAssets } from "./schema/index.js";
 
 const key = "public_tour";
 
@@ -13,4 +13,16 @@ export async function getTour(db: Pick<Db, "select"> = getDb()): Promise<Tour> {
     .from(systemSettings)
     .where(eq(systemSettings.key, key));
   return row ? tourSchema.parse(row.valueJson) : emptyTour();
+}
+
+export async function findTourAsset(
+  id: string,
+  db: Pick<Db, "select"> = getDb(),
+) {
+  const [row] = await db
+    .select({ asset: tourAssets, node: storageNodes })
+    .from(tourAssets)
+    .innerJoin(storageNodes, eq(storageNodes.id, tourAssets.storageNodeId))
+    .where(eq(tourAssets.id, id));
+  return row;
 }

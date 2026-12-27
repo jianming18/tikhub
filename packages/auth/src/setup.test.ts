@@ -1,27 +1,6 @@
 import { expect, it, vi } from "vitest";
-import { setupAdmin } from "./setup";
+import { type SetupDeps, setupAdmin } from "./setup.js";
 
-const { transaction, remove, signIn } = vi.hoisted(() => ({
-  transaction: vi.fn(),
-  remove: vi.fn(),
-  signIn: vi.fn(),
-}));
-vi.mock("./database", () => ({
-  isInitialized: async () => false,
-  webDb: () => ({ transaction }),
-}));
-vi.mock("./env", () => ({
-  loadServerEnv: vi.fn(),
-  getSetupEnv: () => ({ token: { data: "secret" }, complete: true }),
-  removeSetupTokenFile: remove,
-}));
-vi.mock("./auth-response", () => ({
-  assertAuthOrigin: vi.fn(),
-  runAuthPost: signIn,
-  authSuccess: () => new Response(null, { status: 201 }),
-}));
-vi.mock("./rate-limit", () => ({ limitAuthRequest: vi.fn() }));
-vi.mock("./log", () => ({ webLogger: { error: vi.fn() } }));
 vi.mock("better-auth/crypto", () => ({ hashPassword: async () => "hash" }));
 
 function request() {
@@ -42,19 +21,39 @@ it("retains the token on rollback and removes it after commit even if sign-in fa
   const values = vi.fn();
   const tx = { execute: vi.fn(), insert: () => ({ values }) };
   const committed = vi.fn();
-  transaction
-    .mockImplementationOnce(async (run) => {
+  const transaction = vi
+    .fn()
+    .mockImplementationOnce(async (run: (tx: unknown) => Promise<void>) => {
       await run(tx);
       throw new Error("rollback");
     })
-    .mockImplementationOnce(async (run) => {
+    .mockImplementationOnce(async (run: (tx: unknown) => Promise<void>) => {
       await run(tx);
       committed();
     });
-  await expect(setupAdmin(request())).rejects.toThrow("rollback");
+  const remove = vi.fn();
+  const signIn = vi.fn();
+  const deps: SetupDeps = {
+    getDb: () => ({ transaction }) as never,
+    isInitialized: async () => false,
+    defaultTierId: async () => "tier",
+    getSetupEnv: () => ({
+      token: { data: "secret", success: true },
+      caddy: { success: false },
+      complete: true,
+    }),
+    limitAuthRequest: vi.fn(async () => {}),
+    logger: { error: vi.fn() },
+    assertAuthOrigin: vi.fn(async () => {}),
+    runAuthPost: signIn,
+    authSuccess: (_message, _upstream, status) =>
+      new Response(null, { status: status ?? 200 }),
+    cleanupSetupToken: remove,
+  };
+  await expect(setupAdmin(request(), deps)).rejects.toThrow("rollback");
   expect(remove).not.toHaveBeenCalled();
   signIn.mockRejectedValueOnce(new Error("session unavailable"));
-  expect((await setupAdmin(request())).status).toBe(201);
+  expect((await setupAdmin(request(), deps)).status).toBe(201);
   expect(values).toHaveBeenCalledWith(
     expect.objectContaining({ role: "admin", tierId: null }),
   );

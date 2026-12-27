@@ -3,24 +3,31 @@ import {
   adminAuditLogs,
   authAccounts,
   createDb,
+  isInitialized,
   jobs,
   quotaTiers,
+  readSiteAvailability,
   socialAccounts,
   syncKey,
   systemSettings,
   users,
 } from "@tikhub/db";
-import { ERROR_CODES, platformSchema, userRoleSchema } from "@tikhub/shared";
+import {
+  activeSiteStatus,
+  ERROR_CODES,
+  platformSchema,
+  userRoleSchema,
+} from "@tikhub/shared";
 import { hashPassword } from "better-auth/crypto";
 import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { currentPolicyRecord } from "./policy-record";
+import { createTestAuth } from "./test-auth";
 import { data, error } from "./test-responses";
 
 const origin = process.env.TIKHUB_SITE_TEST_ORIGIN;
 const databaseUrl = process.env.TIKHUB_SITE_TEST_DATABASE_URL;
 const settingsPath = "/api/admin/settings/site_availability";
-const publicPath = "/api/site/status";
 const message = { zh: "数据库升级" };
 const announcement = { enabled: true, level: "notice", message };
 
@@ -28,6 +35,7 @@ describe.runIf(Boolean(origin && databaseUrl))(
   "site availability and Better Auth sessions against PostgreSQL",
   () => {
     const db = createDb(databaseUrl ?? "postgres://localhost/tikhub_unused");
+    let testAuth: ReturnType<typeof createTestAuth>;
     const password = "Local-integration-site-test!";
     const ids = {
       admin: randomUUID(),
@@ -60,24 +68,15 @@ describe.runIf(Boolean(origin && databaseUrl))(
     }
 
     async function signIn(id: string, agent?: string) {
-      const response = await request(
-        "/api/auth/sign-in/email",
-        "POST",
-        "",
-        {
-          email: `${id}@example.test`,
-          password,
-        },
-        agent,
-      );
-      await data(response);
-      return response.headers
-        .getSetCookie()
-        .map((entry) => entry.split(";")[0])
-        .join("; ");
+      return testAuth.signIn(`${id}@example.test`, password, agent);
     }
 
     beforeAll(async () => {
+      testAuth = createTestAuth({
+        db,
+        origin: origin ?? "",
+        keyPrefix: "tikhub_it_site",
+      });
       const [tier] = await db
         .select()
         .from(quotaTiers)
@@ -112,6 +111,7 @@ describe.runIf(Boolean(origin && databaseUrl))(
     }, 30_000);
 
     afterAll(async () => {
+      await testAuth?.close();
       await db
         .delete(jobs)
         .where(inArray(jobs.dedupeKey, Object.values(accountIds).map(syncKey)));
@@ -130,9 +130,7 @@ describe.runIf(Boolean(origin && databaseUrl))(
         announcement,
         expectedUpdatedAt: null as string | null,
       };
-      const status = await request(publicPath);
-      expect(status.headers.get("cache-control")).toBe("no-store");
-      expect(await data(status)).toEqual({
+      expect(activeSiteStatus(await readSiteAvailability(db))).toEqual({
         announcement: null,
       });
       await error(
@@ -161,7 +159,9 @@ describe.runIf(Boolean(origin && databaseUrl))(
         }),
       );
       expect(first.site_availability.announcement.version).toBe(1);
-      expect((await data(await request(publicPath))).announcement).toBeNull();
+      expect(
+        activeSiteStatus(await readSiteAvailability(db)).announcement,
+      ).toBeNull();
       await error(
         await request(settingsPath, "PUT", cookie.admin, payload),
         409,
@@ -172,7 +172,7 @@ describe.runIf(Boolean(origin && databaseUrl))(
         await request(settingsPath, "PUT", cookie.admin, payload),
       );
       expect(
-        (await data(await request(publicPath))).announcement,
+        activeSiteStatus(await readSiteAvailability(db)).announcement,
       ).toMatchObject({ version: 2, message });
       payload.expectedUpdatedAt = second.site_availability.updatedAt;
       const repeat = await data(
@@ -221,7 +221,7 @@ describe.runIf(Boolean(origin && databaseUrl))(
         }),
       );
       await data(await request("/api/admin/health", "GET", cookie.admin));
-      await data(await request("/api/setup/status"));
+      expect(await isInitialized(db)).toBe(true);
       for (const role of ["admin", "member"] as const) {
         const id = accountIds[role];
         await db.insert(socialAccounts).values({
@@ -243,8 +243,8 @@ describe.runIf(Boolean(origin && databaseUrl))(
       expect(overviewJobs.map((row) => row.key).sort()).toEqual(
         Object.values(accountIds).map(syncKey).sort(),
       );
-      await data(await request("/api/auth/get-session", "GET", ordinary));
-      await data(await request("/api/auth/sign-out", "POST", ordinary, {}));
+      await data(await testAuth.getSession(ordinary));
+      await data(await testAuth.signOut(ordinary));
       await error(
         await request("/api/settings/profile", "GET", ordinary),
         401,

@@ -19,8 +19,10 @@ import {
   AdminIfScopeAll,
   AllowPendingConsent,
   CacheControl,
+  CurrentUser,
   Public,
   RawResponse,
+  RequestHeaders,
   RequireAdmin,
   RequireUser,
 } from "./common/decorators.js";
@@ -32,6 +34,23 @@ vi.mock("@tikhub/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tikhub/db")>()),
   recordWebError: vi.fn().mockResolvedValue(undefined),
 }));
+
+vi.mock("@tikhub/auth", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@tikhub/auth")>();
+  const { ApiFailure, ERROR_CODES } = await import("@tikhub/shared");
+  const unauthorized = () => {
+    throw new ApiFailure(ERROR_CODES.UNAUTHORIZED, "A session is required");
+  };
+  return {
+    ...actual,
+    createAuthRuntime: () => ({
+      readSession: async () => null,
+      requireUser: async () => unauthorized(),
+      requireAdmin: async () => unauthorized(),
+      assertAuthOrigin: async () => {},
+    }),
+  };
+});
 
 const echoSchema = z.object({ name: z.string().min(1) });
 
@@ -202,6 +221,12 @@ class TestController {
   @Get("boom")
   boom() {
     throw new Error("secret sql");
+  }
+
+  @Public()
+  @Get("headers")
+  headers(@RequestHeaders() headers: Headers, @CurrentUser() user: unknown) {
+    return { host: headers.get("host"), user: user ?? null };
   }
 
   @Public()
@@ -516,6 +541,16 @@ describe("API skeleton", () => {
     );
     const auth = await fetch(`${base}/api/auth/probe`);
     expect(auth.headers.get("referrer-policy")).toBe("no-referrer");
+  });
+
+  it("normalizes request headers for decorators", async () => {
+    const res = await fetch(`${base}/api/test/headers`, {
+      headers: { "x-forwarded-host": "app.example.test" },
+    });
+    expect(await res.json()).toEqual({
+      ok: true,
+      data: { host: "app.example.test", user: null },
+    });
   });
 
   it("builds a standard Request with external host and raw body", async () => {

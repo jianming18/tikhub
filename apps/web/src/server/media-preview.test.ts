@@ -13,7 +13,7 @@ const { requireUser, where, sign } = vi.hoisted(() => ({
   sign: vi.fn(),
 }));
 vi.mock("./auth-guard", () => ({ requireUser }));
-vi.mock("./auth-response", () => ({ assertAuthOrigin: vi.fn() }));
+vi.mock("./auth", () => ({ authRuntime: { assertAuthOrigin: vi.fn() } }));
 vi.mock("./database", () => ({
   webDb: () => ({
     select: () => ({

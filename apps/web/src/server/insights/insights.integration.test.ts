@@ -50,6 +50,7 @@ import {
   webhookProcessing,
 } from "../admin/request-samples";
 import { currentPolicyRecord } from "../policy-record";
+import { createTestAuth } from "../test-auth";
 import { historyCases } from "./history-cases";
 import { overviewCases } from "./overview-cases";
 
@@ -64,6 +65,7 @@ describe.runIf(Boolean(databaseUrl && origin))(
   "P1-4 HTTP and PostgreSQL",
   () => {
     const db = createDb(databaseUrl ?? "postgres://localhost/tikhub_unused");
+    let testAuth: ReturnType<typeof createTestAuth>;
     const stamp = randomUUID();
     const ids = {
       owner: `owner-${stamp}`,
@@ -91,6 +93,11 @@ describe.runIf(Boolean(databaseUrl && origin))(
     }
 
     beforeAll(async () => {
+      testAuth = createTestAuth({
+        db,
+        origin: origin ?? "",
+        keyPrefix: "tikhub_it_insights",
+      });
       const [tier] = await db
         .select()
         .from(quotaTiers)
@@ -117,18 +124,9 @@ describe.runIf(Boolean(databaseUrl && origin))(
           providerId: "credential",
           password: hash,
         });
-        const response = await api(
-          "/api/auth/sign-in/email",
-          undefined,
-          "POST",
-          { email, password: fixturePassword },
-        );
-        expect(response.status, await response.text()).toBe(200);
-        const cookie = response.headers
-          .getSetCookie()
-          .find((value) => value.includes("session_token="));
-        expect(cookie).toBeDefined();
-        cookies.set(id, cookie?.split(";")[0] ?? "");
+        const cookie = await testAuth.signIn(email, fixturePassword);
+        expect(cookie).toContain("session_token=");
+        cookies.set(id, cookie);
       }
       await db.insert(storageNodes).values({
         id: ids.node,
@@ -219,7 +217,10 @@ describe.runIf(Boolean(databaseUrl && origin))(
         ]);
       }
     }, 35_000);
-    afterAll(() => db.$client.end());
+    afterAll(async () => {
+      await testAuth?.close();
+      await db.$client.end();
+    });
     overviewCases(db, ids, api);
 
     it("limits site-wide analytics and both exports to admins", async () => {

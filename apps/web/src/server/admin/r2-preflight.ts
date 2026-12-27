@@ -16,8 +16,8 @@ import {
   r2Endpoint,
 } from "@tikhub/shared/server";
 import type { z } from "zod";
+import { authRuntime } from "../auth";
 import { webDb } from "../database";
-import { siteOrigin } from "../site";
 
 export function compatibleCors(rules: CORSRule[], origin: string) {
   return ["PUT", "GET", "HEAD"].every((method) =>
@@ -50,7 +50,7 @@ type Result = z.infer<typeof storagePreflightResultSchema>;
 export async function inspectR2(input: Input): Promise<Result> {
   const { accountId, bucket, accessKeyId, secretAccessKey, analyticsToken } =
     input;
-  const origin = await siteOrigin();
+  const origin = await authRuntime.siteOrigin();
   const signal = AbortSignal.timeout(20000);
   const subscription = await fetchR2Period(accountId, analyticsToken, signal);
   const period =

@@ -2,10 +2,6 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import process from "node:process";
 import {
-  readSetupEnv,
-  removeSetupTokenFile as removeSetupTokenFileFromEnv,
-} from "@tikhub/auth";
-import {
   tiktokWebhookModeSchema,
   youtubeWebhookModeSchema,
 } from "@tikhub/shared";
@@ -23,16 +19,6 @@ export function loadServerEnv() {
 export function getWebEnv() {
   loadServerEnv();
   return parseWebEnv();
-}
-
-export function removeSetupTokenFile() {
-  loadServerEnv();
-  removeSetupTokenFileFromEnv();
-}
-
-export function getSetupEnv() {
-  loadServerEnv();
-  return readSetupEnv();
 }
 
 export function getTikTokWebhookMode() {

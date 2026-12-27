@@ -30,8 +30,6 @@ export function pagePolicies() {
   };
 }
 
-export { tourPolicy };
-
 export const securityHeaders = [
   {
     source: "/:path*",

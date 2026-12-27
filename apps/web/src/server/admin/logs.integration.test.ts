@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { createDb, jobState, jobs, jobType } from "@tikhub/db";
+import { createDb, jobState, jobs, jobType, recordWebError } from "@tikhub/db";
 import {
   adminLogsQuerySchema,
   ERROR_CODES,
@@ -141,20 +141,9 @@ it.runIf(url)(
     if (!url) return;
     const db = createDb(url);
     vi.mocked(webDb).mockReturnValue(db);
-    const { POST } = await import("@/app/api/client-errors/route");
-    const send = (body: object, origin = "http://localhost") =>
-      POST(
-        new Request("http://localhost/api/client-errors", {
-          method: "POST",
-          headers: { origin, "content-type": "application/json" },
-          body: JSON.stringify(body),
-        }),
-      );
-    const input = { code: "NETWORK", page: "overview" };
+    const input = { code: "NETWORK" as const, page: "overview" as const };
     try {
-      expect((await send({ ...input, message: "private" })).status).toBe(400);
-      expect((await send(input, "https://other.invalid")).status).toBe(403);
-      expect((await send(input)).status).toBe(204);
+      await recordWebError(input, () => db);
       const result = await listAdminLogs(
         "admin",
         adminLogsQuerySchema.parse({ kind: "web", q: "NETWORK" }),

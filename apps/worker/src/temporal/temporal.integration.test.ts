@@ -143,6 +143,8 @@ describe.runIf(enabled)("Temporal worker integration", () => {
     values: Partial<typeof publishRecords.$inferInsert> = {},
   ) {
     const recordId = id(name);
+    const scheduledAt =
+      values.scheduledAt instanceof Date ? values.scheduledAt : new Date();
     await db.insert(publishRecords).values({
       id: recordId,
       userId: id("user"),
@@ -152,8 +154,8 @@ describe.runIf(enabled)("Temporal worker integration", () => {
       caption: "Fixture caption",
       title: "Fixture title",
       status: publication.queued,
-      scheduledAt: new Date(),
-      quotaDate: utcDay(),
+      scheduledAt,
+      quotaDate: utcDay(scheduledAt),
       platformParams:
         platform === "tiktok"
           ? {
@@ -856,7 +858,10 @@ describe.runIf(enabled)("Temporal worker integration", () => {
           .where(eq(jobs.id, job.id));
         await tx
           .update(publishRecords)
-          .set({ scheduledAt: sql`now()` })
+          .set({
+            scheduledAt: sql`now()`,
+            quotaDate: sql`(now() at time zone 'UTC')::date`,
+          })
           .where(eq(publishRecords.id, recordId));
       });
       await waitForJob(job.id, jobState.succeeded);
@@ -1148,7 +1153,10 @@ describe.runIf(enabled)("Temporal worker integration", () => {
           .where(eq(jobs.id, job.id));
         await tx
           .update(publishRecords)
-          .set({ scheduledAt: sql`now()` })
+          .set({
+            scheduledAt: sql`now()`,
+            quotaDate: sql`(now() at time zone 'UTC')::date`,
+          })
           .where(eq(publishRecords.id, recordId));
       });
       await startWorker();

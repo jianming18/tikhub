@@ -6,7 +6,6 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { recordWebError } from "@tikhub/db";
 import {
   ApiFailure,
   ERROR_CODES,
@@ -16,6 +15,7 @@ import {
 import type { Response } from "express";
 import { ZodError } from "zod";
 import { LoggerService } from "./logger.service.js";
+import { WebErrorsService } from "./web-errors.service.js";
 
 function isPayloadTooLarge(exception: unknown) {
   const error = exception as { type?: string; status?: number };
@@ -25,7 +25,10 @@ function isPayloadTooLarge(exception: unknown) {
 @Catch()
 @Injectable()
 export class ApiExceptionFilter implements ExceptionFilter {
-  constructor(private readonly logger: LoggerService) {}
+  constructor(
+    private readonly logger: LoggerService,
+    private readonly webErrors: WebErrorsService,
+  ) {}
 
   catch(exception: unknown, host: ArgumentsHost) {
     const response = host.switchToHttp().getResponse<Response>();
@@ -101,9 +104,7 @@ export class ApiExceptionFilter implements ExceptionFilter {
     log = true,
   ) {
     if (log) {
-      void recordWebError({ page: "api", code, status }).catch(() =>
-        this.logger.error({}, "Web log unavailable"),
-      );
+      void this.webErrors.recordApiError(code, status);
     }
     if (response.headersSent) {
       response.end();

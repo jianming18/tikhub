@@ -1,6 +1,6 @@
 import { ERROR_CODES, type ProfileUser } from "@tikhub/shared";
+import { authRuntime } from "../auth";
 import { requireAdmin } from "../auth-guard";
-import { assertAuthOrigin } from "../auth-response";
 import { ApiFailure, handleApiError, okJson } from "../http";
 import { webLogger } from "../log";
 
@@ -10,7 +10,7 @@ export async function adminRoute(
 ) {
   try {
     const admin = await requireAdmin(request.headers);
-    if (request.method !== "GET") await assertAuthOrigin(request);
+    if (request.method !== "GET") await authRuntime.assertAuthOrigin(request);
     const result = await run(admin);
     return result instanceof Response ? result : okJson(result);
   } catch (error) {

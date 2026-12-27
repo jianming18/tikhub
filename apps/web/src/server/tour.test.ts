@@ -1,6 +1,6 @@
+import { tourRange } from "@tikhub/storage";
 import { expect, it } from "vitest";
 import { checkTourBytes } from "./tour";
-import { tourRange } from "./tour-delivery";
 
 it("limits media ranges to the stored file", () => {
   expect(tourRange(null, 30)).toEqual({ start: 0, end: 29 });

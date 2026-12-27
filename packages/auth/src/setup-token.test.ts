@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { getSetupEnv } from "./env";
-import { cleanupSetupToken } from "./setup-token";
+import { readSetupEnv } from "./env.js";
+import { cleanupSetupToken } from "./setup-token.js";
 
 const { read, remove, log } = vi.hoisted(() => ({
   read: vi.fn(),
@@ -13,10 +13,8 @@ vi.mock("node:fs", async (importOriginal) => ({
   readFileSync: read,
   unlinkSync: remove,
 }));
-vi.mock("./log", () => ({ webLogger: { error: log } }));
 
 afterEach(() => {
-  vi.unstubAllEnvs();
   vi.resetAllMocks();
 });
 
@@ -24,31 +22,32 @@ const file = "/var/lib/tikhub-setup/setup-token";
 const token = "1".repeat(64);
 
 it("reads the current file and never falls back to an environment secret", () => {
-  vi.stubEnv("SETUP_TOKEN_FILE", file);
-  vi.stubEnv("SETUP_TOKEN", "unused");
   read
     .mockReturnValueOnce(token)
     .mockReturnValueOnce("truncated")
     .mockImplementation(() => {
       throw Object.assign(new Error(), { code: "ENOENT" });
     });
-  expect(getSetupEnv().token.data).toBe(token);
+  const env = { SETUP_TOKEN_FILE: file, SETUP_TOKEN: "unused" };
+  expect(readSetupEnv(env).token.data).toBe(token);
   expect(read).toHaveBeenCalledWith(file, "utf8");
-  expect(getSetupEnv().token.data).toBeUndefined();
-  expect(getSetupEnv().token.data).toBeUndefined();
+  expect(readSetupEnv(env).token.data).toBeUndefined();
+  expect(readSetupEnv(env).token.data).toBeUndefined();
 });
 
 it("allows retry after cleanup errors without logging secrets or failing setup", () => {
-  vi.stubEnv("SETUP_TOKEN_FILE", file);
   remove
     .mockImplementationOnce(() => {
       throw new Error(token);
     })
-    .mockImplementationOnce(() => {
-      throw Object.assign(new Error(), { code: "ENOENT" });
+    .mockImplementationOnce(() => undefined);
+  const cleanup = () =>
+    cleanupSetupToken({
+      removeSetupTokenFile: () => remove(file),
+      logger: { error: log },
     });
-  cleanupSetupToken();
-  cleanupSetupToken();
+  cleanup();
+  cleanup();
   expect(remove).toHaveBeenCalledWith(file);
   expect(remove).toHaveBeenCalledTimes(2);
   expect(log).toHaveBeenCalledTimes(1);
