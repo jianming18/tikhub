@@ -3,8 +3,8 @@ import { ERROR_CODES } from "@tikhub/shared";
 import { ApiFailure, errorJson } from "../http";
 import { webRedis } from "../redis";
 
-export const exportWindowSeconds = 60;
-export const exportRequestsPerWindow = 5;
+const exportWindowSeconds = 60;
+const exportRequestsPerWindow = 5;
 
 export async function consumeExportBudget(owner: string) {
   try {

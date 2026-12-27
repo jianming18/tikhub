@@ -83,7 +83,7 @@ async function generateCandidates(
   }
 }
 
-export async function generateDraftCandidates(
+async function generateDraftCandidates(
   input: AiDraftCandidatesInput,
   read: (
     target: AiDraftCandidatesInput["targets"][number],

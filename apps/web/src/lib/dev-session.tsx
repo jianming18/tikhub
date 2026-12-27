@@ -6,7 +6,6 @@ import {
   type ProfileUser,
   profileSchema,
   type UserRole,
-  userRoleSchema,
 } from "@tikhub/shared";
 import {
   createContext,
@@ -15,32 +14,23 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useRef,
   useState,
-  useTransition,
 } from "react";
-import { changeDevRole } from "./change-dev-role";
 import {
   requestError,
   type WorkspaceError,
   workspaceRequest,
 } from "./workspace-api";
 
-const storageKey = "tikhub-dev-role";
-
-type Session = { role: UserRole; userId: string; restoreFromStorage: boolean };
+type Session = { role: UserRole; userId: string };
 type ProfileState = {
   userId: string;
   data?: Profile;
   error?: { code: WorkspaceError; revision: string };
 };
 type DevSession = {
-  mock: boolean;
   role: UserRole | null;
   userId: string | null;
-  pending: boolean;
-  roleError: boolean;
-  selectRole: (role: UserRole) => void;
   user: ProfileUser | undefined;
   profile: Profile | undefined;
   profileError: WorkspaceError | undefined;
@@ -61,11 +51,8 @@ export function DevSessionProvider({
 }) {
   const role = initialSession?.role ?? null;
   const userId = initialSession?.userId ?? null;
-  const [pending, startTransition] = useTransition();
-  const [roleError, setRoleError] = useState(false);
   const [profile, setProfile] = useState<ProfileState>();
   const [attempt, setAttempt] = useState(0);
-  const restored = useRef(false);
   const revision = String(attempt);
   const retryProfile = useCallback(() => {
     setAttempt((value) => value + 1);
@@ -77,37 +64,6 @@ export function DevSessionProvider({
     },
     [userId],
   );
-  const selectRole = useCallback((nextRole: UserRole) => {
-    setRoleError(false);
-    startTransition(async () => {
-      try {
-        const response = await changeDevRole(nextRole);
-        if (!response.ok) {
-          setRoleError(true);
-          return;
-        }
-        try {
-          localStorage.setItem(storageKey, response.data);
-        } catch {
-          // The server cookie also preserves the session when browser storage is blocked.
-        }
-      } catch {
-        setRoleError(true);
-      }
-    });
-  }, []);
-
-  useEffect(() => {
-    if (!initialSession?.restoreFromStorage || restored.current) return;
-    restored.current = true;
-    try {
-      const stored = userRoleSchema.safeParse(localStorage.getItem(storageKey));
-      if (stored.success && stored.data !== initialSession.role)
-        selectRole(stored.data);
-    } catch {
-      // The server default covers browsers without local storage.
-    }
-  }, [initialSession, selectRole]);
 
   useEffect(() => {
     if (!userId) return;
@@ -141,12 +97,8 @@ export function DevSessionProvider({
       : undefined;
   const value = useMemo(
     () => ({
-      mock: !realUser,
       role,
       userId,
-      pending,
-      roleError,
-      selectRole,
       user: currentProfile?.data?.user ?? realUser,
       profile: currentProfile?.data,
       profileError,
@@ -157,9 +109,6 @@ export function DevSessionProvider({
       realUser,
       role,
       userId,
-      pending,
-      roleError,
-      selectRole,
       currentProfile?.data,
       profileError,
       retryProfile,
