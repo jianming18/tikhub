@@ -49,6 +49,7 @@ import { hashPassword } from "better-auth/crypto";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { currentPolicyRecord } from "../policy-record";
+import { createTestAuth } from "../test-auth";
 import * as adminCases from "./admin-list-cases";
 import { publicMetadataCases, publicSiteCases } from "./public-site-cases";
 import { queueCases } from "./queue-cases";
@@ -112,6 +113,7 @@ describe.runIf(Boolean(databaseUrl && origin && master))(
       response.end(request.method === "GET" ? object.bytes : undefined);
     });
     let defaultTier: string;
+    let testAuth: ReturnType<typeof createTestAuth>;
     let adminCookie = "";
     let userCookie = "";
     let ordinaryCookie = "";
@@ -134,16 +136,7 @@ describe.runIf(Boolean(databaseUrl && origin && master))(
       });
     }
     async function login(owner: string) {
-      const response = await api("/api/auth/sign-in/email", "POST", "", {
-        email: `${owner}@example.test`,
-        password,
-      });
-      expect(response.status, await response.text()).toBe(200);
-      const cookie = response.headers
-        .getSetCookie()
-        .find((value) => value.includes("session_token="));
-      expect(cookie).toBeDefined();
-      return cookie?.split(";")[0] ?? "";
+      return testAuth.signIn(`${owner}@example.test`, password);
     }
 
     beforeAll(async () => {
@@ -151,6 +144,11 @@ describe.runIf(Boolean(databaseUrl && origin && master))(
       vi.stubEnv("DATABASE_URL", databaseUrl);
       vi.stubEnv("BETTER_AUTH_URL", origin ?? "");
       db = getDb(databaseUrl);
+      testAuth = createTestAuth({
+        db,
+        origin: origin ?? "",
+        keyPrefix: "tikhub_it_admin",
+      });
       storage.listen(0, "127.0.0.1");
       await once(storage, "listening");
       const address = storage.address();
@@ -229,6 +227,7 @@ describe.runIf(Boolean(databaseUrl && origin && master))(
     });
     afterAll(async () => {
       storage.close();
+      await testAuth?.close();
       await db
         .update(users)
         .set({ role: userRoleSchema.enum.user, tierId: defaultTier })
@@ -523,9 +522,7 @@ describe.runIf(Boolean(databaseUrl && origin && master))(
       expect(
         await db.select().from(sessions).where(eq(sessions.userId, user)),
       ).toHaveLength(0);
-      expect(
-        (await api("/api/auth/get-session", "GET", userCookie)).status,
-      ).toBe(401);
+      expect((await testAuth.getSession(userCookie)).status).toBe(401);
       expect(
         (await db.select().from(jobs).where(eq(jobs.id, record)))[0].status,
       ).toBe(jobState.cancelled);

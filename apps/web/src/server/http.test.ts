@@ -1,3 +1,4 @@
+import { matchesSetupToken, readSetupToken } from "@tikhub/auth";
 import { ERROR_CODES, loginSchema } from "@tikhub/shared";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -8,7 +9,6 @@ import {
   okJson,
   parseJsonBody,
 } from "./http";
-import { matchesSetupToken, readSetupToken } from "./setup-token";
 
 describe("setup token", () => {
   it.each([

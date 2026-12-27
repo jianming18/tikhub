@@ -5,6 +5,7 @@ import { hashPassword } from "better-auth/crypto";
 import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { currentPolicyRecord } from "./policy-record";
+import { createTestAuth } from "./test-auth";
 import { data, error } from "./test-responses";
 
 const origin = process.env.TIKHUB_PERSONAL_TEST_ORIGIN;
@@ -14,6 +15,7 @@ describe.runIf(Boolean(origin && databaseUrl))(
   "personal settings against Web and PostgreSQL",
   () => {
     const db = createDb(databaseUrl ?? "postgres://localhost/tikhub_unused");
+    let testAuth: ReturnType<typeof createTestAuth>;
     const password = "Local-integration-test-password!";
     const ids = [randomUUID(), randomUUID()];
     const cookies: string[] = [];
@@ -40,6 +42,11 @@ describe.runIf(Boolean(origin && databaseUrl))(
     }
 
     beforeAll(async () => {
+      testAuth = createTestAuth({
+        db,
+        origin: origin ?? "",
+        keyPrefix: "tikhub_it_personal",
+      });
       const [tier] = await db
         .select()
         .from(quotaTiers)
@@ -76,21 +83,12 @@ describe.runIf(Boolean(origin && databaseUrl))(
           providerId: "credential",
           password: hash,
         });
-        const signedIn = await request("/api/auth/sign-in/email", "POST", "", {
-          email,
-          password,
-        });
-        expect(signedIn.status, await signedIn.text()).toBe(200);
-        cookies.push(
-          signedIn.headers
-            .getSetCookie()
-            .map((entry) => entry.split(";")[0])
-            .join("; "),
-        );
+        cookies.push(await testAuth.signIn(email, password));
       }
     }, 20_000);
 
     afterAll(async () => {
+      await testAuth?.close();
       if (!databaseUrl) return;
       await db
         .delete(users)

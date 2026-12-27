@@ -40,7 +40,7 @@ vi.mock("./env", () => ({
   getWebEnv: () => ({ ENCRYPTION_MASTER_KEY: "ab".repeat(32) }),
 }));
 vi.mock("./auth-guard", () => ({ requireUser, requireAdmin }));
-vi.mock("./auth-response", () => ({ assertAuthOrigin: vi.fn() }));
+vi.mock("./auth", () => ({ authRuntime: { assertAuthOrigin: vi.fn() } }));
 vi.mock("./log", () => ({ webLogger: { warn: vi.fn(), error: vi.fn() } }));
 vi.mock("./rate-limit", () => ({ limitAiRequest }));
 

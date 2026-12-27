@@ -15,10 +15,10 @@ import {
 import { decryptSecret } from "@tikhub/shared/server";
 import { and, eq, gt } from "drizzle-orm";
 import { queueSync } from "../accounts";
+import { authRuntime } from "../auth";
 import { readSchedulingPolicy, webDb } from "../database";
 import { getWebEnv, getYouTubeWebhookMode } from "../env";
 import { ApiFailure, readBoundedBody } from "../http";
-import { siteOrigin } from "../site";
 import { InvalidWebhookSignature, trackWebhook } from "../webhook-monitor";
 import { latestUpdate } from "./atom";
 import { eligible, topicFor } from "./subscriptions";
@@ -158,7 +158,7 @@ export async function youtubeCallback(request: Request, id: string) {
     return verifySubscription(
       webDb(),
       id,
-      await siteOrigin(),
+      await authRuntime.siteOrigin(),
       new URL(request.url).searchParams,
       (await readSchedulingPolicy()).activeWindowDays,
     );
@@ -166,7 +166,7 @@ export async function youtubeCallback(request: Request, id: string) {
     acceptNotification(
       webDb(),
       id,
-      await siteOrigin(),
+      await authRuntime.siteOrigin(),
       request,
       getWebEnv().ENCRYPTION_MASTER_KEY,
       await readSchedulingPolicy(),

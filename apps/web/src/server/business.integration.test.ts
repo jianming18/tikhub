@@ -54,6 +54,7 @@ import { checkMediaReferences, checkRetryRoute } from "./media-reference-cases";
 import { currentPolicyRecord } from "./policy-record";
 
 import { publishUsage } from "./quota";
+import { createTestAuth } from "./test-auth";
 
 const origin = process.env.TIKHUB_BUSINESS_TEST_ORIGIN;
 const databaseUrl = process.env.TIKHUB_BUSINESS_TEST_DATABASE_URL;
@@ -65,6 +66,7 @@ describe.runIf(Boolean(origin && databaseUrl && key))(
   "user routes with PostgreSQL",
   () => {
     const db = createDb(databaseUrl ?? "postgres://localhost/tikhub_unused");
+    let testAuth: ReturnType<typeof createTestAuth>;
     const tier = `tier-${randomUUID()}`;
     const storageNodeId = `node-${randomUUID()}`;
     const objects = new Map<string, { bytes: Buffer; type: string }>();
@@ -101,6 +103,11 @@ describe.runIf(Boolean(origin && databaseUrl && key))(
     beforeAll(async () => {
       vi.stubEnv("DATABASE_URL", databaseUrl);
       vi.stubEnv("BETTER_AUTH_URL", origin);
+      testAuth = createTestAuth({
+        db,
+        origin: origin ?? "",
+        keyPrefix: "tikhub_it_business",
+      });
       endpoint.listen(0, "127.0.0.1");
       await once(endpoint, "listening");
       const address = endpoint.address();
@@ -124,6 +131,7 @@ describe.runIf(Boolean(origin && databaseUrl && key))(
     });
     afterAll(async () => {
       endpoint.close();
+      await testAuth?.close();
       vi.unstubAllEnvs();
       await closeDb();
       if (databaseUrl) await db.$client.end();
@@ -200,15 +208,7 @@ describe.runIf(Boolean(origin && databaseUrl && key))(
         accountId: id,
         password: await hashPassword(password),
       });
-      const response = await api("/api/auth/sign-in/email", "POST", "", {
-        email,
-        password,
-      });
-      const cookie = response.headers
-        .getSetCookie()
-        .find((item) => item.includes("session_token="))
-        ?.split(";")[0];
-      expect(response.status, await response.text()).toBe(200);
+      const cookie = await testAuth.signIn(email, password);
       if (!cookie) throw new Error("Session cookie was missing");
       return { id, email, cookie };
     }
@@ -725,11 +725,7 @@ describe.runIf(Boolean(origin && databaseUrl && key))(
         ERROR_CODES.INVALID_PASSWORD,
       );
       await data(await update(password), z.null());
-      const login = await api("/api/auth/sign-in/email", "POST", "", {
-        email: member.email,
-        password: newPassword,
-      });
-      expect(login.status).toBe(200);
+      expect(await testAuth.signIn(member.email, newPassword)).toBeTruthy();
     }, 30_000);
 
     it("deduplicates manual sync and unlinks only owned accounts and unreferenced media", async () => {
