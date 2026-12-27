@@ -11,14 +11,14 @@
 
 ## 1. 服务与存储分工
 
-| 组件                       | 唯一职责                                                                                                                                                                         |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **PostgreSQL**             | 业务事实、权限、有效会话、加密凭据、配额、排期、事务 Outbox（`task_outbox`）、执行历史、告警与审计                                                                               |
-| **Redis Core**             | Better Auth 辅助存储、限流、分布式锁、平台门控。启用 AOF、`noeviction`                                                                                                           |
-| **Redis Cache**            | 可重建的查询缓存（关闭持久化、`allkeys-lfu`）。与 Core 分实例、独立凭据与内存上限                                                                                                |
-| **Web (`apps/web`)**       | 页面/组件/i18n、页面级 SSR 适配、`proxy.ts`（CSP nonce、`/admin` 预检）与安全响应头；迁移完成前仍承载现有业务 API 路由                                                           |
-| **API (`apps/api`)**       | NestJS 11.2.7 业务接口（全局前缀 `api`）；批次 0 仅骨架与公共适配器，不注册业务路由；后续批次承接全部真实业务接口                                                                |
-| **Worker (`apps/worker`)** | Outbox 投递、Temporal 执行、周期维护、平台发布/同步、R2 清理与用量采集、ffprobe/FFmpeg 探测与取帧                                                                               |
+| 组件                       | 唯一职责                                                                                                               |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| **PostgreSQL**             | 业务事实、权限、有效会话、加密凭据、配额、排期、事务 Outbox（`task_outbox`）、执行历史、告警与审计                     |
+| **Redis Core**             | Better Auth 辅助存储、限流、分布式锁、平台门控。启用 AOF、`noeviction`                                                 |
+| **Redis Cache**            | 可重建的查询缓存（关闭持久化、`allkeys-lfu`）。与 Core 分实例、独立凭据与内存上限                                      |
+| **Web (`apps/web`)**       | 页面/组件/i18n、页面级 SSR 适配、`proxy.ts`（CSP nonce、`/admin` 预检）与安全响应头；迁移完成前仍承载现有业务 API 路由 |
+| **API (`apps/api`)**       | NestJS 11.2.7 业务接口（全局前缀 `api`）；批次 0 仅骨架与公共适配器，不注册业务路由；后续批次承接全部真实业务接口      |
+| **Worker (`apps/worker`)** | Outbox 投递、Temporal 执行、周期维护、平台发布/同步、R2 清理与用量采集、ffprobe/FFmpeg 探测与取帧                      |
 
 - Temporal task queue 按任务池拆分（`tikhub-main`、`tikhub-publish`、`tikhub-sync`、`tikhub-cleanup`、`tikhub-media`、`tikhub-independent`、`tikhub-maintenance`），并发由 Worker 进程内限流器与运行期配置控制。
 - 仅在事务提交后由 Temporal dispatcher 把 `{ id, deliveryId }` 启动为 workflow `job:<jobId>:<deliveryId>`；执行端在主库核对代次与状态，避免双层重试。
