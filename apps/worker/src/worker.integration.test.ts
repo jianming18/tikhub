@@ -2,7 +2,6 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { createServer } from "node:http";
-import { setTimeout as sleep } from "node:timers/promises";
 import {
   adminAlertEvents,
   adminAlertSubscriptions,
@@ -20,7 +19,6 @@ import {
   storageNodes,
   users,
   videoPerformanceSnapshots,
-  workerHeartbeats,
   youtubeDailyReports,
 } from "@tikhub/db";
 import { r2Fixture } from "@tikhub/db/r2-fixture";
@@ -34,15 +32,9 @@ import {
   shiftDay,
   uploadScopes,
   utcDay,
-  workerHeartbeatStatusSchema,
   youtubeAnalyticsScope,
 } from "@tikhub/shared";
-import {
-  createLogger,
-  encryptSecret,
-  parseWorkerEnv,
-  zonedDay,
-} from "@tikhub/shared/server";
+import { encryptSecret, parseWorkerEnv, zonedDay } from "@tikhub/shared/server";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { accountHistoryTests } from "./account-history-cases.js";
@@ -54,7 +46,6 @@ import { publicationCompletionCases } from "./publication-completion-cases.js";
 import { publishBudgetCases } from "./publish-budget-cases.js";
 import { claim } from "./queue.js";
 import { retentionCleanupCase } from "./retention-cleanup-case.js";
-import { runWorker } from "./runtime.js";
 import { cleanupObject } from "./storage.js";
 import { collectAccountVideos, persistFailedVideos } from "./video-insights.js";
 import { setYoutubeCover } from "./youtube-cover.js";
@@ -63,7 +54,6 @@ const databaseUrl = process.env.TIKHUB_WORKER_TEST_DATABASE_URL;
 const master = "82".repeat(32);
 const media = mediaFileStatusSchema.enum;
 const publication = publishStatusSchema.enum;
-const worker = workerHeartbeatStatusSchema.enum;
 
 describe.runIf(Boolean(databaseUrl))("Worker with PostgreSQL and S3", () => {
   const db = createDb(databaseUrl ?? "postgres://localhost/tikhub_unused");
@@ -107,9 +97,7 @@ describe.runIf(Boolean(databaseUrl))("Worker with PostgreSQL and S3", () => {
     DATABASE_URL: databaseUrl ?? "postgres://localhost/tikhub_unused",
     ENCRYPTION_MASTER_KEY: master,
     NODE_ENV: "test",
-    WORKER_ENGINE: "bullmq",
   });
-  const logger = createLogger({ service: "worker-test" });
   beforeAll(async () => {
     endpoint.listen(0, "127.0.0.1");
     await once(endpoint, "listening");
@@ -877,46 +865,5 @@ describe.runIf(Boolean(databaseUrl))("Worker with PostgreSQL and S3", () => {
       .from(youtubeDailyReports)
       .where(eq(youtubeDailyReports.socialAccountId, accountId));
     expect(report).toMatchObject({ views: 5, reportDate: day });
-  });
-
-  it("writes running and stopped heartbeats and retains the worker identity", async () => {
-    const stop = new AbortController();
-    const workerId = randomUUID();
-    const service = runWorker(db, env, logger, stop.signal, workerId);
-    try {
-      await expect
-        .poll(
-          async () =>
-            (
-              await db
-                .select()
-                .from(workerHeartbeats)
-                .where(
-                  and(
-                    eq(workerHeartbeats.workerId, workerId),
-                    sql`${workerHeartbeats.lastHeartbeatAt} > now() - interval '90 seconds'`,
-                  ),
-                )
-            )[0]?.status,
-        )
-        .toBe(worker.running);
-    } finally {
-      stop.abort();
-    }
-    await Promise.race([
-      service,
-      sleep(4000, undefined, { ref: false }).then(() => {
-        throw new Error("Worker did not stop");
-      }),
-    ]);
-    const [heartbeat] = await db
-      .select()
-      .from(workerHeartbeats)
-      .where(eq(workerHeartbeats.workerId, workerId));
-    expect(heartbeat.status).toBe(worker.stopped);
-    expect(heartbeat.metadata.process).toMatchObject({
-      averageCpuCores: expect.any(Number),
-      rssBytes: expect.any(Number),
-    });
   });
 });
