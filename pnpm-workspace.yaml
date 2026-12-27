@@ -10,6 +10,7 @@ allowBuilds:
   "@swc/core": true
   esbuild: true
   msgpackr-extract: false
+  protobufjs: false
 minimumReleaseAgeExclude:
   - "@hookform/resolvers@7.0.25"
   - "@radix-ui/react-arrow@1.1.22"

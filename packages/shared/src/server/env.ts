@@ -68,10 +68,32 @@ export const webEnvSchema = commonEnvSchema.extend({
   YOUTUBE_WEBHOOK_MODE: youtubeWebhookModeSchema.optional(),
 });
 
+const temporalAddressSchema = z
+  .string()
+  .trim()
+  .refine((value) => {
+    const match = /^(?:\[[0-9a-fA-F:]+\]|[^\s:]+):(\d{1,5})$/.exec(value);
+    if (!match) return false;
+    const port = Number(match[1]);
+    return port >= 1 && port <= 65535;
+  }, "Expected host:port");
+
+const temporalNamespaceSchema = z
+  .string()
+  .trim()
+  .regex(/^[a-zA-Z0-9._-]{1,255}$/);
+
+const workerEngineSchema = z.enum(["bullmq", "temporal"]);
+
 export const workerEnvSchema = commonEnvSchema.extend({
   WORKER_MEDIA_CONCURRENCY: concurrency(1),
   ...workerLimits,
   BETTER_AUTH_URL: optionalValue(httpUrlSchema),
+  WORKER_ENGINE: workerEngineSchema.default("bullmq"),
+  TEMPORAL_ADDRESS: temporalAddressSchema.default("127.0.0.1:7233"),
+  TEMPORAL_NAMESPACE: temporalNamespaceSchema.default("default"),
+  TEMPORAL_TLS: optionalValue(z.enum(["true", "false"])),
+  TEMPORAL_API_KEY: optionalValue(z.string().min(1)),
 });
 
 type Environment = Readonly<Record<string, string | undefined>>;
