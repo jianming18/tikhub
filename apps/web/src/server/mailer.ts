@@ -1,6 +1,4 @@
-import { authRuntime } from "./auth-runtime";
+import { authRuntime } from "./auth";
 
-export const authLinkSeconds = authRuntime.authLinkSeconds;
-export const readMailer = authRuntime.readMailer;
 export const requireMailer = authRuntime.requireMailer;
 export const createMailer = authRuntime.createMailer;

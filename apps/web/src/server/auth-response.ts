@@ -1,7 +1,5 @@
-import { authRuntime } from "./auth-runtime";
+import { authRuntime } from "./auth";
 
 export const assertAuthOrigin = authRuntime.assertAuthOrigin;
 export const runAuthPost = authRuntime.runAuthPost;
-export const readAuthError = authRuntime.readAuthError;
-export const authFailure = authRuntime.authFailure;
 export const authSuccess = authRuntime.authSuccess;

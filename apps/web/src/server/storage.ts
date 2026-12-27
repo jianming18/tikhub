@@ -183,10 +183,6 @@ export async function budget(
     );
 }
 
-export function storageClient(node: Node) {
-  return storageRuntime.storageClient(node);
-}
-
 export async function createPresignedPutUrl(
   node: Node,
   key: string,

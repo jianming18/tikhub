@@ -1,7 +1,21 @@
 import { fileURLToPath } from "node:url";
+import swc from "unplugin-swc";
 import { defineConfig } from "vitest/config";
 
+const apiSwc = swc.vite({
+  include: [/\/apps\/api\//],
+  tsconfigFile: true,
+});
+
 export default defineConfig({
+  plugins: [
+    {
+      name: "tikhub-api-swc",
+      enforce: "pre",
+      resolveId: apiSwc.resolveId,
+      transform: apiSwc.transform,
+    },
+  ],
   resolve: {
     alias: [
       {

@@ -31,7 +31,6 @@ import {
 
 const key = "public_tour";
 
-export { visibleTour };
 export async function getTour(): Promise<Tour> {
   return readTour(webDb());
 }

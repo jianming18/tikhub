@@ -8,6 +8,9 @@
     "apps/worker": {
       "entry": ["src/healthcheck.ts"],
       "ignoreBinaries": ["ffmpeg"]
+    },
+    "apps/api": {
+      "entry": ["src/main.ts"]
     }
   }
 }

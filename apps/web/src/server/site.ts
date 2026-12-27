@@ -1,4 +1,3 @@
-import { authRuntime } from "./auth-runtime";
+import { authRuntime } from "./auth";
 
 export const siteOrigin = authRuntime.siteOrigin;
-export const authOrigin = authRuntime.authOrigin;
