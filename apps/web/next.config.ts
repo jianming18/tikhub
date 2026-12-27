@@ -1,8 +1,6 @@
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
 
-import { securityHeaders } from "./src/server/security-headers.mjs";
-
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 const apiInternalUrl = (
   process.env.API_INTERNAL_URL ??
@@ -39,6 +37,9 @@ const config: NextConfig = {
   },
   poweredByHeader: false,
   async headers() {
+    const { securityHeaders } = await import(
+      "./src/server/security-headers.mjs"
+    );
     return securityHeaders;
   },
   async rewrites() {
