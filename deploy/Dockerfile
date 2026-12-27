@@ -7,7 +7,6 @@ COPY apps/worker/package.json apps/worker/
 COPY packages/db/package.json packages/db/
 COPY packages/platforms/package.json packages/platforms/
 COPY packages/redis/package.json packages/redis/
-COPY packages/queue/package.json packages/queue/
 COPY packages/shared/package.json packages/shared/
 
 FROM toolchain AS build
@@ -58,7 +57,6 @@ COPY --from=dependencies /web/ ./
 FROM scratch AS shared
 COPY --from=build /app/packages/db/dist packages/db/dist
 COPY --from=build /app/packages/redis/dist packages/redis/dist
-COPY --from=build /app/packages/queue/dist packages/queue/dist
 COPY --from=build /app/packages/shared/dist packages/shared/dist
 COPY --from=build /app/packages/platforms/dist packages/platforms/dist
 
