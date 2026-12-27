@@ -1,5 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { tourAssets as assets, storageNodes, systemSettings } from "@tikhub/db";
+import {
+  tourAssets as assets,
+  getTour as readTour,
+  storageNodes,
+  systemSettings,
+  visibleTour,
+} from "@tikhub/db";
 import {
   ERROR_CODES,
   emptyTour,
@@ -8,7 +14,6 @@ import {
   tourAssets,
   tourSchema,
   tourVideoType,
-  visibleTour,
 } from "@tikhub/shared";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { cache } from "react";
@@ -25,12 +30,9 @@ import {
 } from "./storage";
 
 const key = "public_tour";
+
 export async function getTour(): Promise<Tour> {
-  const [row] = await webDb()
-    .select()
-    .from(systemSettings)
-    .where(eq(systemSettings.key, key));
-  return row ? tourSchema.parse(row.valueJson) : emptyTour();
+  return readTour(webDb());
 }
 export const publicTour = cache(async () => {
   try {

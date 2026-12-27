@@ -1,10 +1,11 @@
 import {
-  ERROR_CODES,
   type thumbnailMimeTypeSchema,
   thumbnailUploadInputSchema,
 } from "@tikhub/shared";
+import { invalidUpload } from "@tikhub/storage";
 import type { z } from "zod";
-import { ApiFailure } from "./http";
+
+export { invalidUpload };
 
 type Thumbnail = z.infer<typeof thumbnailUploadInputSchema>;
 type ThumbnailMime = z.infer<typeof thumbnailMimeTypeSchema>;
@@ -12,13 +13,6 @@ type ThumbnailMime = z.infer<typeof thumbnailMimeTypeSchema>;
 export function thumbnailObjectKey(videoKey: string, thumbnail: Thumbnail) {
   const extension = thumbnail.mimeType === "image/jpeg" ? "jpg" : "webp";
   return `${videoKey}.cover-${thumbnail.width}x${thumbnail.height}.${extension}`;
-}
-
-export function invalidUpload() {
-  return new ApiFailure(
-    ERROR_CODES.VALIDATION_ERROR,
-    "Uploaded object does not match the reservation",
-  );
 }
 
 export function thumbnailReservation(key: string, sizeBytes: bigint | null) {

@@ -13,10 +13,14 @@
         "types": "./src/server/index.ts",
         "default": "./dist/server/index.js"
       }
+    },
+    "./messages/*": {
+      "types": "./src/messages/*",
+      "default": "./dist/messages/*"
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && mkdir -p dist/messages && cp src/messages/*.json dist/messages/",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

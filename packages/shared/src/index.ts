@@ -20,6 +20,7 @@ export * from "./publish-rules.js";
 export * from "./publish-targets.js";
 export * from "./r2-allocation.js";
 export * from "./resources.js";
+export * from "./security.js";
 export * from "./site-availability.js";
 export * from "./tiktok-webhook.js";
 export * from "./tour.js";

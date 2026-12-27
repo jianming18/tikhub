@@ -1,0 +1,26 @@
+{
+  "name": "@tikhub/auth",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "node": {
+        "types": "./src/index.ts",
+        "default": "./dist/index.js"
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@tikhub/db": "workspace:0.0.0",
+    "@tikhub/redis": "workspace:0.0.0",
+    "@tikhub/shared": "workspace:0.0.0",
+    "better-auth": "1.7.30",
+    "drizzle-orm": "0.45.4",
+    "zod": "4.6.7"
+  }
+}

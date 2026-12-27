@@ -4,9 +4,10 @@
 
 - 共享契约、枚举与错误码：`packages/shared/src/`
 - 数据库表结构与迁移：`packages/db/src/schema/`、`packages/db/drizzle/`
-- API 路由与业务服务：`apps/web/src/app/api/`、`apps/web/src/server/`
+- API 路由与业务服务：`apps/api/src/`（批次 0 骨架；业务接口迁移完成前仍由 `apps/web/src/app/api/`、`apps/web/src/server/` 承载）
 - 异步任务与维护调度：`apps/worker/src/`、`packages/queue/src/`
 - 平台适配器：`packages/platforms/src/`
+- 共享运行时：`packages/{shared,db,redis,auth,storage,ai}/src/`
 
 ## 1. 服务与存储分工
 
@@ -15,12 +16,23 @@
 | **PostgreSQL**             | 业务事实、权限、有效会话、加密凭据、配额、排期、事务 Outbox（`task_outbox`）、执行历史、告警与审计                                                                               |
 | **Redis Core**             | Better Auth 辅助存储、限流、分布式锁；回滚引擎 BullMQ 队列（`WORKER_ENGINE=bullmq`）。启用 AOF、`noeviction`                                                                     |
 | **Redis Cache**            | 可重建的查询缓存（关闭持久化、`allkeys-lfu`）。与 Core 分实例、独立凭据与内存上限                                                                                                |
-| **Web (`apps/web`)**       | 鉴权、业务事务、预签名 URL 签发、Webhook 验签、旁路缓存读取与管理操作                                                                                                            |
+| **Web (`apps/web`)**       | 页面/组件/i18n、页面级 SSR 适配、`proxy.ts`（CSP nonce、`/admin` 预检）与安全响应头；迁移完成前仍承载现有业务 API 路由                                                           |
+| **API (`apps/api`)**       | NestJS 11.2.7 业务接口（全局前缀 `api`）；批次 0 仅骨架与公共适配器，不注册业务路由；后续批次承接全部真实业务接口                                                                |
 | **Worker (`apps/worker`)** | Outbox 投递、Temporal 执行（默认，`WORKER_ENGINE=temporal`）/ BullMQ 消费（回滚，`WORKER_ENGINE=bullmq`）、周期维护、平台发布/同步、R2 清理与用量采集、ffprobe/FFmpeg 探测与取帧 |
 
 - 回滚引擎的 BullMQ 队列命名空间使用 `prefix`，避免 ioredis `keyPrefix` 改写内部键。
 - 仅在事务提交后由 Outbox 投递器把 `{ id, deliveryId }` 交给执行引擎（默认 Temporal workflow `job:<jobId>:<deliveryId>`；回滚时写入 BullMQ）；执行端在主库核对代次与状态，避免双层重试。
-- 凭证不随任务载荷传递；Web 与 Worker 不互相导入，客户端禁用 Redis 依赖。
+- 凭证不随任务载荷传递；Web、API 与 Worker 互不导入，客户端禁用 Redis 依赖。
+- 共享逻辑下沉到 `packages/*`：`shared`（契约/错误/HTTP 辅助/报表/安全策略/环境校验）、`db`（Schema/事务/配额/任务/审计/设置/导览）、`redis`（运行时/限流/平台门控）、`auth`（Better Auth 运行时/会话/Setup/邮件）、`storage`（R2 低层与分片）、`ai`（OpenAI 兼容运行时）。`packages/*` 不引用任何 `apps/*`，由 `biome.json` 的 `noRestrictedImports` 拦截越界引用。
+
+### 服务拆分与请求流（批次 0）
+
+- 浏览器继续请求同源相对路径 `/api/...`，不引入 `NEXT_PUBLIC_API_URL` 跨域直连，CSP `connect-src 'self'` 与 cookie 同源属性不变。
+- `apps/web/next.config.ts` 使用 `fallback` rewrite 将未命中的 `/api/:path*` 代理到 `API_INTERNAL_URL`：开发默认 `http://127.0.0.1:3001`，生产默认 `http://api:3001`；构建时固化，可用 `API_INTERNAL_URL` 覆盖。现有 `app/api/**/route.ts`（含 `[...all]`、`[id]` 等动态路由）优先命中，因此批次 0 不切换任何业务流量；每批删除旧 route 后自动落到 API。不使用 `afterFiles`：Next 的 `afterFiles` 在动态路由之前匹配，会遮蔽 `/api/auth/[...all]` 等现有动态 route（spike 已复现）。
+- `apps/api` 使用 NestJS 11.2.7、ESM、`tsc` 构建（`dist/main.js`），`bodyParser: false` + 全局 `express.raw({ type: "*/*", limit: API_BODY_LIMIT })` 保留原始字节；全局 `AccessGuard` 默认拒绝、`ApiExceptionFilter` 统一错误 envelope、`ApiResponseInterceptor` 统一成功 envelope、`WebResponseAdapter` 适配标准 `Request`/`Response`（流式、多 `Set-Cookie`、303、Range、CSV）。安全响应头由 API 中间件复刻，过渡期 Next `headers()` 仍对 `/api/*` 生效。
+- 代理配置：`experimental.proxyTimeout` 单位为毫秒，设为 `90_000`（Next 默认 30_000）；`experimental.proxyClientMaxBodySize` 设为 `20mb`（Next 默认 10MB），使 API 的 16mb 上限成为权威校验并返回 JSON 错误 envelope。
+- 工具链：Node 26.15.0、pnpm 12.29.0、TypeScript 6.0.3、NestJS 11.2.7、Express 5.2.1；Vitest 5.1.2 通过 `unplugin-swc` 仅对 `apps/api/**` 产出装饰器元数据。`biome.json` 对 `apps/api/**` 关闭 `useImportType`，避免把构造注入类改成 `import type` 导致 Nest DI 元数据丢失。
+- 批次 0 不修改 `deploy/`、`.cnb.yml`、`.cnb/`；API 镜像、compose 服务与 CNB 构建在后续批次按确认方案接入。
 
 ### 双引擎过渡（阶段二：默认 Temporal）
 

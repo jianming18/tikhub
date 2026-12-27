@@ -8,6 +8,11 @@
   "formatter": {
     "indentStyle": "space"
   },
+  "javascript": {
+    "parser": {
+      "unsafeParameterDecoratorsEnabled": true
+    }
+  },
   "css": {
     "parser": {
       "tailwindDirectives": true
@@ -77,6 +82,10 @@
                   {
                     "group": ["@tikhub/web", "@tikhub/web/**", "**/web/src/**"],
                     "message": "不得引用 apps/web。Web 与 Worker 共用的逻辑放进 packages/shared。"
+                  },
+                  {
+                    "group": ["@tikhub/api", "@tikhub/api/**", "**/api/src/**"],
+                    "message": "不得引用 apps/api。Web 与 Worker 共用的逻辑放进 packages/shared。"
                   }
                 ]
               }
@@ -101,6 +110,39 @@
                       "**/worker/src/**"
                     ],
                     "message": "不得引用 apps/worker。Web 与 Worker 共用的逻辑放进 packages/shared。"
+                  },
+                  {
+                    "group": ["@tikhub/api", "@tikhub/api/**", "**/api/src/**"],
+                    "message": "不得引用 apps/api。Web 与 API 共用的逻辑放进 packages/shared。"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/api/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "useImportType": "off",
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@tikhub/web", "@tikhub/web/**", "**/web/src/**"],
+                    "message": "不得引用 apps/web。API 与 Web 共用的逻辑放进 packages/shared。"
+                  },
+                  {
+                    "group": [
+                      "@tikhub/worker",
+                      "@tikhub/worker/**",
+                      "**/worker/src/**"
+                    ],
+                    "message": "不得引用 apps/worker。API 与 Worker 共用的逻辑放进 packages/shared。"
                   }
                 ]
               }
@@ -129,6 +171,10 @@
                       "**/worker/src/**"
                     ],
                     "message": "不得引用 apps/worker。Web 与 Worker 共用的逻辑放进 packages/shared。"
+                  },
+                  {
+                    "group": ["@tikhub/api", "@tikhub/api/**", "**/api/src/**"],
+                    "message": "不得引用 apps/api。共享逻辑放进 packages/shared。"
                   }
                 ]
               }

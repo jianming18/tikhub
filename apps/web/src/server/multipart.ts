@@ -1,12 +1,4 @@
-import {
-  CompleteMultipartUploadCommand,
-  CreateMultipartUploadCommand,
-  ListMultipartUploadsCommand,
-  ListPartsCommand,
-  type S3Client,
-  UploadPartCommand,
-} from "@aws-sdk/client-s3";
-import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import type { S3Client } from "@aws-sdk/client-s3";
 import { mediaFiles, type storageNodes } from "@tikhub/db";
 import {
   ERROR_CODES,
@@ -17,7 +9,12 @@ import { eq } from "drizzle-orm";
 import { ApiFailure } from "./http";
 import { invalidUpload } from "./media-thumbnail";
 import { auditDelegation, resourceOwner } from "./resource-owner";
-import { budget, headObject, storageClient, uploadUrlSeconds } from "./storage";
+import {
+  budget,
+  headObject,
+  storageRuntime,
+  uploadUrlSeconds,
+} from "./storage";
 import { beginUpload, commitUpload, releaseUpload } from "./upload-lease";
 
 type FileRow = typeof mediaFiles.$inferSelect;
@@ -32,14 +29,11 @@ async function withClient<T>(
   node: Node,
   run: (client: S3Client) => Promise<T>,
 ) {
-  const client = storageClient(node);
   try {
-    return await run(client);
+    return await storageRuntime.withClient(node, run);
   } catch (error) {
     if (error instanceof ApiFailure) throw error;
     throw unavailable();
-  } finally {
-    client.destroy();
   }
 }
 
@@ -70,14 +64,12 @@ async function list(
       file.id,
       final ? `list:${marker ?? "0"}` : undefined,
     );
-    const page = await client.send(
-      new ListPartsCommand({
-        Bucket: node.bucket,
-        Key: file.objectKey,
-        UploadId,
-        PartNumberMarker: marker,
-      }),
-      { abortSignal: AbortSignal.timeout(10000) },
+    const page = await storageRuntime.listParts(
+      client,
+      node,
+      file.objectKey,
+      UploadId,
+      marker,
     );
     for (const { PartNumber, ETag, Size } of page.Parts ?? []) {
       if (
@@ -113,27 +105,22 @@ export async function multipartStep(actor: string, id: string, part?: number) {
     const ContentLength = part === undefined ? undefined : length(bytes, part);
     let UploadId = file.multipartId;
     const result = await withClient(node, async (client) => {
-      const object = { Bucket: node.bucket, Key: file.objectKey };
       if (!UploadId && file.multipartStarted) {
         await budget(node, 1, 0, "normal", id);
-        const page = await client.send(
-          new ListMultipartUploadsCommand({
-            Bucket: node.bucket,
-            Prefix: file.objectKey,
-            MaxUploads: 2,
-          }),
-          { abortSignal: AbortSignal.timeout(10000) },
+        const page = await storageRuntime.listMultipartUploads(
+          client,
+          node,
+          file.objectKey,
         );
         UploadId = unfinishedMultipart(file.objectKey, page) ?? null;
       }
       if (!UploadId) {
         await budget(node, 1, 0, "normal", file.id, "create");
-        const created = await client.send(
-          new CreateMultipartUploadCommand({
-            ...object,
-            ContentType: file.mimeType,
-          }),
-          { abortSignal: AbortSignal.timeout(10000) },
+        const created = await storageRuntime.createMultipartUpload(
+          client,
+          node,
+          file.objectKey,
+          file.mimeType,
         );
         if (!created.UploadId) throw unavailable();
         UploadId = created.UploadId;
@@ -141,18 +128,14 @@ export async function multipartStep(actor: string, id: string, part?: number) {
       }
       if (part !== undefined) {
         await budget(node, 1, 0, "link", file.id, `part:${part}`);
-        const url = await getSignedUrl(
+        const url = await storageRuntime.signUploadPart(
           client,
-          new UploadPartCommand({
-            ...object,
-            UploadId,
-            PartNumber: part,
-            ContentLength,
-          }),
-          {
-            expiresIn: uploadUrlSeconds,
-            signableHeaders: new Set(["content-length"]),
-          },
+          node,
+          file.objectKey,
+          UploadId,
+          part,
+          ContentLength,
+          uploadUrlSeconds,
         );
         return { url };
       }
@@ -199,15 +182,12 @@ export function assembleVideo(node: Node, file: FileRow) {
       if (Parts.length !== Math.ceil(bytes / multipartPartSize(bytes)))
         throw invalidUpload();
       await budget(node, 1, 0, "finish", file.id, "complete");
-      await client.send(
-        new CompleteMultipartUploadCommand({
-          Bucket: node.bucket,
-          Key: file.objectKey,
-          UploadId,
-          MultipartUpload: { Parts },
-          IfNoneMatch: "*",
-        }),
-        { abortSignal: AbortSignal.timeout(60000) },
+      await storageRuntime.completeMultipartUpload(
+        client,
+        node,
+        file.objectKey,
+        UploadId,
+        Parts,
       );
     } catch (error) {
       // The caller verifies the final object even if the storage acknowledgement was lost.

@@ -1,11 +1,4 @@
 import {
-  GetObjectCommand,
-  HeadObjectCommand,
-  PutObjectCommand,
-  S3Client,
-} from "@aws-sdk/client-s3";
-import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import {
   chargeR2,
   estimatedR2,
   r2Fresh,
@@ -18,24 +11,27 @@ import {
   ERROR_CODES,
   multipartWriteCost,
   r2Allocation,
-  r2PutSeconds,
   storageNodeStatusSchema,
 } from "@tikhub/shared";
 import {
-  decryptSecret,
-  r2ClientDefaults,
-  r2Endpoint,
-} from "@tikhub/shared/server";
+  createStorageRuntime,
+  downloadUrlSeconds,
+  invalidUpload,
+  uploadCleanupBufferSeconds,
+  uploadUrlSeconds,
+} from "@tikhub/storage";
 import { and, eq, sql } from "drizzle-orm";
 import { webDb } from "./database";
 import { getWebEnv } from "./env";
-import { ApiFailure, attachmentDisposition } from "./http";
-import { invalidUpload } from "./media-thumbnail";
+import { ApiFailure } from "./http";
 
 type Node = typeof storageNodes.$inferSelect;
-export const uploadUrlSeconds = r2PutSeconds;
-export const uploadCleanupBufferSeconds = 300;
-export const downloadUrlSeconds = 5 * 60;
+
+export { downloadUrlSeconds, uploadCleanupBufferSeconds, uploadUrlSeconds };
+
+export const storageRuntime = createStorageRuntime({
+  env: () => getWebEnv(),
+});
 
 export function allocationUsage(
   node: Pick<
@@ -187,25 +183,6 @@ export async function budget(
     );
 }
 
-export function storageClient(node: Node) {
-  if (node.status === storageNodeStatusSchema.enum.disabled) {
-    throw new ApiFailure(
-      ERROR_CODES.STORAGE_NODE_UNAVAILABLE,
-      "Storage node is disabled",
-    );
-  }
-  const master = getWebEnv().ENCRYPTION_MASTER_KEY;
-  return new S3Client({
-    endpoint: r2Endpoint(node.accountId),
-    ...r2ClientDefaults,
-    requestChecksumCalculation: "WHEN_REQUIRED",
-    credentials: {
-      accessKeyId: decryptSecret(node.accessKeyEncrypted, master),
-      secretAccessKey: decryptSecret(node.secretKeyEncrypted, master),
-    },
-  });
-}
-
 export async function createPresignedPutUrl(
   node: Node,
   key: string,
@@ -213,50 +190,18 @@ export async function createPresignedPutUrl(
   mimeType: string,
   expiresIn = uploadUrlSeconds,
 ) {
-  const client = storageClient(node);
-  try {
-    return await getSignedUrl(
-      client,
-      new PutObjectCommand({
-        Bucket: node.bucket,
-        Key: key,
-        ContentLength: length,
-        ContentType: mimeType,
-        IfNoneMatch: "*",
-      }),
-      {
-        expiresIn,
-        signableHeaders: new Set([
-          "content-type",
-          "content-length",
-          "if-none-match",
-        ]),
-      },
-    );
-  } finally {
-    client.destroy();
-  }
+  return storageRuntime.createPresignedPutUrl(
+    node,
+    key,
+    length,
+    mimeType,
+    expiresIn,
+  );
 }
 
 export async function headObject(node: Node, key: string, fileId?: string) {
   await budget(node, 0, 1, "finish", fileId, `head:${key}`);
-  const client = storageClient(node);
-  try {
-    return await client.send(
-      new HeadObjectCommand({ Bucket: node.bucket, Key: key }),
-      { abortSignal: AbortSignal.timeout(10_000) },
-    );
-  } catch (error) {
-    const status = (error as { $metadata?: { httpStatusCode?: number } })
-      .$metadata?.httpStatusCode;
-    if (status === 404) throw invalidUpload();
-    throw new ApiFailure(
-      ERROR_CODES.STORAGE_NODE_UNAVAILABLE,
-      "Storage node could not verify the object",
-    );
-  } finally {
-    client.destroy();
-  }
+  return storageRuntime.headObject(node, key);
 }
 
 export async function createPresignedGetUrl(
@@ -273,26 +218,7 @@ export async function createPresignedGetUrls(
   downloadName?: string,
 ) {
   await budget(node, 0, keys.length, "link");
-  const client = storageClient(node);
-  try {
-    return await Promise.all(
-      keys.map((key) =>
-        getSignedUrl(
-          client,
-          new GetObjectCommand({
-            Bucket: node.bucket,
-            Key: key,
-            ResponseContentDisposition: downloadName
-              ? attachmentDisposition(downloadName)
-              : undefined,
-          }),
-          { expiresIn: downloadUrlSeconds },
-        ),
-      ),
-    );
-  } finally {
-    client.destroy();
-  }
+  return storageRuntime.createPresignedGetUrls(node, keys, downloadName);
 }
 
 export async function readSmallObject(
@@ -305,57 +231,7 @@ export async function readSmallObject(
   if (!Number.isSafeInteger(size) || size <= 0 || size > objectSize)
     throw invalidUpload();
   await budget(node, 0, 1, "finish", fileId, `read:${key}`);
-  const client = storageClient(node);
-  try {
-    const { Body, ContentLength, ContentRange, $metadata } = await client.send(
-      new GetObjectCommand({
-        Bucket: node.bucket,
-        Key: key,
-        Range: `bytes=0-${size - 1}`,
-      }),
-      { abortSignal: AbortSignal.timeout(10_000) },
-    );
-    if (!Body) throw invalidUpload();
-    const reader = Body.transformToWebStream().getReader();
-    try {
-      // A prefix must belong to the same complete object we inspected with HEAD.
-      if (
-        ContentLength !== size ||
-        ((objectSize !== size ||
-          ContentRange !== undefined ||
-          $metadata?.httpStatusCode === 206) &&
-          ContentRange !== `bytes 0-${size - 1}/${objectSize}`)
-      )
-        throw invalidUpload();
-      const bytes = new Uint8Array(size);
-      let offset = 0;
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) {
-          if (offset !== size) throw invalidUpload();
-          return bytes;
-        }
-        if (offset + value.length > size) throw invalidUpload();
-        bytes.set(value, offset);
-        offset += value.length;
-      }
-    } finally {
-      await reader.cancel().catch(() => undefined);
-    }
-  } catch (error) {
-    if (error instanceof ApiFailure) throw error;
-    if (
-      (error as { $metadata?: { httpStatusCode?: number } }).$metadata
-        ?.httpStatusCode === 404
-    )
-      throw invalidUpload();
-    throw new ApiFailure(
-      ERROR_CODES.STORAGE_NODE_UNAVAILABLE,
-      "Storage node could not read the object",
-    );
-  } finally {
-    client.destroy();
-  }
+  return storageRuntime.readSmallObject(node, key, size, objectSize);
 }
 
 export async function tourStream(
@@ -366,46 +242,5 @@ export async function tourStream(
   signal: AbortSignal,
 ) {
   await budget(node, 0, 1);
-  const client = storageClient(node);
-  try {
-    const result = await client.send(
-      new GetObjectCommand({
-        Bucket: node.bucket,
-        Key: key,
-        Range: `bytes=${start}-${end}`,
-      }),
-      { abortSignal: signal },
-    );
-    if (
-      !result.Body ||
-      result.ContentLength !== end - start + 1 ||
-      !result.ContentRange?.startsWith(`bytes ${start}-${end}/`)
-    )
-      throw invalidUpload();
-    const reader = result.Body.transformToWebStream().getReader();
-    return new ReadableStream<Uint8Array>({
-      async pull(controller) {
-        try {
-          const next = await reader.read();
-          if (next.done) {
-            controller.close();
-            client.destroy();
-          } else controller.enqueue(next.value);
-        } catch {
-          client.destroy();
-          controller.error(new Error("Asset read failed"));
-        }
-      },
-      async cancel() {
-        client.destroy();
-        await reader.cancel().catch(() => undefined);
-      },
-    });
-  } catch {
-    client.destroy();
-    throw new ApiFailure(
-      ERROR_CODES.STORAGE_NODE_UNAVAILABLE,
-      "Asset unavailable",
-    );
-  }
+  return storageRuntime.tourStream(node, key, start, end, signal);
 }

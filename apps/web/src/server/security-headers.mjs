@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { tourPolicy } from "@tikhub/shared";
 
 const enforced = "frame-ancestors 'none'; object-src 'none'; base-uri 'self'";
 
@@ -29,8 +30,7 @@ export function pagePolicies() {
   };
 }
 
-export const tourPolicy =
-  "default-src 'none'; sandbox; frame-ancestors 'none'; base-uri 'none'";
+export { tourPolicy };
 
 export const securityHeaders = [
   {
