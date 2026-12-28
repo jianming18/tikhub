@@ -15,6 +15,7 @@
     "@nestjs/core": "11.2.7",
     "@nestjs/platform-express": "11.2.7",
     "@tikhub/accounts": "workspace:0.0.0",
+    "@tikhub/ai": "workspace:0.0.0",
     "@tikhub/auth": "workspace:0.0.0",
     "@tikhub/db": "workspace:0.0.0",
     "@tikhub/platforms": "workspace:0.0.0",

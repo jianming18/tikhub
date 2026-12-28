@@ -62,3 +62,22 @@ it("skips IP budgets unless the gateway header is trusted", async () => {
   expect(consume).toHaveBeenCalledTimes(1);
   expect(consume.mock.calls[0][1]).toEqual(["login", undefined]);
 });
+
+it("charges one global and one personal AI token without reporting auth limits", async () => {
+  const { limiter, samples } = service();
+  consume.mockReset().mockResolvedValue(true);
+  await limiter.limitAiRequest("viewer");
+  expect(consume.mock.calls).toEqual([
+    [{}, ["ai", undefined], 300, "tokenBucket"],
+    [{}, ["ai", "viewer"], 6, "tokenBucket"],
+  ]);
+  consume.mockResolvedValueOnce(false);
+  await expect(limiter.limitAiRequest("viewer")).rejects.toMatchObject({
+    code: ERROR_CODES.RATE_LIMITED,
+  });
+  expect(samples.recordAuthLimit).not.toHaveBeenCalled();
+  consume.mockRejectedValueOnce(new Error("offline"));
+  await expect(limiter.limitAiRequest("viewer")).rejects.toMatchObject({
+    code: ERROR_CODES.RATE_LIMIT_UNAVAILABLE,
+  });
+});
