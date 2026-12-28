@@ -80,7 +80,7 @@ function expectOpenCodeHeaders(init?: RequestInit) {
   );
 }
 
-function request(body: unknown, path = "/api/ai/generate") {
+function request(body: unknown, path = "/api/admin/settings/ai/test") {
   return new Request(`http://localhost${path}`, {
     method: "POST",
     body: JSON.stringify(body),
