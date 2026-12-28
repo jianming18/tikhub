@@ -1,7 +1,4 @@
-import {
-  checkSavedPlatform as checkPlatform,
-  platformClientFor,
-} from "@tikhub/accounts";
+import { platformClientFor } from "@tikhub/accounts";
 import type { Platform } from "@tikhub/shared";
 import { authRuntime } from "./auth";
 import { webDb } from "./database";
@@ -17,8 +14,4 @@ function deps() {
 
 export function clientFor(platform: Platform) {
   return platformClientFor(platform, deps());
-}
-
-export function checkSavedPlatform(platform: Platform) {
-  return checkPlatform(platform, deps());
 }

@@ -22,8 +22,6 @@ const config: NextConfig = {
     "@tikhub/accounts",
     "@tikhub/platforms",
     "@tikhub/auth",
-    "@tikhub/storage",
-    "@tikhub/ai",
   ],
   logging: {
     incomingRequests: {

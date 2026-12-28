@@ -3,8 +3,8 @@ import {
   type Platform,
   webhookOutcomeSchema,
 } from "@tikhub/shared";
-import { recordWebhook } from "./admin/request-samples";
 import { ApiFailure } from "./http";
+import { recordWebhook } from "./request-samples";
 
 const outcome = webhookOutcomeSchema.enum;
 export class InvalidWebhookSignature extends ApiFailure {

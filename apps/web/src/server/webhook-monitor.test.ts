@@ -4,11 +4,11 @@ import {
   webhookOutcomeSchema,
 } from "@tikhub/shared";
 import { expect, it, vi } from "vitest";
-import { recordWebhook } from "./admin/request-samples";
 import { ApiFailure } from "./http";
+import { recordWebhook } from "./request-samples";
 import { InvalidWebhookSignature, trackWebhook } from "./webhook-monitor";
 
-vi.mock("./admin/request-samples", () => ({ recordWebhook: vi.fn() }));
+vi.mock("./request-samples", () => ({ recordWebhook: vi.fn() }));
 
 it("counts each POST once and preserves the original handler error", async () => {
   const { youtube } = platformSchema.enum;

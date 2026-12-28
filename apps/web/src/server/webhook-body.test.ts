@@ -11,7 +11,7 @@ import { acceptNotification } from "./youtube/callback";
 vi.mock("./platform-oauth", () => ({
   clientFor: async () => ({ clientSecret: "test" }),
 }));
-vi.mock("./admin/request-samples", () => ({ recordWebhook: vi.fn() }));
+vi.mock("./request-samples", () => ({ recordWebhook: vi.fn() }));
 
 function request(chunks: Uint8Array[], headers: Record<string, string> = {}) {
   const body = new ReadableStream<Uint8Array>({

@@ -1,7 +1,7 @@
 import { ERROR_CODES } from "@tikhub/shared";
 import { expect, it, vi } from "vitest";
-import * as pressure from "./admin/request-samples";
 import { limitAuthAttempt, limitAuthRequest } from "./rate-limit";
+import * as pressure from "./request-samples";
 
 const proxy = vi.hoisted(() => ({ trusted: false }));
 const consume = vi.hoisted(() => vi.fn());

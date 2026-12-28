@@ -20,8 +20,8 @@ import {
 import { encryptJson } from "@tikhub/shared/server";
 import { eq } from "drizzle-orm";
 import { expect } from "vitest";
-import { getTikTokWebhookMode } from "../env";
-import { recordPublishEvent } from "../tiktok-webhook";
+import { getTikTokWebhookMode } from "./env";
+import { recordPublishEvent } from "./tiktok-webhook";
 
 export async function webhookCases(
   db: Db,

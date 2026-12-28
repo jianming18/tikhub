@@ -8,6 +8,7 @@ import {
   youtubeSubscriptions as subs,
   syncKey,
   users,
+  youtubeWebhookMetrics,
 } from "@tikhub/db";
 import {
   ERROR_CODES,
@@ -17,7 +18,6 @@ import {
 } from "@tikhub/shared";
 import { eq } from "drizzle-orm";
 import { expect, vi } from "vitest";
-import { platformMetrics } from "../admin/metrics";
 import { acceptNotification, verifySubscription } from "./callback";
 import { maintainSubscriptions, topicFor } from "./subscriptions";
 
@@ -41,7 +41,7 @@ export async function subscriptionCases(db: Db, userId: string) {
       .select()
       .from(jobs)
       .where(eq(jobs.dedupeKey, syncKey(id)));
-  const metrics = async () => (await platformMetrics()).youtubeWebhook;
+  const metrics = () => youtubeWebhookMetrics(db);
   await db.insert(socialAccounts).values({
     id,
     userId,
