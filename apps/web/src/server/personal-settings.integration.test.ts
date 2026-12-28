@@ -6,6 +6,7 @@ import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { currentPolicyRecord } from "./policy-record";
 import { createTestAuth } from "./test-auth";
+import { lockTestDatabase, personalTestLockKey } from "./test-db-lock";
 import { data, error } from "./test-responses";
 
 const origin = process.env.TIKHUB_PERSONAL_TEST_ORIGIN;
@@ -20,6 +21,7 @@ describe.runIf(Boolean(origin && databaseUrl))(
     const ids = [randomUUID(), randomUUID()];
     const cookies: string[] = [];
     let createdAdmin: string | undefined;
+    let releaseLock: (() => Promise<void>) | undefined;
 
     async function request(
       path: string,
@@ -42,6 +44,7 @@ describe.runIf(Boolean(origin && databaseUrl))(
     }
 
     beforeAll(async () => {
+      releaseLock = await lockTestDatabase(db, personalTestLockKey);
       testAuth = createTestAuth({
         db,
         origin: origin ?? "",
@@ -88,12 +91,22 @@ describe.runIf(Boolean(origin && databaseUrl))(
     }, 20_000);
 
     afterAll(async () => {
-      await testAuth?.close();
-      if (!databaseUrl) return;
-      await db
-        .delete(users)
-        .where(inArray(users.id, createdAdmin ? [...ids, createdAdmin] : ids));
-      await db.$client.end();
+      try {
+        await testAuth?.close();
+        if (databaseUrl) {
+          await db
+            .delete(users)
+            .where(
+              inArray(users.id, createdAdmin ? [...ids, createdAdmin] : ids),
+            );
+        }
+      } finally {
+        try {
+          await releaseLock?.();
+        } finally {
+          if (databaseUrl) await db.$client.end();
+        }
+      }
     });
 
     it("returns the caller's quota snapshot when saving profile", async () => {
