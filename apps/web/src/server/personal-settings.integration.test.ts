@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
+import { currentPolicyRecord } from "@tikhub/auth";
 import { authAccounts, createDb, quotaTiers, users } from "@tikhub/db";
 import { userRoleSchema } from "@tikhub/shared";
 import { hashPassword } from "better-auth/crypto";
 import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { currentPolicyRecord } from "./policy-record";
 import { createTestAuth } from "./test-auth";
 import { lockTestDatabase, personalTestLockKey } from "./test-db-lock";
 

@@ -1,8 +1,7 @@
-import { ERROR_CODES } from "@tikhub/shared";
+import { ApiFailure, ERROR_CODES } from "@tikhub/shared";
 import { type NextRequest, NextResponse } from "next/server";
 import { production } from "@/lib/config";
 import { requireAdmin } from "@/server/auth-guard";
-import { ApiFailure } from "@/server/http";
 import { pagePolicies } from "@/server/security-headers.mjs";
 
 export async function proxy(request: NextRequest) {

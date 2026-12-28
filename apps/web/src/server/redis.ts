@@ -25,10 +25,6 @@ function getRuntime() {
   return runtime.tikhubRedisRuntime;
 }
 
-export function webCore() {
-  return getRuntime().getCoreRedis();
-}
-
 export function webRedis() {
   return getRuntime().getAppRedis();
 }

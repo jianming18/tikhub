@@ -29,19 +29,19 @@
 
 新写工具函数、外壳组件或请求代码前，先按下表和这 4 处搜索：`packages/shared/src`（前后端通用）、`packages/shared/src/server`（仅服务端）、`apps/web/src/lib`（仅 Web）、`apps/web/src/components/shadcn`（UI 组件）。
 
-| 场景                    | 必用                                                                                         | 禁止                                                                |
-| ----------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| UTC 日期 / 按天区间     | `@tikhub/shared` 的 `utcDay`、`utcDays`                                                      | `toISOString().slice(0, 10)`                                        |
-| 百分比显示              | `useFormatter().number(x, "percent")`，格式在 `apps/web/src/i18n/request.ts`                 | 组件内 `Intl.NumberFormat` / `toLocaleString` 写 `style: "percent"` |
-| 等待视频事件、读时长    | `apps/web/src/lib/video-metadata.ts` 的 `videoEvent`                                         | 手写 Promise + 定时器                                               |
-| 预签名直传              | `putPresigned`；需要进度条时用 `uploadVideo`                                                 | 组件内直接 `fetch(url, { method: "PUT" })`                          |
-| 读 Webhook / 回调请求体 | `@tikhub/shared/server` 的 `readBoundedBody`（Web 过渡包装在 `apps/web/src/server/http.ts`） | 手写 `arrayBuffer()` 加长度判断                                     |
-| YouTube Data API        | `packages/platforms` 的 `dataApi`（`googleapis`）；仅可续传上传保留手写                      | 手写 `fetch` 调 Data API                                            |
-| 调度配置合并            | `@tikhub/shared` 的 `resolveScheduler`                                                       | Web、Worker 各自合并环境变量与库中配置                              |
-| 图表                    | `apps/web/src/components/shadcn/chart.tsx`（基于 `recharts`）                                | 再包一层只改属性名的外壳                                            |
-| 浏览器验收脚本          | `scripts/browser-harness.mjs` 的 `browserTarget`、`browserAccount`、`signIn`                 | 复制脚本开头样板                                                    |
-| 环境变量                | 各包 `env.ts` / `apps/web/src/lib/config.ts` / `apps/api/src/config/env.ts`                  | 散读 `process.env`（`noProcessEnv` 会报错）                         |
-| 顶栏插槽响应式判断      | `apps/web/src/lib/workspace-hooks.ts` 的 `DESKTOP_TOOLBAR_QUERY`、`useMediaQueryState`       | 在 `ToolbarSlot` 页面使用默认 `false` 的 `useMediaQuery`            |
+| 场景                    | 必用                                                                                           | 禁止                                                                |
+| ----------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| UTC 日期 / 按天区间     | `@tikhub/shared` 的 `utcDay`、`utcDays`                                                        | `toISOString().slice(0, 10)`                                        |
+| 百分比显示              | `useFormatter().number(x, "percent")`，格式在 `apps/web/src/i18n/request.ts`                   | 组件内 `Intl.NumberFormat` / `toLocaleString` 写 `style: "percent"` |
+| 等待视频事件、读时长    | `apps/web/src/lib/video-metadata.ts` 的 `videoEvent`                                           | 手写 Promise + 定时器                                               |
+| 预签名直传              | `putPresigned`；需要进度条时用 `uploadVideo`                                                   | 组件内直接 `fetch(url, { method: "PUT" })`                          |
+| 读 Webhook / 回调请求体 | `@tikhub/shared/server` 的 `readBoundedBody`（API 经 `WebResponseAdapter` 传入标准 `Request`） | 手写 `arrayBuffer()` 加长度判断                                     |
+| YouTube Data API        | `packages/platforms` 的 `dataApi`（`googleapis`）；仅可续传上传保留手写                        | 手写 `fetch` 调 Data API                                            |
+| 调度配置合并            | `@tikhub/shared` 的 `resolveScheduler`                                                         | Web、Worker 各自合并环境变量与库中配置                              |
+| 图表                    | `apps/web/src/components/shadcn/chart.tsx`（基于 `recharts`）                                  | 再包一层只改属性名的外壳                                            |
+| 浏览器验收脚本          | `scripts/browser-harness.mjs` 的 `browserTarget`、`browserAccount`、`signIn`                   | 复制脚本开头样板                                                    |
+| 环境变量                | 各包 `env.ts` / `apps/web/src/lib/config.ts` / `apps/api/src/config/env.ts`                    | 散读 `process.env`（`noProcessEnv` 会报错）                         |
+| 顶栏插槽响应式判断      | `apps/web/src/lib/workspace-hooks.ts` 的 `DESKTOP_TOOLBAR_QUERY`、`useMediaQueryState`         | 在 `ToolbarSlot` 页面使用默认 `false` 的 `useMediaQuery`            |
 
 表中「禁止」列能静态识别的写法由 `biome-plugins/` 拦截。新增共享函数后同步补一行；同一种写法在审查中第二次出现时，再为它加一条插件。
 

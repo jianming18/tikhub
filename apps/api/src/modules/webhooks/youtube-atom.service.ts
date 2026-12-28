@@ -8,7 +8,7 @@ const invalid = (): never => {
   throw new Error("Invalid YouTube feed");
 };
 
-export function latestUpdate(raw: Uint8Array, channel: string) {
+function latestUpdate(raw: Uint8Array, channel: string) {
   const parser = new SaxesParser({ xmlns: true });
   let depth = 0;
   let elements = 0;

@@ -1,6 +1,10 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { readSetupEnv } from "./env.js";
-import { cleanupSetupToken } from "./setup-token.js";
+import {
+  cleanupSetupToken,
+  matchesSetupToken,
+  readSetupToken,
+} from "./setup-token.js";
 
 const { read, remove, log } = vi.hoisted(() => ({
   read: vi.fn(),
@@ -33,6 +37,30 @@ it("reads the current file and never falls back to an environment secret", () =>
   expect(read).toHaveBeenCalledWith(file, "utf8");
   expect(readSetupEnv(env).token.data).toBeUndefined();
   expect(readSetupEnv(env).token.data).toBeUndefined();
+});
+
+it.each([
+  ["fixed-token", "fixed-token", true],
+  ["fixed-tokeN", "fixed-token", false],
+  ["short", "fixed-token", false],
+  ["固定令牌", "固定令牌", true],
+  [null, "fixed-token", false],
+  ["fixed-token", undefined, false],
+] as const)(
+  "checks tokens with equal and different byte lengths (%j)",
+  (token, expected, authorized) => {
+    expect(matchesSetupToken(token, expected)).toBe(authorized);
+  },
+);
+
+it("accepts only the setup header", () => {
+  const url = "https://example.test/api/setup/preflight?token=query-token";
+  expect(readSetupToken(new Request(url))).toBeNull();
+  expect(
+    readSetupToken(
+      new Request(url, { headers: { "x-setup-token": "header-token" } }),
+    ),
+  ).toBe("header-token");
 });
 
 it("allows retry after cleanup errors without logging secrets or failing setup", () => {

@@ -1,9 +1,8 @@
 import type { Authorize } from "@tikhub/auth";
-import { ERROR_CODES, userRoleSchema } from "@tikhub/shared";
+import { ApiFailure, ERROR_CODES, userRoleSchema } from "@tikhub/shared";
 import { headers } from "next/headers";
 import { cache } from "react";
 import { authRuntime } from "./auth";
-import { ApiFailure } from "./http";
 
 export const readCurrentSession = cache(async () =>
   authRuntime.readSession(await headers()),
