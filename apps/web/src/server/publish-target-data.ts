@@ -1,6 +1,7 @@
 import {
   enqueue,
   jobType,
+  lockCover,
   mediaFiles,
   publishBatches,
   publishKey,
@@ -21,7 +22,6 @@ import {
 } from "@tikhub/shared";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { ApiFailure } from "./http";
-import { lockCover } from "./publish-cover";
 import {
   assertEligible,
   assessTarget,

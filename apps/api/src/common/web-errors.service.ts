@@ -22,5 +22,18 @@ export class WebErrorsService {
     await recordWebError(report);
   }
 
+  async recordBulkDeleteError(code: ErrorCode, status: number) {
+    try {
+      await recordWebError({
+        page: "api",
+        operation: "bulk-delete",
+        code,
+        status,
+      });
+    } catch {
+      this.logger.error({}, "Web log unavailable");
+    }
+  }
+
   webErrorView = webErrorView;
 }

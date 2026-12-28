@@ -1,5 +1,7 @@
 import {
+  assertMediaOwner,
   jobState,
+  lockCover,
   missingResource,
   publishKey,
   publishRecords,
@@ -20,8 +22,6 @@ import { and, count, eq, ne, sql } from "drizzle-orm";
 import { webDb } from "./database";
 import { ApiFailure } from "./http";
 import { cancelQueuedJobs } from "./jobs";
-import { assertMediaOwner } from "./media-organization";
-import { lockCover } from "./publish-cover";
 import { creatorFor } from "./publish-creator";
 import { publishGroupPage } from "./publish-groups";
 import { serializePublicationTarget } from "./publish-history-response";
@@ -126,7 +126,7 @@ export async function publicationFilters(
 ) {
   const db = webDb();
   if (!admin && query.mediaFileId)
-    await assertMediaOwner(owner, query.mediaFileId);
+    await assertMediaOwner(owner, query.mediaFileId, db);
   if (!admin && query.socialAccountId) {
     const [account] = await db
       .select({ id: socialAccounts.id, platform: socialAccounts.platform })

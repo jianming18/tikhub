@@ -1,13 +1,10 @@
 import { randomUUID } from "node:crypto";
 import {
   createDb,
-  deleteCollection,
-  finishMediaCleanup,
   jobState,
   jobs,
   jobType,
   mediaFiles,
-  mediaFileTags,
   platformRecorder,
   platformRequests,
   publishRecords,
@@ -15,13 +12,10 @@ import {
   socialAccounts,
   storageNodes,
   users,
-  writeCollection,
 } from "@tikhub/db";
 import { r2Fixture } from "@tikhub/db/r2-fixture";
 import {
   ERROR_CODES,
-  mediaFileStatusSchema,
-  mediaQuerySchema,
   type PlatformSample,
   platformEndpointSchema,
   platformOutcomeSchema,
@@ -34,17 +28,9 @@ import {
 } from "@tikhub/shared";
 import { eq, inArray, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { PATCH as organizeRoute } from "@/app/api/media/[id]/organization/route";
 import { listAdminLogs } from "./admin/logs";
 import { adminOverview, platformMetrics } from "./admin/metrics";
 import { webDb } from "./database";
-import { listMedia } from "./media-list";
-import {
-  deleteMediaBatch,
-  moveMedia,
-  organizeMedia,
-  tagMedia,
-} from "./media-organization";
 import { listPublications } from "./publishing";
 import { subscriptionCases } from "./youtube/subscription-cases";
 
@@ -52,22 +38,6 @@ vi.mock("./database", () => ({ webDb: vi.fn() }));
 vi.mock("./auth-guard", () => import("./test-user"));
 const databaseUrl = process.env.TIKHUB_GOVERNANCE_TEST_DATABASE_URL;
 const publication = publishStatusSchema.enum;
-const mediaState = mediaFileStatusSchema.enum;
-
-function request(method: string, owner?: string, input?: unknown, search = "") {
-  return new Request(`http://localhost/api/test${search}`, {
-    method,
-    headers: owner ? { "x-test-user": owner } : undefined,
-    body: input ? JSON.stringify(input) : undefined,
-  });
-}
-function params(id: string) {
-  return { params: Promise.resolve({ id }) };
-}
-async function expectError(response: Response, status: number, code: string) {
-  expect(response.status).toBe(status);
-  expect(await response.json()).toMatchObject({ error: { code } });
-}
 
 describe.runIf(Boolean(databaseUrl))("P1 governance with PostgreSQL", () => {
   const prefix = randomUUID();
@@ -81,15 +51,13 @@ describe.runIf(Boolean(databaseUrl))("P1 governance with PostgreSQL", () => {
   const secondAccount = id("second-account");
   const otherAccount = id("other-account");
   const blocked = id("blocked");
-  const cleanable = id("cleanable");
-  const foreign = id("foreign");
   const published = id("published");
   const failed = id("failed");
   const offered = id("offered");
   const claimed = id("claimed");
   const now = new Date();
   const schedule = new Date(now.getTime() + 3_600_000);
-  const media = [blocked, cleanable, foreign];
+  const media = [blocked];
 
   let initial: Awaited<ReturnType<typeof adminOverview>>;
   beforeAll(async () => {
@@ -140,22 +108,13 @@ describe.runIf(Boolean(databaseUrl))("P1 governance with PostgreSQL", () => {
     await db.insert(mediaFiles).values(
       media.map((id) => ({
         id,
-        userId: id === foreign ? other : owner,
+        userId: owner,
         storageNodeId: node,
         objectKey: id,
         originalFilename: `${id}.mp4`,
         sizeBytes: 5n,
         mimeType: "video/mp4",
-        status: mediaState.ready,
-        ...(id === cleanable
-          ? {
-              durationSeconds: 2.125,
-              width: 720,
-              height: 1280,
-              thumbnailKey: `${id}-thumbnail`,
-              deleteAfterAt: schedule,
-            }
-          : {}),
+        status: "ready" as const,
       })),
     );
     await db.insert(publishRecords).values(
@@ -213,33 +172,6 @@ describe.runIf(Boolean(databaseUrl))("P1 governance with PostgreSQL", () => {
     await db.delete(storageNodes).where(eq(storageNodes.id, node));
     await db.delete(quotaTiers).where(eq(quotaTiers.id, tier));
     await db.$client.end();
-  });
-
-  it("returns public platforms for owned published videos", async () => {
-    const videos = await listMedia(
-      owner,
-      mediaQuerySchema.parse({
-        quick: "published",
-        sort: "oldest",
-      }),
-    );
-    expect(videos.items).toMatchObject([
-      {
-        id: blocked,
-        publishedCount: 1,
-        publishedPlatforms: [platformSchema.enum.youtube],
-      },
-    ]);
-    expect(
-      (
-        await listMedia(
-          other,
-          mediaQuerySchema.parse({
-            quick: "published",
-          }),
-        )
-      ).items,
-    ).toEqual([]);
   });
 
   it("counts new users in the total and current UTC day", async () => {
@@ -356,78 +288,6 @@ describe.runIf(Boolean(databaseUrl))("P1 governance with PostgreSQL", () => {
     ).toEqual([...first.items, ...second.items]);
   });
 
-  it("moves and tags owned files, filters their metadata, and detaches deleted collections", async () => {
-    const folder = await writeCollection(
-      "folders",
-      owner,
-      "Library",
-      undefined,
-      db,
-    );
-    const tag = await writeCollection("tags", owner, "Shorts", undefined, db);
-    const forbiddenTag = await writeCollection(
-      "tags",
-      other,
-      "Other",
-      undefined,
-      db,
-    );
-    await expect(
-      tagMedia(owner, {
-        mediaFileIds: [cleanable],
-        addTagIds: [forbiddenTag.id],
-        removeTagIds: [],
-      }),
-    ).rejects.toMatchObject({ code: ERROR_CODES.NOT_FOUND });
-    expect(
-      (
-        await moveMedia(owner, {
-          mediaFileIds: [cleanable, foreign],
-          folderId: folder.id,
-        })
-      ).results,
-    ).toMatchObject([
-      { id: cleanable, folderId: folder.id },
-      { id: foreign, error: { code: ERROR_CODES.NOT_FOUND } },
-    ]);
-    for (let attempt = 0; attempt < 2; attempt++) {
-      expect(
-        (
-          await tagMedia(owner, {
-            mediaFileIds: [cleanable],
-            addTagIds: [tag.id],
-            removeTagIds: [],
-          })
-        ).results,
-      ).toEqual([{ id: cleanable, tagIds: [tag.id] }]);
-    }
-    const list = await listMedia(
-      owner,
-      mediaQuerySchema.parse({
-        folderId: folder.id,
-        tagId: tag.id,
-      }),
-    );
-    expect(list.items).toMatchObject([
-      {
-        id: cleanable,
-        durationSeconds: 2.125,
-        width: 720,
-        height: 1280,
-        hasThumbnail: true,
-        publishedCount: 0,
-      },
-    ]);
-    await deleteCollection("folders", owner, folder.id, db);
-    await deleteCollection("tags", owner, tag.id, db);
-    expect(
-      (await listMedia(owner, mediaQuerySchema.parse({ folderId: "root" })))
-        .items,
-    ).toContainEqual(
-      expect.objectContaining({ id: cleanable, folderId: null, tagIds: [] }),
-    );
-  });
-
   it("scopes publication history by media, account and owner", async () => {
     const targets = [account, secondAccount].map((socialAccountId) => ({
       id: id(`draft-${socialAccountId}`),
@@ -454,145 +314,7 @@ describe.runIf(Boolean(databaseUrl))("P1 governance with PostgreSQL", () => {
     ).rejects.toMatchObject({ code: ERROR_CODES.NOT_FOUND });
   });
 
-  it("organizes media through the route handler with ownership checks", async () => {
-    const folder = await writeCollection(
-      "folders",
-      owner,
-      "Route folder",
-      undefined,
-      db,
-    );
-    const tag = await writeCollection(
-      "tags",
-      owner,
-      "Route tag",
-      undefined,
-      db,
-    );
-    const organize = (actor: string | undefined, input: object) =>
-      organizeRoute(request("PATCH", actor, input), params(cleanable));
-    try {
-      await expectError(
-        await organize(undefined, { folderId: folder.id, tagIds: [tag.id] }),
-        401,
-        ERROR_CODES.UNAUTHORIZED,
-      );
-      await expectError(
-        await organize(other, { folderId: folder.id, tagIds: [tag.id] }),
-        404,
-        ERROR_CODES.NOT_FOUND,
-      );
-      const response = await organize(owner, {
-        folderId: folder.id,
-        tagIds: [tag.id],
-      });
-      expect(response.status).toBe(200);
-      expect((await response.json()).data).toEqual({
-        id: cleanable,
-        folderId: folder.id,
-        tagIds: [tag.id],
-      });
-    } finally {
-      await deleteCollection("folders", owner, folder.id, db);
-      await deleteCollection("tags", owner, tag.id, db);
-    }
-  });
-
-  it("reports blocked media, deduplicates cleanup and accounts for completion once", async () => {
-    const folder = await writeCollection(
-      "folders",
-      owner,
-      "Cleanup",
-      undefined,
-      db,
-    );
-    const tag = await writeCollection("tags", owner, "Cleanup", undefined, db);
-    await organizeMedia(owner, cleanable, {
-      folderId: folder.id,
-      tagIds: [tag.id],
-    });
-    const first = await deleteMediaBatch(owner, {
-      mediaFileIds: [blocked, cleanable, foreign],
-      confirmed: true,
-    });
-    expect(first.results).toMatchObject([
-      { id: blocked, error: { code: ERROR_CODES.ACTIVE_PUBLISH_IN_PROGRESS } },
-      { id: cleanable, cleanupStatus: mediaState.deleting },
-      { id: foreign, error: { code: ERROR_CODES.NOT_FOUND } },
-    ]);
-    const again = await deleteMediaBatch(owner, {
-      mediaFileIds: [cleanable],
-      confirmed: true,
-    });
-    expect(again.results).toEqual([
-      { id: cleanable, cleanupStatus: mediaState.deleting },
-    ]);
-    expect(
-      await db
-        .select()
-        .from(jobs)
-        .where(eq(jobs.dedupeKey, `cleanup:${cleanable}`)),
-    ).toHaveLength(1);
-    expect(
-      await db.transaction((tx) => finishMediaCleanup(tx, cleanable)),
-    ).toBe(true);
-    expect(
-      await db.transaction((tx) => finishMediaCleanup(tx, cleanable)),
-    ).toBe(false);
-    expect(
-      await db
-        .select({ bytes: storageNodes.usedBytes })
-        .from(storageNodes)
-        .where(eq(storageNodes.id, node)),
-    ).toEqual([{ bytes: 10n }]);
-    expect(
-      await db
-        .select()
-        .from(mediaFileTags)
-        .where(eq(mediaFileTags.mediaFileId, cleanable)),
-    ).toEqual([]);
-    expect(
-      await db.select().from(mediaFiles).where(eq(mediaFiles.id, cleanable)),
-    ).toMatchObject([
-      {
-        folderId: null,
-        thumbnailKey: null,
-        durationSeconds: 2.125,
-      },
-    ]);
-  });
   it("renews YouTube subscriptions and verifies notifications before queueing account sync", async () => {
     await subscriptionCases(db, other);
-  });
-
-  it("deletes a user's classifications while preserving detached media for asynchronous cleanup", async () => {
-    const folder = await writeCollection(
-      "folders",
-      other,
-      "Detach",
-      undefined,
-      db,
-    );
-    const tag = await writeCollection("tags", other, "Detach", undefined, db);
-    await organizeMedia(other, foreign, {
-      folderId: folder.id,
-      tagIds: [tag.id],
-    });
-    await db.delete(users).where(eq(users.id, other));
-    expect(
-      await db
-        .select()
-        .from(mediaFileTags)
-        .where(eq(mediaFileTags.mediaFileId, foreign)),
-    ).toEqual([]);
-    expect(
-      await db
-        .select({
-          userId: mediaFiles.userId,
-          folderId: mediaFiles.folderId,
-        })
-        .from(mediaFiles)
-        .where(eq(mediaFiles.id, foreign)),
-    ).toEqual([{ userId: null, folderId: null }]);
   });
 });

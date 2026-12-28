@@ -1,0 +1,134 @@
+import {
+  assertCollection,
+  type Db,
+  escapeLike,
+  jobs,
+  mediaFiles,
+  mediaFileTags,
+  publishRecords,
+  queuedPublishJob,
+  socialAccounts,
+} from "@tikhub/db";
+import {
+  type MediaQuery,
+  mediaFileStatusSchema,
+  mediaQuickFilterSchema,
+  publishStatusSchema,
+} from "@tikhub/shared";
+import {
+  and,
+  eq,
+  exists,
+  ilike,
+  isNotNull,
+  isNull,
+  ne,
+  not,
+  type SQL,
+} from "drizzle-orm";
+
+type Filters = Pick<
+  MediaQuery,
+  "folderId" | "tagId" | "status" | "search" | "quick"
+>;
+const quick = mediaQuickFilterSchema.enum;
+
+export function scheduledMedia(db: Db, owner: string | null, condition: SQL) {
+  return db
+    .select({
+      mediaFileId: publishRecords.mediaFileId,
+      id: publishRecords.id,
+      scheduledAt: publishRecords.scheduledAt,
+      version: publishRecords.version,
+      scheduleTimeZone: publishRecords.scheduleTimeZone,
+      account: {
+        id: socialAccounts.id,
+        displayName: socialAccounts.displayName,
+        platform: socialAccounts.platform,
+      },
+    })
+    .from(publishRecords)
+    .innerJoin(jobs, queuedPublishJob)
+    .innerJoin(
+      socialAccounts,
+      and(
+        eq(socialAccounts.id, publishRecords.socialAccountId),
+        eq(socialAccounts.userId, publishRecords.userId),
+      ),
+    )
+    .where(
+      and(
+        owner === null ? undefined : eq(publishRecords.userId, owner),
+        eq(publishRecords.status, publishStatusSchema.enum.queued),
+        isNotNull(publishRecords.scheduledAt),
+        condition,
+      ),
+    );
+}
+
+export async function mediaFilters(
+  db: Db,
+  owner: string | null,
+  filters: Filters,
+) {
+  const { folderId, tagId, search, status } = filters;
+  if (owner !== null && folderId && folderId !== "root")
+    await assertCollection(db, "folders", owner, folderId);
+  if (owner !== null && tagId) await assertCollection(db, "tags", owner, tagId);
+  const fileSearch = search && escapeLike(search);
+  const reference = (state: (typeof publishStatusSchema.options)[number]) =>
+    exists(
+      db
+        .select({ id: publishRecords.id })
+        .from(publishRecords)
+        .where(
+          and(
+            eq(publishRecords.userId, mediaFiles.userId),
+            eq(publishRecords.mediaFileId, mediaFiles.id),
+            eq(publishRecords.status, state),
+          ),
+        ),
+    );
+  const published = reference(publishStatusSchema.enum.published);
+  const scheduled = exists(
+    scheduledMedia(db, owner, eq(publishRecords.mediaFileId, mediaFiles.id)),
+  );
+  const shortcuts = {
+    [quick.published]: published,
+    [quick.unpublished]: and(not(published), not(scheduled)),
+    [quick.scheduled]: and(not(published), scheduled),
+    [quick.failed]: reference(publishStatusSchema.enum.failed),
+  };
+  return and(
+    owner === null
+      ? isNotNull(mediaFiles.userId)
+      : eq(mediaFiles.userId, owner),
+    isNull(mediaFiles.coverForId),
+    status
+      ? eq(mediaFiles.status, status)
+      : ne(mediaFiles.status, mediaFileStatusSchema.enum.deleted),
+    folderId === "root"
+      ? isNull(mediaFiles.folderId)
+      : folderId
+        ? eq(mediaFiles.folderId, folderId)
+        : undefined,
+    tagId
+      ? exists(
+          db
+            .select({ id: mediaFileTags.tagId })
+            .from(mediaFileTags)
+            .where(
+              and(
+                eq(mediaFileTags.userId, mediaFiles.userId),
+                eq(mediaFileTags.mediaFileId, mediaFiles.id),
+                eq(mediaFileTags.tagId, tagId),
+              ),
+            ),
+        )
+      : undefined,
+    fileSearch
+      ? ilike(mediaFiles.originalFilename, `%${fileSearch}%`)
+      : undefined,
+    filters.quick ? shortcuts[filters.quick] : undefined,
+  );
+}

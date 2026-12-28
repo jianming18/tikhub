@@ -5,6 +5,7 @@ export * from "./governance-collections.js";
 export * from "./insights.js";
 export * from "./jobs.js";
 export { recordMailResult } from "./mail-metrics.js";
+export * from "./media.js";
 export * from "./platform-traffic.js";
 export * from "./queue.js";
 export * from "./quota.js";

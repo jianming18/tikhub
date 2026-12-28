@@ -1,6 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { once } from "node:events";
-import { createServer } from "node:http";
 import {
   authAccounts,
   closeDb,
@@ -20,13 +18,8 @@ import {
   apiResponseSchema,
   ERROR_CODES,
   jobStatusSchema,
-  mediaFileSchema,
   mediaFileStatusSchema,
-  mediaListItemSchema,
-  mediaPreviewSchema,
-  mediaReservationSchema,
   overviewSchema,
-  paginatedDataSchema,
   platformSchema,
   profileSchema,
   publicationSchema,
@@ -45,10 +38,6 @@ import { eq } from "drizzle-orm";
 import { NextRequest } from "next/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { POST as complete } from "@/app/api/media/[id]/complete/route";
-import { POST as preview } from "@/app/api/media/[id]/presign-download/route";
-import { POST as retry } from "@/app/api/media/[id]/retry-upload/route";
-import { checkMediaReferences, checkRetryRoute } from "./media-reference-cases";
 import { currentPolicyRecord } from "./policy-record";
 
 import { publishUsage } from "./quota";
@@ -67,37 +56,6 @@ describe.runIf(Boolean(origin && databaseUrl && key))(
     let testAuth: ReturnType<typeof createTestAuth>;
     const tier = `tier-${randomUUID()}`;
     const storageNodeId = `node-${randomUUID()}`;
-    const objects = new Map<string, { bytes: Buffer; type: string }>();
-    const endpoint = createServer(async (request, response) => {
-      const key = new URL(request.url ?? "/", "http://127.0.0.1").pathname;
-      if (request.method === "PUT") {
-        const chunks: Buffer[] = [];
-        for await (const chunk of request) chunks.push(chunk);
-        objects.set(key, {
-          bytes: Buffer.concat(chunks),
-          type: request.headers["content-type"] ?? "",
-        });
-        response.writeHead(200).end();
-        return;
-      }
-      if (request.method === "DELETE") {
-        objects.delete(key);
-        response.writeHead(204).end();
-        return;
-      }
-      const object = objects.get(key);
-      if (!object || (request.method !== "HEAD" && request.method !== "GET")) {
-        response.writeHead(404).end();
-        return;
-      }
-      response
-        .writeHead(200, {
-          "content-length": object.bytes.length,
-          "content-type": object.type,
-        })
-        .end(request.method === "GET" ? object.bytes : undefined);
-    });
-
     beforeAll(async () => {
       vi.stubEnv("DATABASE_URL", databaseUrl);
       vi.stubEnv("BETTER_AUTH_URL", origin);
@@ -106,11 +64,7 @@ describe.runIf(Boolean(origin && databaseUrl && key))(
         origin: origin ?? "",
         keyPrefix: "tikhub_it_business",
       });
-      endpoint.listen(0, "127.0.0.1");
-      await once(endpoint, "listening");
-      const address = endpoint.address();
-      if (typeof address !== "object" || !address || !key)
-        throw new Error("Missing storage test configuration");
+      if (!key) throw new Error("Missing storage test configuration");
       await db.insert(quotaTiers).values({
         id: tier,
         name: tier,
@@ -122,13 +76,12 @@ describe.runIf(Boolean(origin && databaseUrl && key))(
       await db.insert(storageNodes).values({
         id: storageNodeId,
         name: storageNodeId,
-        ...r2Fixture(`http://127.0.0.1:${address.port}`, "videos"),
+        ...r2Fixture("http://127.0.0.1:1", "videos"),
         accessKeyEncrypted: encryptSecret("test-key", key),
         secretKeyEncrypted: encryptSecret("test-secret", key),
       });
     });
     afterAll(async () => {
-      endpoint.close();
       await testAuth?.close();
       vi.unstubAllEnvs();
       await closeDb();
@@ -146,21 +99,6 @@ describe.runIf(Boolean(origin && databaseUrl && key))(
         },
         body: body === undefined ? undefined : JSON.stringify(body),
       });
-      // Vitest's R2 endpoint map is process-local. Run the signed URL and
-      // verification handlers here with real session, ownership and DB checks.
-      const match =
-        /^\/api\/media\/([^/]+)\/(complete|presign-download|retry-upload)$/.exec(
-          path,
-        );
-      if (method === "POST" && match) {
-        const handler =
-          match[2] === "complete"
-            ? complete
-            : match[2] === "retry-upload"
-              ? retry
-              : preview;
-        return handler(request, { params: Promise.resolve({ id: match[1] }) });
-      }
       return fetch(request);
     }
 
@@ -238,11 +176,6 @@ describe.runIf(Boolean(origin && databaseUrl && key))(
       });
       return id;
     }
-    const mediaInput = {
-      originalFilename: "test.mp4",
-      mimeType: "video/mp4",
-      sizeBytes: 80,
-    };
     const draftCopy = {
       title: "Test",
       description: "",
@@ -303,99 +236,6 @@ describe.runIf(Boolean(origin && databaseUrl && key))(
       );
     }
 
-    it("serializes concurrent upload reservations and verifies direct PUT before confirmation", async () => {
-      const { cookie, id } = await actor();
-      const other = await actor();
-      const results = await Promise.all([
-        api("/api/media/presign", "POST", cookie, mediaInput),
-        api("/api/media/presign", "POST", cookie, mediaInput),
-      ]);
-      results.sort((a, b) => a.status - b.status);
-      const reservation = await data(results[0], mediaReservationSchema);
-      await expectError(results[1], 409, ERROR_CODES.STORAGE_QUOTA_EXCEEDED);
-      await expectError(
-        await api("/api/media/presign", "POST", cookie, {
-          ...mediaInput,
-          sizeBytes: 101,
-        }),
-        413,
-        ERROR_CODES.FILE_SIZE_LIMIT_EXCEEDED,
-      );
-      const previewPath = `/api/media/${reservation.mediaFileId}/presign-download`;
-      await expectError(
-        await api(previewPath, "POST", ""),
-        401,
-        ERROR_CODES.UNAUTHORIZED,
-      );
-      await expectError(
-        await api(previewPath, "POST", other.cookie),
-        404,
-        ERROR_CODES.NOT_FOUND,
-      );
-      await expectError(
-        await api(previewPath, "POST", cookie),
-        400,
-        ERROR_CODES.INVALID_STATE_TRANSITION,
-      );
-      const completePath = `/api/media/${reservation.mediaFileId}/complete`;
-      await expectError(
-        await api(completePath, "POST", other.cookie),
-        404,
-        ERROR_CODES.NOT_FOUND,
-      );
-      await expectError(
-        await api(completePath, "POST", cookie),
-        400,
-        ERROR_CODES.VALIDATION_ERROR,
-      );
-      const retryUrl = await checkRetryRoute(
-        api,
-        cookie,
-        other.cookie,
-        reservation,
-      );
-      const upload = await fetch(retryUrl, {
-        method: "PUT",
-        headers: { "content-type": mediaInput.mimeType, "if-none-match": "*" },
-        body: Buffer.alloc(
-          mediaInput.sizeBytes,
-          "000000146674797069736f6d",
-          "hex",
-        ),
-      });
-      expect(upload.ok).toBe(true);
-      const saved = await data(
-        await api(completePath, "POST", cookie),
-        mediaFileSchema,
-      );
-      expect(saved).toMatchObject({
-        userId: id,
-        status: mediaFileStatusSchema.enum.ready,
-        sizeBytes: 80,
-      });
-      await expect(
-        data(await api(completePath, "POST", cookie), mediaFileSchema),
-      ).resolves.toEqual(saved);
-      const [node] = await db
-        .select()
-        .from(storageNodes)
-        .where(eq(storageNodes.id, storageNodeId));
-      expect(node.usedBytes).toBe(80n);
-      const preview = await data(
-        await api(previewPath, "POST", cookie),
-        mediaPreviewSchema,
-      );
-      const signed = new URL(preview.url);
-      expect(preview.expiresIn).toBe(300);
-      expect(signed.searchParams.get("X-Amz-Expires")).toBe("300");
-      expect(signed.searchParams.has("X-Amz-Signature")).toBe(true);
-      const file = await fetch(signed);
-      expect(file.status).toBe(200);
-      expect((await file.arrayBuffer()).byteLength).toBe(mediaInput.sizeBytes);
-      const deletion = await api(`/api/media/${saved.id}`, "DELETE", cookie);
-      expect(deletion.status).toBe(202);
-      expect((await fetch(signed)).status).toBe(200);
-    }, 30_000);
     it("serializes concurrent batch publication and reports active accounts", async () => {
       const { cookie, id } = await actor();
       const media = await ready(id);
@@ -492,108 +332,6 @@ describe.runIf(Boolean(origin && databaseUrl && key))(
           used,
         );
       }
-    }, 30_000);
-
-    it("limits media search, detail and schedule summaries to the owner", async () => {
-      const owner = await actor();
-      const other = await actor();
-      const id = await ready(owner.id);
-      const older = await ready(owner.id);
-      const foreign = await ready(other.id);
-      await db
-        .update(mediaFiles)
-        .set({ createdAt: new Date(atDay(-1)) })
-        .where(eq(mediaFiles.id, older));
-      await db
-        .update(mediaFiles)
-        .set({ originalFilename: "literal_%_name.mp4" })
-        .where(eq(mediaFiles.id, id));
-      const account = await target(owner.id);
-      const post = await create(owner.cookie, id, account, atDay(1));
-      const listSchema = paginatedDataSchema(mediaListItemSchema);
-      const all = await data(
-        await api("/api/media", "GET", owner.cookie),
-        listSchema,
-      );
-      expect(all.items.map((file) => file.id)).toEqual([id, older]);
-      const search = await data(
-        await api("/api/media?search=%25&status=ready", "GET", owner.cookie),
-        listSchema,
-      );
-      expect(search.items).toMatchObject([
-        {
-          id,
-          scheduledJobs: [
-            {
-              id: post.id,
-              scheduledAt: post.scheduledAt,
-              version: post.version,
-              scheduleTimeZone: post.scheduleTimeZone,
-              status: state.queued,
-              targetAccounts: [{ id: account, displayName: "Test", platform }],
-            },
-          ],
-        },
-      ]);
-      const pending = await data(
-        await api("/api/media?status=pending_upload", "GET", owner.cookie),
-        listSchema,
-      );
-      expect(pending.items).toEqual([]);
-      await expectError(
-        await api(`/api/media/${foreign}`, "GET", owner.cookie),
-        404,
-        ERROR_CODES.NOT_FOUND,
-      );
-    }, 30_000);
-
-    it("checks media ownership and active references before scheduling cleanup and retaining quota", async () => {
-      const owner = await actor();
-      const other = await actor();
-      const id = await ready(owner.id);
-      const object = `/videos/${id}`;
-      objects.set(object, { bytes: Buffer.alloc(10), type: "video/mp4" });
-      const path = `/api/media/${id}`;
-      await expectError(
-        await api(path, "DELETE", ""),
-        401,
-        ERROR_CODES.UNAUTHORIZED,
-      );
-      await expectError(
-        await api(path, "DELETE", other.cookie),
-        404,
-        ERROR_CODES.NOT_FOUND,
-      );
-      const post = await create(
-        owner.cookie,
-        id,
-        await target(owner.id),
-        atDay(1),
-      );
-      await checkMediaReferences(db, post, () =>
-        api(path, "DELETE", owner.cookie),
-      );
-      await data(
-        await api(`/api/publish/${post.id}/cancel`, "POST", owner.cookie),
-        publicationSchema,
-      );
-      expect((await api(path, "DELETE", owner.cookie)).status).toBe(202);
-      expect(objects.has(object)).toBe(true);
-      const deleting = await data(
-        await api(path, "GET", owner.cookie),
-        mediaListItemSchema,
-      );
-      expect(deleting.status).toBe(mediaFileStatusSchema.enum.deleting);
-      const profile = await data(
-        await api("/api/settings/profile", "GET", owner.cookie),
-        profileSchema,
-      );
-      expect(profile.usage.storageBytes).toBe(10);
-      const history = await data(
-        await api(`/api/publish/${post.id}`, "GET", owner.cookie),
-        publicationWithTargetSchema,
-      );
-      expect(history.status).toBe(state.cancelled);
     }, 30_000);
 
     it("reschedules only an owned unclaimed job and preserves its publishing copy", async () => {
