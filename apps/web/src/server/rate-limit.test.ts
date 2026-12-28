@@ -1,11 +1,7 @@
 import { ERROR_CODES } from "@tikhub/shared";
 import { expect, it, vi } from "vitest";
 import * as pressure from "./admin/request-samples";
-import {
-  limitAiRequest,
-  limitAuthAttempt,
-  limitAuthRequest,
-} from "./rate-limit";
+import { limitAuthAttempt, limitAuthRequest } from "./rate-limit";
 
 const proxy = vi.hoisted(() => ({ trusted: false }));
 const consume = vi.hoisted(() => vi.fn());
@@ -110,13 +106,4 @@ it("trusts only the gateway header when enabled and rejects a blocked IP before 
     proxy.trusted = false;
     record.mockRestore();
   }
-});
-
-it("charges one global and one personal token per AI request", async () => {
-  consume.mockClear().mockResolvedValue(true);
-  await limitAiRequest("viewer");
-  expect(consume.mock.calls).toEqual([
-    [{}, ["ai", undefined], 300, "tokenBucket"],
-    [{}, ["ai", "viewer"], 6, "tokenBucket"],
-  ]);
 });

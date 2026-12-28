@@ -12,10 +12,5 @@ const runtime = createAiRuntime({
   },
 });
 
-export const aiAvailability = runtime.aiAvailability;
-export const generateCopy = runtime.generateCopy;
-export const invalidCopy = runtime.invalidCopy;
-export const requireAi = runtime.requireAi;
-export const requestText = runtime.requestText;
 export const fetchAiModels = runtime.fetchAiModels;
 export const testAiConnection = runtime.testAiConnection;

@@ -9,6 +9,5 @@ const limiter = createRateLimiter({
 });
 
 export const limitAuthAttempt = limiter.limitAuthAttempt;
-export const limitAiRequest = limiter.limitAiRequest;
 export const limitAuthRequest = limiter.limitAuthRequest;
 export const consumeExportBudget = limiter.consumeExportBudget;
