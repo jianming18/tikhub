@@ -18,9 +18,12 @@ import {
   DialogTrigger,
 } from "@/components/shadcn/dialog";
 import { Skeleton } from "@/components/shadcn/skeleton";
+import { BusinessError } from "@/components/workspace/workspace-ui";
 import { fetchApi, jsonPost } from "@/lib/api-fetch";
+import { classifyFetchError, reportClientError } from "@/lib/client-errors";
 import { cn } from "@/lib/cn";
 import { useDevSession } from "@/lib/dev-session";
+import type { WorkspaceError } from "@/lib/workspace-api";
 import { useDisclosure } from "@/lib/workspace-hooks";
 import { AnalyticsExport } from "../overview/analytics-export";
 import { Brand } from "./brand";
@@ -53,18 +56,28 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { role, userId } = useDevSession();
   const PageTitle = userId ? "h1" : "p";
   const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState<WorkspaceError>();
 
   async function signOut() {
     setSigningOut(true);
+    setSignOutError(undefined);
     try {
       const result = await fetchApi(
         "/api/auth/sign-out",
         authSuccessSchema,
         jsonPost({}),
       );
-      if (!result.ok) throw new Error();
+      if (!result.ok) {
+        reportClientError("INVALID_RESPONSE");
+        setSignOutError(result.error.code);
+        setSigningOut(false);
+        return;
+      }
       window.location.replace("/login");
-    } catch {
+    } catch (error) {
+      const code = classifyFetchError(error);
+      if (code) reportClientError(code);
+      setSignOutError("NETWORK");
       setSigningOut(false);
     }
   }
@@ -150,6 +163,8 @@ export function AppShell({ children }: { children: ReactNode }) {
               toggleSidebar={sidebar.toggle}
               signOut={signOut}
               signingOut={signingOut}
+              signOutError={signOutError}
+              clearSignOutError={() => setSignOutError(undefined)}
             />
           </div>
         </div>
@@ -184,14 +199,19 @@ function AccountMenu({
   toggleSidebar,
   signOut,
   signingOut,
+  signOutError,
+  clearSignOutError,
 }: {
   compact: boolean;
   toggleSidebar: () => void;
   signOut: () => void;
   signingOut: boolean;
+  signOutError?: WorkspaceError;
+  clearSignOutError: () => void;
 }) {
   const { role, user, profileError } = useDevSession();
   const t = useTranslations("Shell");
+  const business = useTranslations("Business");
   if (!role) return null;
   if (!user && !profileError)
     return (
@@ -201,8 +221,17 @@ function AccountMenu({
         aria-label={t("loadingProfile")}
       />
     );
+  const signOutMessage = signOutError
+    ? business.has(`errors.${signOutError}`)
+      ? business(`errors.${signOutError}`)
+      : business("errors.INTERNAL_ERROR")
+    : undefined;
   return (
-    <Dialog>
+    <Dialog
+      onOpenChange={(open) => {
+        if (!open) clearSignOutError();
+      }}
+    >
       <DialogTrigger asChild>
         <button
           type="button"
@@ -266,6 +295,11 @@ function AccountMenu({
             )}
             {t("signOut")}
           </Button>
+          {signOutMessage && (
+            <div role="alert">
+              <BusinessError title={signOutMessage} error={signOutError} />
+            </div>
+          )}
         </div>
       </DialogContent>
     </Dialog>
