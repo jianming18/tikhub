@@ -4,6 +4,7 @@ import { ApiExceptionFilter } from "./common/api-exception.filter.js";
 import { ApiResponseInterceptor } from "./common/api-response.interceptor.js";
 import { CommonModule } from "./common/common.module.js";
 import { AccountsModule } from "./modules/accounts/accounts.module.js";
+import { AiModule } from "./modules/ai/ai.module.js";
 import { AuthModule } from "./modules/auth/auth.module.js";
 import { MediaModule } from "./modules/media/media.module.js";
 import { OverviewModule } from "./modules/overview/overview.module.js";
@@ -19,6 +20,7 @@ import { SettingsModule } from "./modules/settings/settings.module.js";
     PublishModule,
     OverviewModule,
     SettingsModule,
+    AiModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: ApiExceptionFilter },

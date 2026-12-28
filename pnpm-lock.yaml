@@ -236,6 +236,9 @@ importers:
       '@tikhub/accounts':
         specifier: workspace:0.0.0
         version: link:../../packages/accounts
+      '@tikhub/ai':
+        specifier: workspace:0.0.0
+        version: link:../../packages/ai
       '@tikhub/auth':
         specifier: workspace:0.0.0
         version: link:../../packages/auth

@@ -1,48 +1,137 @@
+import "reflect-metadata";
+import { Global, Module } from "@nestjs/common";
 import {
+  APP_FILTER,
+  APP_GUARD,
+  APP_INTERCEPTOR,
+  NestFactory,
+} from "@nestjs/core";
+import {
+  ApiFailure,
   aiActionSchema,
   aiCandidatesSchema,
   aiDraftCandidatesSchema,
   aiProtocolSchema,
   ERROR_CODES,
+  type ProfileUser,
   platformSchema,
   publishStatusSchema,
 } from "@tikhub/shared";
 import { encryptJson } from "@tikhub/shared/server";
-import { afterEach, expect, it, vi } from "vitest";
-import { POST as models } from "../app/api/admin/settings/ai/models/route";
-import { POST as testAiSettings } from "../app/api/admin/settings/ai/test/route";
-import { POST as candidates } from "../app/api/ai/candidates/route";
-import { POST as draftCandidates } from "../app/api/ai/drafts/candidates/route";
-import { POST } from "../app/api/ai/generate/route";
-import { generateCopy } from "./ai";
-import { ApiFailure, handleApiError } from "./http";
-import { webLogger } from "./log";
+import express from "express";
+import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
+import { AccessGuard } from "../../common/access.guard.js";
+import { ApiExceptionFilter } from "../../common/api-exception.filter.js";
+import { ApiResponseInterceptor } from "../../common/api-response.interceptor.js";
+import { DatabaseService } from "../../common/database.service.js";
+import { LoggerService } from "../../common/logger.service.js";
+import { RateLimitService } from "../../common/rate-limit.service.js";
+import { securityHeadersMiddleware } from "../../common/security-headers.middleware.js";
+import { WebErrorsService } from "../../common/web-errors.service.js";
+import { WebResponseAdapter } from "../../common/web-response.adapter.js";
+import { SessionService } from "../auth/session.service.js";
+import { AiModule } from "./ai.module.js";
+import { AiService } from "./ai.service.js";
 
-const { readSetting, requireUser, requireAdmin, limitAiRequest } = vi.hoisted(
-  () => ({
+const { readSetting, recordMetricEvents, requireOwnedBatch, readTarget } =
+  vi.hoisted(() => ({
     readSetting: vi.fn(),
-    requireUser: vi.fn(() => ({ id: "viewer" })),
-    requireAdmin: vi.fn(() => ({ id: "admin" })),
-    limitAiRequest: vi.fn(),
-  }),
-);
-const { requireOwnedBatch, readTarget } = vi.hoisted(() => ({
-  requireOwnedBatch: vi.fn(),
-  readTarget: vi.fn(),
-}));
+    recordMetricEvents: vi.fn().mockResolvedValue(undefined),
+    requireOwnedBatch: vi.fn(),
+    readTarget: vi.fn(),
+  }));
 vi.mock("@tikhub/db", async (load) => ({
   ...(await load<typeof import("@tikhub/db")>()),
+  readSetting,
+  recordMetricEvents,
   requireOwnedBatch,
   readTarget,
 }));
-vi.mock("./database", () => ({ readSetting, webDb: vi.fn() }));
-vi.mock("./env", () => ({
-  getWebEnv: () => ({ ENCRYPTION_MASTER_KEY: "ab".repeat(32) }),
+vi.mock("../../config/env.js", () => ({
+  getApiEnv: () => ({ ENCRYPTION_MASTER_KEY: "ab".repeat(32) }),
 }));
-vi.mock("./auth-guard", () => ({ requireUser, requireAdmin }));
-vi.mock("./auth", () => ({ authRuntime: { assertAuthOrigin: vi.fn() } }));
-vi.mock("./log", () => ({ webLogger: { warn: vi.fn(), error: vi.fn() } }));
-vi.mock("./rate-limit", () => ({ limitAiRequest }));
+
+const realFetch = globalThis.fetch;
+const viewer: ProfileUser = {
+  id: "viewer",
+  email: "viewer@example.test",
+  name: "Viewer",
+  role: "user",
+  status: "active",
+};
+const sessions = {
+  requireUser: vi.fn(
+    async (
+      _headers: Headers,
+      options?: {
+        authorize?: (
+          user: ProfileUser,
+          consentRequired: boolean,
+        ) => Promise<void>;
+      },
+    ) => {
+      await options?.authorize?.(viewer, false);
+      return viewer;
+    },
+  ),
+  requireAdmin: vi.fn(),
+  assertAuthOriginHeaders: vi.fn(async () => undefined),
+};
+const limitAiRequest = vi.fn();
+const logger = { warn: vi.fn(), error: vi.fn(), info: vi.fn() };
+const webErrors = { recordApiError: vi.fn() };
+
+@Global()
+@Module({
+  providers: [
+    { provide: DatabaseService, useValue: { getDb: () => ({}) } },
+    { provide: LoggerService, useValue: logger },
+    { provide: RateLimitService, useValue: { limitAiRequest } },
+    { provide: WebErrorsService, useValue: webErrors },
+    { provide: SessionService, useValue: sessions },
+    WebResponseAdapter,
+  ],
+  exports: [
+    DatabaseService,
+    LoggerService,
+    RateLimitService,
+    WebErrorsService,
+    SessionService,
+    WebResponseAdapter,
+  ],
+})
+class TestCommonModule {}
+
+@Module({
+  imports: [TestCommonModule, AiModule],
+  providers: [
+    { provide: APP_FILTER, useClass: ApiExceptionFilter },
+    { provide: APP_INTERCEPTOR, useClass: ApiResponseInterceptor },
+    { provide: APP_GUARD, useClass: AccessGuard },
+  ],
+})
+class TestModule {}
+
+let app: Awaited<ReturnType<typeof NestFactory.create>>;
+let apiOrigin = "";
+let ai: AiService;
+
+beforeAll(async () => {
+  app = await NestFactory.create(TestModule, { bodyParser: false });
+  app.setGlobalPrefix("api");
+  app.use(securityHeadersMiddleware);
+  app.use(express.raw({ type: "*/*", limit: "1mb" }));
+  await app.listen(0, "127.0.0.1");
+  const address = app.getHttpServer().address();
+  if (!address || typeof address === "string")
+    throw new Error("API test port unavailable");
+  apiOrigin = `http://127.0.0.1:${address.port}`;
+  ai = app.get(AiService);
+});
+
+afterAll(async () => {
+  await app?.close();
+});
 
 afterEach(() => {
   readSetting.mockReset();
@@ -156,8 +245,9 @@ function expectOpenCodeHeaders(init?: RequestInit) {
 }
 
 function request(body: unknown, path = "/api/ai/generate") {
-  return new Request(`http://localhost${path}`, {
+  return realFetch(new URL(path, apiOrigin), {
     method: "POST",
+    headers: { "content-type": "application/json", origin: "http://localhost" },
     body: JSON.stringify(body),
   });
 }
@@ -170,11 +260,12 @@ it.each(
   "handles $input.action for $input.field with one stateless $protocol call per request",
   async ({ protocol, input, output, prompt }) => {
     const provider = configure(protocol, output);
-    await expect(generateCopy(input)).resolves.toEqual({ text: output });
+    await expect(ai.generateCopy(input)).resolves.toEqual({ text: output });
     expect(provider).toHaveBeenCalledTimes(1);
 
-    const response = await POST(request(input));
+    const response = await request(input);
     expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
     await expect(response.json()).resolves.toEqual({
       ok: true,
       data: { text: output },
@@ -238,65 +329,12 @@ it("prefers Responses output_text over individual output fragments", async () =>
       ],
     }),
   );
-  await expect(generateCopy(scenarios[0].input)).resolves.toEqual({
+  await expect(ai.generateCopy(scenarios[0].input)).resolves.toEqual({
     text: "Preferred",
   });
 });
 
-it.each([
-  { protocol: chat_completions, path: "/chat/completions" },
-  { protocol: responses, path: "/responses" },
-])("tests admin connectivity via $protocol", async ({ protocol, path }) => {
-  const provider = configure(protocol, "OK", chat_completions);
-  const override =
-    protocol === responses
-      ? {
-          protocol,
-          baseUrl: "https://override.example.test/v1///",
-          model: "override",
-          apiKey: "override-key",
-        }
-      : {};
-  const response = await testAiSettings(
-    request(override, "/api/admin/settings/ai/test"),
-  );
-
-  expect(response.status).toBe(200);
-  await expect(response.json()).resolves.toEqual({
-    ok: true,
-    data: { protocol, path },
-  });
-  expect(requireAdmin).toHaveBeenCalledOnce();
-  expect(provider).toHaveBeenCalledOnce();
-  const [url, init] = provider.mock.calls[0];
-  const host = override.baseUrl ? "override" : "api";
-  expect(String(url)).toBe(`https://${host}.example.test/v1${path}`);
-  expectOpenCodeHeaders(init);
-  expect(new Headers(init?.headers).get("authorization")).toBe(
-    `Bearer ${override.apiKey ?? "test-key"}`,
-  );
-  const payload = JSON.parse(String(init?.body));
-  expect(payload.model).toBe(override.model ?? "test");
-  if (protocol === responses) {
-    expect(payload).toEqual({
-      model: "override",
-      instructions: "Reply with only OK.",
-      input: "Connection test.",
-      store: false,
-    });
-  } else {
-    expect(payload).toEqual({
-      model: "test",
-      messages: [
-        { role: "system", content: "Reply with only OK." },
-        { role: "user", content: "Connection test." },
-      ],
-      temperature: 0.3,
-    });
-  }
-});
-
-it("maps an upstream rejection to the same sanitized error on both routes", async () => {
+it("maps an upstream rejection to a sanitized error", async () => {
   const provider = configure(chat_completions, "Unused response");
   provider.mockImplementation(async () =>
     Response.json(
@@ -305,26 +343,22 @@ it("maps an upstream rejection to the same sanitized error on both routes", asyn
     ),
   );
 
-  for (const response of [
-    await POST(request(scenarios[0].input)),
-    await testAiSettings(request({}, "/api/admin/settings/ai/test")),
-  ]) {
-    expect(response.status).toBe(502);
-    await expect(response.json()).resolves.toEqual({
-      ok: false,
-      error: {
-        code: ERROR_CODES.AI_UPSTREAM_FAILED,
-        message: "AI provider did not return valid publication copy",
-      },
-    });
-  }
-  expect(provider).toHaveBeenCalledTimes(2);
-  expect(vi.mocked(webLogger.warn).mock.calls).toEqual(
-    Array.from({ length: 2 }, () => [
+  const response = await request(scenarios[0].input);
+  expect(response.status).toBe(502);
+  await expect(response.json()).resolves.toEqual({
+    ok: false,
+    error: {
+      code: ERROR_CODES.AI_UPSTREAM_FAILED,
+      message: "AI provider did not return valid publication copy",
+    },
+  });
+  expect(provider).toHaveBeenCalledTimes(1);
+  expect(vi.mocked(logger.warn).mock.calls).toEqual([
+    [
       { protocol: chat_completions, status: 401, kind: "http" },
       "AI provider request failed",
-    ]),
-  );
+    ],
+  ]);
 });
 
 it.each([
@@ -334,13 +368,13 @@ it.each([
   const provider = configure(responses, "Unused response");
   provider.mockRejectedValue(Object.assign(new Error("test-key"), { name }));
 
-  const response = await POST(request(scenarios[0].input));
+  const response = await request(scenarios[0].input);
   expect(response.status).toBe(502);
   await expect(response.json()).resolves.toMatchObject({
     error: { code: ERROR_CODES.AI_UPSTREAM_FAILED },
   });
   expect(provider).toHaveBeenCalledTimes(2);
-  expect(webLogger.warn).toHaveBeenCalledExactlyOnceWith(
+  expect(logger.warn).toHaveBeenCalledExactlyOnceWith(
     { protocol: responses, status: undefined, kind },
     "AI provider request failed",
   );
@@ -348,14 +382,16 @@ it.each([
 
 it("rejects blank content before contacting the provider", async () => {
   const provider = configure(chat_completions, "Unused response");
-  const response = await POST(
-    request({ ...scenarios[0].input, content: "   " }),
-  );
+  const response = await request({
+    ...scenarios[0].input,
+    content: "   ",
+  });
   expect(response.status).toBe(400);
   await expect(response.json()).resolves.toMatchObject({
     error: { code: ERROR_CODES.VALIDATION_ERROR },
   });
   expect(provider).not.toHaveBeenCalled();
+  expect(limitAiRequest).not.toHaveBeenCalled();
 });
 
 it.each([translate, expand])(
@@ -364,11 +400,9 @@ it.each([translate, expand])(
     const input = { field: "tags", action, content: "旅行" };
     const oversized = "x".repeat(501);
     const provider = configure(responses, oversized);
-    expect((await POST(request({ ...input, content: oversized }))).status).toBe(
-      400,
-    );
+    expect((await request({ ...input, content: oversized })).status).toBe(400);
     expect(provider).not.toHaveBeenCalled();
-    const response = await POST(request(input));
+    const response = await request(input);
     expect(response.status).toBe(502);
     expect(await response.json()).toMatchObject({
       error: { code: ERROR_CODES.AI_UPSTREAM_FAILED },
@@ -378,7 +412,7 @@ it.each([translate, expand])(
 
 it("rejects a provider result exceeding the selected field limit", async () => {
   configure(responses, "x".repeat(101));
-  const response = await POST(request(scenarios[0].input));
+  const response = await request(scenarios[0].input);
   expect(response.status).toBe(502);
   await expect(response.json()).resolves.toMatchObject({
     error: { code: ERROR_CODES.AI_UPSTREAM_FAILED },
@@ -389,7 +423,7 @@ it.each([chat_completions, responses])(
   "rejects a whitespace-only %s response",
   async (protocol) => {
     configure(protocol, "   ");
-    const response = await POST(request(scenarios[0].input));
+    const response = await request(scenarios[0].input);
     expect(response.status).toBe(502);
     await expect(response.json()).resolves.toMatchObject({
       error: { code: ERROR_CODES.AI_UPSTREAM_FAILED },
@@ -403,10 +437,10 @@ it.each([undefined, { valueJson: { enabled: false } }])(
     readSetting.mockResolvedValue(setting);
     const provider = vi.fn();
     vi.stubGlobal("fetch", provider);
-    const error = await generateCopy(scenarios[0].input).catch(
-      (failure) => failure,
-    );
-    const response = handleApiError(error, { error: vi.fn() });
+    await expect(ai.generateCopy(scenarios[0].input)).rejects.toMatchObject({
+      code: ERROR_CODES.AI_SERVICE_DISABLED,
+    });
+    const response = await request(scenarios[0].input);
     expect(response.status).toBe(503);
     await expect(response.json()).resolves.toMatchObject({
       error: { code: ERROR_CODES.AI_SERVICE_DISABLED },
@@ -414,6 +448,28 @@ it.each([undefined, { valueJson: { enabled: false } }])(
     expect(provider).not.toHaveBeenCalled();
   },
 );
+
+it("reports AI availability from the stored setting", async () => {
+  readSetting.mockResolvedValue(undefined);
+  const disabled = await realFetch(new URL("/api/ai/availability", apiOrigin), {
+    headers: { origin: "http://localhost" },
+  });
+  expect(disabled.status).toBe(200);
+  await expect(disabled.json()).resolves.toEqual({
+    ok: true,
+    data: { aiEnabled: false },
+  });
+
+  configure(responses, "Unused response");
+  const enabled = await realFetch(new URL("/api/ai/availability", apiOrigin), {
+    headers: { origin: "http://localhost" },
+  });
+  expect(enabled.status).toBe(200);
+  await expect(enabled.json()).resolves.toEqual({
+    ok: true,
+    data: { aiEnabled: true },
+  });
+});
 
 const { tiktok, youtube } = platformSchema.enum;
 const output = {
@@ -453,7 +509,7 @@ const batchInput = {
 
 it("returns validated candidates for both platforms with the requested language and counts the work", async () => {
   const provider = configure(responses, JSON.stringify(output));
-  const result = await candidates(request(singleInput, "/api/ai/candidates"));
+  const result = await request(singleInput, "/api/ai/candidates");
   expect(result.status).toBe(200);
   expect(aiCandidatesSchema.parse((await result.json()).data)).toEqual(output);
   expect(limitAiRequest.mock.calls).toEqual([["viewer"]]);
@@ -464,8 +520,9 @@ it("returns validated candidates for both platforms with the requested language 
 
 it("rejects copy fields outside the requested platform or writing task", async () => {
   configure(responses, JSON.stringify(output));
-  const result = await candidates(
-    request({ ...singleInput, action: "tag_candidates" }),
+  const result = await request(
+    { ...singleInput, action: "tag_candidates" },
+    "/api/ai/candidates",
   );
   expect(result.status).toBe(502);
 });
@@ -501,7 +558,7 @@ it("isolates selected-draft failures and preserves their input order", async () 
           },
         ],
   );
-  const result = await draftCandidates(request(batchInput));
+  const result = await request(batchInput, "/api/ai/drafts/candidates");
   expect(result.status).toBe(200);
   const { results } = aiDraftCandidatesSchema.parse((await result.json()).data);
   expect(
@@ -524,88 +581,22 @@ it("isolates selected-draft failures and preserves their input order", async () 
 });
 
 it("rejects missing sessions and foreign batches before reading copy or calling AI", async () => {
-  requireUser.mockImplementationOnce(() => {
-    throw new ApiFailure(ERROR_CODES.UNAUTHORIZED, "Missing session");
-  });
-  expect((await candidates(request(singleInput))).status).toBe(401);
-  requireUser.mockImplementationOnce(() => {
-    throw new ApiFailure(ERROR_CODES.UNAUTHORIZED, "Missing session");
-  });
-  expect((await draftCandidates(request(batchInput))).status).toBe(401);
+  sessions.requireUser.mockRejectedValueOnce(
+    new ApiFailure(ERROR_CODES.UNAUTHORIZED, "Missing session"),
+  );
+  expect((await request(singleInput, "/api/ai/candidates")).status).toBe(401);
+  sessions.requireUser.mockRejectedValueOnce(
+    new ApiFailure(ERROR_CODES.UNAUTHORIZED, "Missing session"),
+  );
+  expect((await request(batchInput, "/api/ai/drafts/candidates")).status).toBe(
+    401,
+  );
   requireOwnedBatch.mockRejectedValueOnce(
     new ApiFailure(ERROR_CODES.NOT_FOUND, "Missing batch"),
   );
-  expect((await draftCandidates(request(batchInput))).status).toBe(404);
+  expect((await request(batchInput, "/api/ai/drafts/candidates")).status).toBe(
+    404,
+  );
   expect(readTarget).not.toHaveBeenCalled();
   expect(readSetting).not.toHaveBeenCalled();
-});
-
-const modelsPath = "/api/admin/settings/ai/models";
-it("lists sorted unique models with the saved key and no selected model", async () => {
-  const provider = configure(responses, "");
-  provider.mockResolvedValue(
-    Response.json({ data: ["z", " a ", "", " ", "a"].map((id) => ({ id })) }),
-  );
-  const response = await models(request({ apiKey: "", model: "" }, modelsPath));
-  expect(await response.json()).toEqual({
-    ok: true,
-    data: { models: ["a", "z"] },
-  });
-  expect(requireAdmin).toHaveBeenCalledOnce();
-  const [url, init] = provider.mock.calls[0];
-  expect(String(url)).toBe("https://api.example.test/v1/models");
-  expect(init).toMatchObject({ method: "GET", redirect: "error" });
-  expectOpenCodeHeaders(init);
-  expect(new Headers(init?.headers).get("authorization")).toBe(
-    "Bearer test-key",
-  );
-});
-
-it("requires a fresh key for a new endpoint and accepts empty lists", async () => {
-  const provider = configure(responses, "");
-  const baseUrl = "https://other.example.test/api";
-  expect((await models(request({ baseUrl }, modelsPath))).status).toBe(400);
-  expect(provider).not.toHaveBeenCalled();
-  provider.mockResolvedValue(Response.json({ data: [] }));
-  const result = await models(
-    request({ baseUrl, apiKey: "new-key" }, modelsPath),
-  );
-  expect(await result.json()).toEqual({ ok: true, data: { models: [] } });
-  expect(
-    new Headers(provider.mock.calls[0][1]?.headers).get("authorization"),
-  ).toBe("Bearer new-key");
-});
-
-it.each([
-  [401, "authentication"],
-  [403, "authentication"],
-  [404, "unsupported"],
-  [0, "timeout"],
-  [200, "invalid_response"],
-  [201, "invalid_response"],
-  [202, "invalid_response"],
-] as const)("handles model provider failure %i", async (status, reason) => {
-  const provider = configure(responses, "");
-  if (!status)
-    provider.mockRejectedValue(
-      Object.assign(new Error("test-key"), { name: "AbortError" }),
-    );
-  else
-    provider.mockImplementation(async () =>
-      status === 201
-        ? new Response("bad json", {
-            headers: { "Content-Type": "application/json" },
-          })
-        : Response.json(
-            status === 202 ? { data: [{ id: 12 }] } : { error: "test-key" },
-            { status },
-          ),
-    );
-  const response = await models(request({}, modelsPath));
-  expect(response.status).toBe(502);
-  const body = await response.json();
-  expect(body).toMatchObject({
-    error: { code: ERROR_CODES.AI_UPSTREAM_FAILED, details: { reason } },
-  });
-  expect(JSON.stringify(body)).not.toContain("test-key");
 });

@@ -1,3 +1,4 @@
+import { Injectable } from "@nestjs/common";
 import {
   expectTarget,
   readTarget,
@@ -8,6 +9,7 @@ import {
   type AiCandidatesInput,
   type AiDraftCandidates,
   type AiDraftCandidatesInput,
+  ApiFailure,
   aiCandidateActionSchema,
   aiCandidateSourceSchema,
   aiCandidatesSchema,
@@ -17,10 +19,9 @@ import {
   platformSchema,
   publishStatusSchema,
 } from "@tikhub/shared";
-import { invalidCopy, requestText, requireAi } from "./ai";
-import { webDb } from "./database";
-import { ApiFailure } from "./http";
-import { limitAiRequest } from "./rate-limit";
+import { DatabaseService } from "../../common/database.service.js";
+import { RateLimitService } from "../../common/rate-limit.service.js";
+import { AiService } from "./ai.service.js";
 
 const { title_candidates: titles, tag_candidates: tags } =
   aiCandidateActionSchema.enum;
@@ -33,7 +34,11 @@ type AiDraftCandidatesSuccess = Extract<
   { outputs: unknown }
 >;
 
-function parseCandidates(text: string, input: AiCandidatesInput) {
+function parseCandidates(
+  text: string,
+  input: AiCandidatesInput,
+  invalidCopy: () => Error,
+) {
   const result = aiCandidatesSchema.parse(JSON.parse(text));
   const output = new Map(
     result.outputs.map((entry) => [entry.platform, entry]),
@@ -66,7 +71,8 @@ function parseCandidates(text: string, input: AiCandidatesInput) {
 }
 
 async function generateCandidates(
-  config: Awaited<ReturnType<typeof requireAi>>,
+  ai: AiService,
+  config: Awaited<ReturnType<AiService["requireAi"]>>,
   input: AiCandidatesInput,
 ) {
   const system = [
@@ -79,11 +85,11 @@ async function generateCandidates(
     "For shorten condense, for rewrite polish, for translate translate. Omit unused fields, never return null.",
     `Maximum lengths are title ${copyTextLimits.title}, caption and description ${copyTextLimits.description}. Use plain tags without #.`,
   ].join(" ");
-  const text = await requestText(config, system, JSON.stringify(input));
+  const text = await ai.requestText(config, system, JSON.stringify(input));
   try {
-    return parseCandidates(text, input);
+    return parseCandidates(text, input, () => ai.invalidCopy());
   } catch {
-    throw invalidCopy();
+    throw ai.invalidCopy();
   }
 }
 
@@ -133,34 +139,37 @@ async function generateDraftCandidates(
   return { results };
 }
 
-export async function requestCandidates(
-  owner: string,
-  input: AiCandidatesInput,
-) {
-  await limitAiRequest(owner);
-  return generateCandidates(await requireAi(), input);
-}
+@Injectable()
+export class AiCandidatesService {
+  constructor(
+    private readonly database: DatabaseService,
+    private readonly ai: AiService,
+    private readonly rateLimit: RateLimitService,
+  ) {}
 
-export async function requestDraftCandidates(
-  owner: string,
-  input: AiDraftCandidatesInput,
-) {
-  await requireOwnedBatch(owner, input.batchId, webDb());
-  await limitAiRequest(owner);
-  const config = await requireAi();
-  return generateDraftCandidates(
-    input,
-    async ({ id, expectedVersion }) => {
-      const [row] = await readTarget(webDb(), owner, id);
-      return toTarget(
-        expectTarget(
-          row,
-          expectedVersion,
-          publishStatusSchema.enum.draft,
-          input.batchId,
-        ),
-      );
-    },
-    (item) => generateCandidates(config, item),
-  );
+  async requestCandidates(owner: string, input: AiCandidatesInput) {
+    await this.rateLimit.limitAiRequest(owner);
+    return generateCandidates(this.ai, await this.ai.requireAi(), input);
+  }
+
+  async requestDraftCandidates(owner: string, input: AiDraftCandidatesInput) {
+    await requireOwnedBatch(owner, input.batchId, this.database.getDb());
+    await this.rateLimit.limitAiRequest(owner);
+    const config = await this.ai.requireAi();
+    return generateDraftCandidates(
+      input,
+      async ({ id, expectedVersion }) => {
+        const [row] = await readTarget(this.database.getDb(), owner, id);
+        return toTarget(
+          expectTarget(
+            row,
+            expectedVersion,
+            publishStatusSchema.enum.draft,
+            input.batchId,
+          ),
+        );
+      },
+      (item) => generateCandidates(this.ai, config, item),
+    );
+  }
 }
