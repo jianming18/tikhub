@@ -20,7 +20,7 @@ const collectionSchema = collectionNameSchema.extend({
 const accountGroupSchema = collectionSchema.extend({
   accountCount: count,
 });
-const mediaCollectionSchema = collectionSchema.extend({
+export const mediaCollectionSchema = collectionSchema.extend({
   mediaCount: count,
 });
 export const accountGroupsPageSchema = paginatedDataSchema(accountGroupSchema);

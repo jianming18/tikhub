@@ -23,6 +23,8 @@ import {
   r2Endpoint,
 } from "@tikhub/shared/server";
 
+export type StorageClient = S3Client;
+
 export type StorageNode = {
   id: string;
   status: string;
@@ -136,6 +138,14 @@ export function createStorageRuntime({
     } finally {
       client.destroy();
     }
+  }
+
+  async function createPresignedGetUrl(
+    node: StorageNode,
+    key: string,
+    downloadName?: string,
+  ) {
+    return (await createPresignedGetUrls(node, [key], downloadName))[0];
   }
 
   async function headObject(node: StorageNode, key: string) {
@@ -368,6 +378,7 @@ export function createStorageRuntime({
     storageClient,
     withClient,
     createPresignedPutUrl,
+    createPresignedGetUrl,
     createPresignedGetUrls,
     headObject,
     readSmallObject,

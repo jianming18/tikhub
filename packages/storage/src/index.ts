@@ -2,6 +2,7 @@ export {
   createStorageRuntime,
   downloadUrlSeconds,
   invalidUpload,
+  type StorageClient,
   type StorageNode,
   uploadCleanupBufferSeconds,
   uploadUrlSeconds,
