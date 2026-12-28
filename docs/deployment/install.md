@@ -92,7 +92,7 @@ curl -fsSL https://cnb.cool/mrzhang193/tikhub/-/git/raw/main/deploy/install.sh |
 
 > 镜像版本约束：配套编排中的 Redis、`postgres`、`caddy`、`temporalio/server` 与 `temporalio/admin-tools` 均须钉死至明确稳定正式版版本号，禁止使用 `latest`；在线安装固定应用镜像摘要，本地安装使用镜像 ID。安装器将实际引用记录于 `deployment.json`。
 
-Compose 为 Web 启用 `TRUST_CADDY_CLIENT_IP`。[初始代理](../../deploy/Caddyfile)和[域名下发](../../apps/web/src/server/admin/settings.ts)均以直接连接地址覆写 `X-Tikhub-Client-IP`。禁止对公网开放 Web 端口。Caddy 前再接代理时，同一上游的请求可能共用 IP 预算。若存在 `/config/caddy/autosave.json`，容器会用 `--resume` 恢复已保存配置。开放流量前核对实际生效的所有代理路由均覆写该头，仅替换 Caddyfile 无法更新已恢复的路由。
+Compose 为 Web 启用 `TRUST_CADDY_CLIENT_IP`。[初始代理](../../deploy/Caddyfile)和[域名下发](../../apps/api/src/modules/admin/settings-domain.service.ts)均覆写 `X-Tikhub-Client-IP`。禁止对公网开放 Web 端口。Caddy 前再接代理时，同一上游的请求可能共用 IP 预算。若存在 `/config/caddy/autosave.json`，容器会用 `--resume` 恢复已保存配置。开放流量前核对实际生效的所有代理路由均覆写该头，仅替换 Caddyfile 无法更新已恢复的路由。
 
 [Compose](../../deploy/docker-compose.yml) 用两个密码构造 Web 与 Worker 的 `REDIS_CORE_URL` 和 `REDIS_CACHE_URL`。当前编排使用[默认前缀与超时](../development/environment.md)，没有透传同名可选参数。两个 Redis 端口均不映射到宿主机。
 
