@@ -2,11 +2,17 @@ import {
   insightWindow,
   platformEndpointSchema,
   platformOutcomeSchema,
+  platformSchema,
   shiftDay,
+  socialAccountStatusSchema,
 } from "@tikhub/shared";
-import { and, eq, gte, inArray, lt, ne, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, lt, max, ne, sql } from "drizzle-orm";
 import { type Db, getDb } from "./client.js";
-import { platformRequests as r, socialAccounts } from "./schema/index.js";
+import {
+  platformRequests as r,
+  socialAccounts,
+  youtubeSubscriptions,
+} from "./schema/index.js";
 
 const chunk = platformEndpointSchema.enum.video_chunk;
 const { success, limited } = platformOutcomeSchema.enum;
@@ -85,4 +91,40 @@ export async function accountTraffic(
     )
     .groupBy(socialAccounts.id);
   return new Map(rows.map(({ id, ...traffic }) => [id, traffic]));
+}
+
+export async function youtubeWebhookMetrics(db: Db = getDb()) {
+  const yt = youtubeSubscriptions;
+  const valid = sql`${yt.expiresAt} > now()`;
+  const [row] = await db
+    .select({
+      pending: sql<number>`count(*) filter(where ${yt.expiresAt} is null and ${yt.pendingUntil} > now())::int`,
+      expired: sql<number>`count(*) filter(where ${yt.expiresAt} <= now() or (${yt.expiresAt} is null and ${yt.pendingUntil} <= now()))::int`,
+      waiting: sql<number>`count(*) filter(where ${valid} and ${yt.lastReceivedAt} is null)::int`,
+      receiving: sql<number>`count(*) filter(where ${valid} and ${yt.lastReceivedAt} is not null)::int`,
+      unsubscribed: sql<number>`count(*) filter(where ${yt.socialAccountId} is null)::int`,
+      last: max(yt.lastReceivedAt),
+    })
+    .from(socialAccounts)
+    .leftJoin(
+      yt,
+      and(
+        eq(yt.socialAccountId, socialAccounts.id),
+        eq(yt.channelId, socialAccounts.platformAccountId),
+      ),
+    )
+    .where(
+      and(
+        eq(socialAccounts.platform, platformSchema.enum.youtube),
+        eq(socialAccounts.status, socialAccountStatusSchema.enum.active),
+      ),
+    );
+  return {
+    pending: row?.pending ?? 0,
+    expired: row?.expired ?? 0,
+    waiting: row?.waiting ?? 0,
+    receiving: row?.receiving ?? 0,
+    unsubscribed: row?.unsubscribed ?? 0,
+    lastReceivedAt: row?.last?.toISOString() ?? null,
+  };
 }

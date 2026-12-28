@@ -100,10 +100,6 @@ function pageGet(path: string, headers?: HeadersInit) {
   return fetch(new URL(path, webOrigin), { headers, redirect: "manual" });
 }
 
-function webGet(path: string, headers?: HeadersInit) {
-  return fetch(new URL(path, webOrigin), { headers, redirect: "manual" });
-}
-
 async function expectError(response: Response, status: number, code: string) {
   const data = await response.json();
   expect(response.status, JSON.stringify(data)).toBe(status);
@@ -457,7 +453,7 @@ describe.runIf(run)("AuthModule API with PostgreSQL", () => {
     expect(await activeTime()).toEqual(updated);
 
     await expectError(
-      await webGet("/api/admin/health", context),
+      await apiGet("/api/admin/health", context),
       403,
       ERROR_CODES.FORBIDDEN,
     );
@@ -465,7 +461,7 @@ describe.runIf(run)("AuthModule API with PostgreSQL", () => {
     expect(deniedPage.status).toBe(403);
     expect(await deniedPage.text()).toContain("无权访问");
     expect(
-      (await webGet("/api/admin/health", { cookie: adminCookie })).status,
+      (await apiGet("/api/admin/health", { cookie: adminCookie })).status,
     ).toBe(200);
     await expectError(
       await apiPost("/api/setup/mock-state", {}),
