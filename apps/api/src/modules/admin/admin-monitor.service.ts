@@ -6,7 +6,7 @@ import {
 import { DatabaseService } from "../../common/database.service.js";
 import { LoggerService } from "../../common/logger.service.js";
 import { RequestSamplesService } from "../../common/request-samples.service.js";
-import { getApiEnv } from "../../config/env.js";
+import { backgroundJobsDisabled, getApiEnv } from "../../config/env.js";
 import { AdminSettingsService } from "./admin-settings.service.js";
 import { AlertDeliveryService } from "./alert-delivery.service.js";
 import { AlertDetectorService } from "./alert-detector.service.js";
@@ -30,9 +30,11 @@ export class AdminMonitorService
   ) {}
 
   onApplicationBootstrap() {
+    if (backgroundJobsDisabled()) return;
+    const env = getApiEnv();
     if (
-      getApiEnv().API_DISABLE_BACKGROUND_JOBS === "true" ||
-      getApiEnv().NODE_ENV === "test"
+      env.API_DISABLE_BACKGROUND_JOBS === "true" ||
+      env.NODE_ENV === "test"
     )
       return;
     this.samples.startRequestSampling(Date.now());

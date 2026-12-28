@@ -7,7 +7,11 @@ const env = vi.hoisted(() => ({
   CADDY_ADMIN_URL: "http://caddy:2019",
   ENCRYPTION_MASTER_KEY: "master",
 }));
-vi.mock("../../config/env.js", () => ({ getApiEnv: () => env }));
+vi.mock("../../config/env.js", () => ({
+  getApiEnv: () => env,
+  backgroundJobsDisabled: () =>
+    env.NODE_ENV === "test" || env.API_DISABLE_BACKGROUND_JOBS === "true",
+}));
 
 afterEach(() => {
   env.NODE_ENV = "production";
