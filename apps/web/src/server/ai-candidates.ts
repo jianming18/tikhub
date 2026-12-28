@@ -1,4 +1,10 @@
 import {
+  expectTarget,
+  readTarget,
+  requireOwnedBatch,
+  toTarget,
+} from "@tikhub/db";
+import {
   type AiCandidatesInput,
   type AiDraftCandidates,
   type AiDraftCandidatesInput,
@@ -14,8 +20,6 @@ import {
 import { invalidCopy, requestText, requireAi } from "./ai";
 import { webDb } from "./database";
 import { ApiFailure } from "./http";
-import { requireOwnedBatch } from "./publish-submit";
-import { expectTarget, readTarget, toTarget } from "./publish-target-data";
 import { limitAiRequest } from "./rate-limit";
 
 const { title_candidates: titles, tag_candidates: tags } =
@@ -141,7 +145,7 @@ export async function requestDraftCandidates(
   owner: string,
   input: AiDraftCandidatesInput,
 ) {
-  await requireOwnedBatch(owner, input.batchId);
+  await requireOwnedBatch(owner, input.batchId, webDb());
   await limitAiRequest(owner);
   const config = await requireAi();
   return generateDraftCandidates(
