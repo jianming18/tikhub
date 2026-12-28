@@ -1,13 +1,13 @@
+import { expect, it } from "vitest";
 import {
   ERROR_CODES,
   kpiStatusSchema,
   platformSchema,
   publicationTimeSourceSchema,
   publicationTimes,
-} from "@tikhub/shared";
-import { expect, it } from "vitest";
-import { csvResponse, exportMaxRows } from "./csv";
-import { videosCsv, weeklyCsv } from "./rows";
+} from "../../index.js";
+import { csvResponse, exportMaxRows } from "./csv.js";
+import { videosCsv, weeklyCsv } from "./rows.js";
 
 it("emits a UTF-8 BOM, CRLF and RFC-style quoting after neutralizing formulas", async () => {
   const response = csvResponse({

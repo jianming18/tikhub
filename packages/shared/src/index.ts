@@ -14,6 +14,7 @@ export * from "./oauth-permissions.js";
 export * from "./overview.js";
 export { notificationStatusSchema } from "./personal-settings.js";
 export * from "./platform-traffic.js";
+export * from "./platform-url.js";
 export * from "./publish-calendar.js";
 export * from "./publish-calendar-time.js";
 export * from "./publish-rules.js";
