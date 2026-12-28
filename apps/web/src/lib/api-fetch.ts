@@ -11,7 +11,7 @@ import {
   reportClientError,
 } from "./client-errors";
 
-function fallbackErrorCode(status: number): ErrorCode {
+export function fallbackErrorCode(status: number): ErrorCode {
   if (status === 429) return ERROR_CODES.RATE_LIMITED;
   if (status === 401) return ERROR_CODES.UNAUTHORIZED;
   if (status === 403) return ERROR_CODES.FORBIDDEN;
