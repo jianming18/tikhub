@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+  allocationUsage,
   estimatedR2,
   mediaFiles,
   r2SampleFields,
@@ -28,7 +29,6 @@ import { and, eq, ne, sql } from "drizzle-orm";
 import { webDb } from "../database";
 import { getWebEnv } from "../env";
 import { ApiFailure } from "../http";
-import { allocationUsage } from "../storage";
 import { writeAdminAudit } from "./audit";
 import { inspectR2 } from "./r2-preflight";
 import { found } from "./route";

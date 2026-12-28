@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import {
   tourAssets as assets,
   getTour as readTour,
+  selectStorageNodeForUpload,
   storageNodes,
   systemSettings,
   visibleTour,
@@ -15,19 +16,14 @@ import {
   tourSchema,
   tourVideoType,
 } from "@tikhub/shared";
+import { invalidUpload } from "@tikhub/storage";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { cache } from "react";
 import { tourAuditChanges, writeAdminAudit } from "./admin/audit";
 import { webDb } from "./database";
 import { ApiFailure } from "./http";
 import { webLogger } from "./log";
-import { invalidUpload } from "./media-thumbnail";
-import {
-  createPresignedPutUrl,
-  headObject,
-  readSmallObject,
-  selectStorageNodeForUpload,
-} from "./storage";
+import { createPresignedPutUrl, headObject, readSmallObject } from "./storage";
 
 const key = "public_tour";
 

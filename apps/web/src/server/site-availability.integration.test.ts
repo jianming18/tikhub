@@ -203,18 +203,6 @@ describe.runIf(Boolean(origin && databaseUrl))(
 
     it("allows member writes and schedules sync for both roles with an active announcement", async () => {
       const ordinary = await signIn(ids.member);
-      expect(
-        await data(
-          await request("/api/media/thumbnails", "POST", ordinary, {
-            mediaFileIds: ["missing"],
-          }),
-        ),
-      ).toMatchObject({ items: [] });
-      await error(
-        await request("/api/media/missing/presign-download", "POST", ordinary),
-        404,
-        ERROR_CODES.NOT_FOUND,
-      );
       await data(
         await request("/api/settings/profile", "PATCH", ordinary, {
           name: "Updated member",

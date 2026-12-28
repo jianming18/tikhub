@@ -1,6 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { once } from "node:events";
-import { createServer } from "node:http";
 import {
   adminAuditLogs,
   createDb,
@@ -27,29 +25,23 @@ import {
   publishStatusSchema,
   uploadScopes,
 } from "@tikhub/shared";
-import { encryptSecret } from "@tikhub/shared/server";
 import { eq, inArray, sql } from "drizzle-orm";
 import { NextRequest } from "next/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { GET as mediaRoute } from "@/app/api/media/route";
 import { POST as cancel } from "@/app/api/publish/[id]/cancel/route";
 import { POST as retry } from "@/app/api/publish/[id]/retry/route";
 import { PATCH as reschedule } from "@/app/api/publish/[id]/route";
 import { GET as calendar } from "@/app/api/publish/calendar/route";
-import { POST as completeCoverRoute } from "@/app/api/publish/covers/complete/route";
-import { POST as reserveCoverRoute } from "@/app/api/publish/covers/presign/route";
 import { GET as exportRoute } from "@/app/api/publish/export/route";
 import { POST as publishNow } from "@/app/api/publish/route";
 import { claim } from "../../../worker/src/queue";
 import { webDb } from "./database";
-import { checkSize, deleteMedia } from "./media";
-import { getMediaFile, listMedia } from "./media-list";
 import { listPublishCalendar, reschedulePublication } from "./publish-calendar";
 import { creatorCases } from "./publish-creator-cases";
 import { checkScheduleQuota } from "./publish-scheduling";
 import { publish } from "./publish-submit";
 import { changePublication, listPublications } from "./publishing";
-import { lockUser, publishUsage } from "./quota";
+import { publishUsage } from "./quota";
 
 vi.mock("./database", () => ({ webDb: vi.fn() }));
 vi.mock("./auth-guard", () => import("./test-user"));
@@ -244,30 +236,6 @@ describe.runIf(Boolean(databaseUrl))(
         );
         const page = { page: 1, pageSize: 100 };
         expect(
-          (await listMedia(actor, { ...page, ownerId: owner })).items,
-        ).toContainEqual(
-          expect.objectContaining({
-            id: file,
-            owner: expect.objectContaining({ id: owner }),
-          }),
-        );
-        expect(await getMediaFile(actor, foreign)).toMatchObject({
-          owner: { id: other },
-        });
-        await expect(getMediaFile(other, file)).rejects.toMatchObject({
-          code: ERROR_CODES.NOT_FOUND,
-        });
-        for (const q of ["scope=all", `userId=${owner}`, `ownerId=${owner}`])
-          expect(
-            (
-              await mediaRoute(
-                new NextRequest(`http://localhost/api/media?${q}`, {
-                  headers: { "x-test-user": other },
-                }),
-              )
-            ).status,
-          ).toBe(403);
-        expect(
           (await calendarRequest({ from: start, to: end, scope: "all" }, other))
             .status,
         ).toBe(403);
@@ -302,9 +270,6 @@ describe.runIf(Boolean(databaseUrl))(
         expect(result.items).toMatchObject([
           { id: task, owner: { id: owner } },
         ]);
-        await expect(deleteMedia(actor, file)).rejects.toMatchObject({
-          code: ERROR_CODES.ACTIVE_PUBLISH_IN_PROGRESS,
-        });
         await expect(changePublication(other, task)).rejects.toMatchObject({
           code: ERROR_CODES.NOT_FOUND,
         });
@@ -314,7 +279,6 @@ describe.runIf(Boolean(databaseUrl))(
           scheduleTimeZone: "UTC",
         });
         await changePublication(actor, task);
-        await deleteMedia(actor, file);
         const logs = await db
           .select()
           .from(adminAuditLogs)
@@ -322,12 +286,11 @@ describe.runIf(Boolean(databaseUrl))(
         expect(logs.map((r) => r.actionType).sort()).toEqual([
           "cancel_publication",
           "create_publication",
-          "delete_media",
           "reschedule_publication",
         ]);
         for (const log of logs)
           expect(log).toMatchObject({
-            targetId: log.actionType === "delete_media" ? file : task,
+            targetId: task,
             changeSummary: { ownerId: owner },
           });
       } finally {
@@ -347,157 +310,6 @@ describe.runIf(Boolean(databaseUrl))(
       }
     });
     creatorCases(db, owner, other, media[0], account);
-
-    it("reserves and completes publish covers through the route handlers", async () => {
-      const objects = new Map<string, { bytes: Buffer; type: string }>();
-      const endpoint = createServer((request, response) => {
-        const path = new URL(request.url ?? "/", "http://localhost").pathname;
-        if (request.method === "DELETE") {
-          objects.delete(path);
-          response.writeHead(204).end();
-          return;
-        }
-        const object = objects.get(path);
-        if (
-          !object ||
-          (request.method !== "GET" && request.method !== "HEAD")
-        ) {
-          response.writeHead(404).end();
-          return;
-        }
-        const range = /^bytes=(\d+)-(\d*)$/.exec(request.headers.range ?? "");
-        if (range) {
-          const start = Number(range[1]);
-          const end = range[2] ? Number(range[2]) : object.bytes.length - 1;
-          const slice = object.bytes.subarray(start, end + 1);
-          response.writeHead(206, {
-            "Content-Length": slice.length,
-            "Content-Type": object.type,
-            "Content-Range": `bytes ${start}-${end}/${object.bytes.length}`,
-          });
-          response.end(request.method === "GET" ? slice : undefined);
-          return;
-        }
-        response.writeHead(200, {
-          "Content-Length": object.bytes.length,
-          "Content-Type": object.type,
-        });
-        response.end(request.method === "GET" ? object.bytes : undefined);
-      });
-      endpoint.listen(0, "127.0.0.1");
-      await once(endpoint, "listening");
-      const address = endpoint.address();
-      if (!address || typeof address === "string")
-        throw new Error("Missing S3 fixture");
-      const coverOwner = id("cover-owner");
-      const coverTier = id("cover-tier");
-      const coverNode = id("cover-node");
-      const coverVideo = id("cover-video");
-      const jpeg = Buffer.from(
-        "ffd8ffc0000b080001000201011100ffda0008010100003f0001ffd9",
-        "hex",
-      );
-      const coverIds: string[] = [];
-      await db.insert(quotaTiers).values({
-        id: coverTier,
-        name: coverTier,
-        maxAccounts: 8,
-        maxDailyPublishes: 10,
-        maxStorageBytes: 1000n,
-        maxFileSizeBytes: 100n,
-      });
-      await db.insert(users).values({
-        id: coverOwner,
-        name: coverOwner,
-        email: `${coverOwner}@example.test`,
-        tierId: coverTier,
-      });
-      await db.insert(storageNodes).values({
-        id: coverNode,
-        name: coverNode,
-        ...r2Fixture(`http://127.0.0.1:${address.port}`, "covers"),
-        accessKeyEncrypted: encryptSecret(
-          "fixture-access",
-          process.env.ENCRYPTION_MASTER_KEY ?? "",
-        ),
-        secretKeyEncrypted: encryptSecret(
-          "fixture-secret",
-          process.env.ENCRYPTION_MASTER_KEY ?? "",
-        ),
-        capacityLimitBytes: 1000n,
-      });
-      await db.insert(mediaFiles).values({
-        id: coverVideo,
-        userId: coverOwner,
-        storageNodeId: coverNode,
-        objectKey: coverVideo,
-        originalFilename: "cover.mp4",
-        sizeBytes: 1n,
-        mimeType: "video/mp4",
-        status: mediaFileStatusSchema.enum.ready,
-      });
-      const presign = (actor?: string) =>
-        reserveCoverRoute(
-          new Request("http://localhost/api/publish/covers/presign", {
-            method: "POST",
-            headers: {
-              "content-type": "application/json",
-              ...(actor ? { "x-test-user": actor } : {}),
-            },
-            body: JSON.stringify({
-              mediaFileId: coverVideo,
-              mimeType: "image/jpeg",
-              sizeBytes: jpeg.length,
-            }),
-          }),
-        );
-      const complete = (actor: string | undefined, coverFileId: string) =>
-        completeCoverRoute(
-          new Request("http://localhost/api/publish/covers/complete", {
-            method: "POST",
-            headers: {
-              "content-type": "application/json",
-              ...(actor ? { "x-test-user": actor } : {}),
-            },
-            body: JSON.stringify({ coverFileId }),
-          }),
-        );
-      try {
-        expect((await presign()).status).toBe(401);
-        const reserved = await presign(coverOwner);
-        expect(reserved.status).toBe(200);
-        const { data } = await reserved.json();
-        expect(data.coverFileId).toBeTruthy();
-        expect(data.uploadUrl).toContain("http://127.0.0.1:");
-        coverIds.push(data.coverFileId);
-        const path = new URL(data.uploadUrl).pathname;
-        objects.set(path, { bytes: jpeg, type: "image/jpeg" });
-        expect((await complete(undefined, data.coverFileId)).status).toBe(401);
-        expect((await complete(other, data.coverFileId)).status).toBe(404);
-        const done = await complete(coverOwner, data.coverFileId);
-        expect(done.status).toBe(200);
-        expect((await done.json()).data).toEqual({
-          coverFileId: data.coverFileId,
-        });
-        const [row] = await db
-          .select()
-          .from(mediaFiles)
-          .where(eq(mediaFiles.id, data.coverFileId));
-        expect(row).toMatchObject({
-          coverForId: coverVideo,
-          status: mediaFileStatusSchema.enum.ready,
-          mimeType: "image/jpeg",
-        });
-      } finally {
-        endpoint.close();
-        await db
-          .delete(mediaFiles)
-          .where(inArray(mediaFiles.id, [coverVideo, ...coverIds]));
-        await db.delete(storageNodes).where(eq(storageNodes.id, coverNode));
-        await db.delete(users).where(eq(users.id, coverOwner));
-        await db.delete(quotaTiers).where(eq(quotaTiers.id, coverTier));
-      }
-    });
 
     it("exports only history targets from mixed batches and keeps drafts out of history", async () => {
       vi.stubEnv("DATABASE_URL", databaseUrl ?? "");
@@ -1179,7 +991,7 @@ describe.runIf(Boolean(databaseUrl))(
       });
     });
 
-    it("keeps admin usage without applying personal upload or daily limits", async () => {
+    it("keeps admin usage without applying personal daily limits", async () => {
       const day = `${year}-08-15`;
       await db
         .update(users)
@@ -1197,15 +1009,9 @@ describe.runIf(Boolean(databaseUrl))(
       }
       expect(await publishUsage(db, owner, day)).toBe(3);
       await db.transaction(async (tx) => {
-        const user = await lockUser(tx, owner);
-        await checkSize(tx, owner, user.tierId, 101n, 0n);
         expect(
-          await checkScheduleQuota(tx, owner, user.tierId, null, new Date(day)),
+          await checkScheduleQuota(tx, owner, null, null, new Date(day)),
         ).toBe(day);
-        const member = await lockUser(tx, other);
-        await expect(
-          checkSize(tx, other, member.tierId, 101n, 0n),
-        ).rejects.toMatchObject({ code: ERROR_CODES.FILE_SIZE_LIMIT_EXCEEDED });
       });
     });
   },
