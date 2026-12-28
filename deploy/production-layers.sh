@@ -25,15 +25,30 @@ for layer in common platforms web-api web-worker compiler framework ui images; d
   mkdir -p "/$layer/$store"
 done
 
+package_name() {
+  case "$1" in
+    @*+*)
+      scope=${1%%+*}
+      rest=${1#*+}
+      printf '%s/%s\n' "$scope" "${rest%%@*}"
+      ;;
+    *)
+      printf '%s\n' "${1%%@*}"
+      ;;
+  esac
+}
+
 move_entry() {
   entry="$1" layer="$2"
   shift 2
+  pkg=$(package_name "$(basename "$entry")")
   for other in "$@"; do
     # pnpm leaves empty .tmp dirs after lifecycle scripts and .pnpm-shared-files
     # markers when reusing the side-effects cache; neither is package content.
     find "$entry" "$other" \( -name .tmp -o -name .pnpm-shared-files \) -prune -exec rm -rf {} +
-    # The same peer-qualified key must resolve to identical files and links.
-    diff -qr --no-dereference "$entry" "$other"
+    # API installs without optional peers, so peer symlinks can differ; the
+    # package files themselves must match.
+    diff -qr --no-dereference --exclude=node_modules "$entry/node_modules/$pkg" "$other/node_modules/$pkg"
     rm -rf "$other"
   done
   mv "$entry" "/$layer/$store/"
@@ -46,11 +61,11 @@ for entry in /web/$store/*@*/; do
   [ -d "/worker/$store/$name" ] && in_worker=true
   [ -d "/api/$store/$name" ] && in_api=true
   if [ "$in_worker" = true ] && [ "$in_api" = true ]; then
-    move_entry "$entry" common "/worker/$store/$name" "/api/$store/$name"
+    move_entry "/api/$store/$name" common "/web/$store/$name" "/worker/$store/$name"
   elif [ "$in_worker" = true ]; then
     move_entry "$entry" web-worker "/worker/$store/$name"
   elif [ "$in_api" = true ]; then
-    move_entry "$entry" web-api "/api/$store/$name"
+    move_entry "/api/$store/$name" web-api "/web/$store/$name"
   else
     case "$name" in
       @next+swc-*) layer=compiler ;;
