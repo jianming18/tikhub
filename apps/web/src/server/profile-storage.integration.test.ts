@@ -9,6 +9,7 @@ import { eq, inArray } from "drizzle-orm";
 import { expect, it, vi } from "vitest";
 import * as database from "./database";
 import { getProfile, updateProfile } from "./settings";
+import { lockTestDatabase, personalTestLockKey } from "./test-db-lock";
 
 const url = process.env.TIKHUB_PERSONAL_TEST_DATABASE_URL;
 it.runIf(url)(
@@ -20,6 +21,7 @@ it.runIf(url)(
     const admin = crypto.randomUUID(),
       user = crypto.randomUUID();
     const ids = [admin, user];
+    const releaseLock = await lockTestDatabase(db, personalTestLockKey);
     try {
       const [tier] = await db
         .select()
@@ -72,10 +74,18 @@ it.runIf(url)(
       expect(saved.quotaTier).toEqual(before.quotaTier);
       expect(await getProfile(user)).not.toHaveProperty("storageSummary");
     } finally {
-      mock.mockRestore();
-      await db.delete(storageNodes).where(inArray(storageNodes.id, ids));
-      await db.delete(users).where(inArray(users.id, ids));
-      await db.$client.end();
+      try {
+        mock.mockRestore();
+        await db.delete(storageNodes).where(inArray(storageNodes.id, ids));
+        await db.delete(users).where(inArray(users.id, ids));
+      } finally {
+        try {
+          await releaseLock();
+        } finally {
+          await db.$client.end();
+        }
+      }
     }
   },
+  20_000,
 );
