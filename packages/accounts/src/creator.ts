@@ -1,13 +1,7 @@
-import {
-  clearUnauthorizedInsights,
-  type Db,
-  platformRecorder,
-  socialAccounts,
-} from "@tikhub/db";
+import { type Db, platformRecorder, socialAccounts } from "@tikhub/db";
 import {
   observePlatformRequests,
   PlatformRequestError,
-  platformAdapters,
   queryCreator,
 } from "@tikhub/platforms";
 import {
@@ -19,9 +13,10 @@ import {
   platformSchema,
   socialAccountStatusSchema,
 } from "@tikhub/shared";
-import { decryptSecret, encryptSecret } from "@tikhub/shared/server";
+import { decryptSecret } from "@tikhub/shared/server";
 import { and, eq } from "drizzle-orm";
 import { platformClientFor } from "./platform-oauth.js";
+import { rotateAccountToken, tokenUsable } from "./token.js";
 
 export type PlatformGate = (
   platform: Platform,
@@ -66,13 +61,11 @@ export async function creatorFor(
   );
   const [row] = await db.select().from(table).where(where);
   const account = check(row);
-  const valid = (a: typeof account) =>
-    !a.tokenExpiresAt || a.tokenExpiresAt.getTime() > Date.now() + 60000;
   try {
     return await observePlatformRequests(
       platformRecorder(db, platform, account.id),
       async () => {
-        const current = valid(account)
+        const current = tokenUsable(account)
           ? account
           : await db.transaction(async (tx) => {
               // Serialize refresh rotation with the Worker, but release the row before creator_info.
@@ -82,40 +75,21 @@ export async function creatorFor(
                 .where(where)
                 .for("update");
               const a = check(locked);
-              if (valid(a)) return a;
+              if (tokenUsable(a)) return a;
               if (!a.refreshTokenEncrypted)
                 throw new ApiFailure(
                   ERROR_CODES.OAUTH_FAILED,
                   "Reauthorization required",
                 );
-              const tokens = await platformAdapters[platform].refresh(
-                await platformClientFor(platform, { db, master, siteOrigin }),
-                decryptSecret(a.refreshTokenEncrypted, master),
-              );
-              const scopes = tokens.grantedScopes ?? a.grantedScopes;
-              await clearUnauthorizedInsights(tx, a, scopes);
-              const [updated] = await tx
-                .update(table)
-                .set({
-                  accessTokenEncrypted: encryptSecret(
-                    tokens.accessToken,
-                    master,
-                  ),
-                  refreshTokenEncrypted: tokens.refreshToken
-                    ? encryptSecret(tokens.refreshToken, master)
-                    : a.refreshTokenEncrypted,
-                  grantedScopes: scopes,
-                  tokenExpiresAt: new Date(
-                    Date.now() + tokens.expiresIn * 1000,
-                  ),
-                  updatedAt: new Date(),
-                  videoCursor: scopes?.includes("video.list")
-                    ? a.videoCursor
-                    : null,
-                })
-                .where(where)
-                .returning();
-              return updated;
+              const rotated = await rotateAccountToken(tx, a, {
+                master,
+                client: await platformClientFor(platform, {
+                  db,
+                  master,
+                  siteOrigin,
+                }),
+              });
+              return rotated.account;
             });
         return await queryCreator(
           decryptSecret(check(current).accessTokenEncrypted, master),

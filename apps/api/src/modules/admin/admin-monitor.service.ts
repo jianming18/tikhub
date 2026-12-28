@@ -44,14 +44,16 @@ export class AdminMonitorService
       const db = this.database.getDb();
       await this.settings
         .reconcileDomain()
-        .catch(() => this.logger.warn({}, "Domain reconciliation failed"));
+        .catch((err) =>
+          this.logger.warn({ err }, "Domain reconciliation failed"),
+        );
       await Promise.all([
         this.gateway.collectGateway(env.CADDY_ADMIN_URL),
         this.detector.scanAdminAlerts(db),
       ]);
       await this.delivery.dispatchAdminAlerts(db, env.ENCRYPTION_MASTER_KEY);
-    } catch {
-      this.logger.warn({}, "Administrator alert scan could not complete");
+    } catch (err) {
+      this.logger.warn({ err }, "Administrator alert scan could not complete");
     } finally {
       if (!this.stopped)
         this.timer = setTimeout(() => void this.tick(), 60_000).unref();

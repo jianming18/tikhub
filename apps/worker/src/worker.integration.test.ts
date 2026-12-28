@@ -30,8 +30,10 @@ import {
   platformSchema,
   publishStatusSchema,
   shiftDay,
+  socialAccountStatusSchema,
   uploadScopes,
   utcDay,
+  WORKER_FAILURE_CODES,
   youtubeAnalyticsScope,
 } from "@tikhub/shared";
 import { encryptSecret, parseWorkerEnv, zonedDay } from "@tikhub/shared/server";
@@ -865,5 +867,238 @@ describe.runIf(Boolean(databaseUrl))("Worker with PostgreSQL and S3", () => {
       .from(youtubeDailyReports)
       .where(eq(youtubeDailyReports.socialAccountId, accountId));
     expect(report).toMatchObject({ views: 5, reportDate: day });
+  });
+
+  it("fails a YouTube sync when analytics is unavailable and retries idempotently", async () => {
+    const accountId = id("channel-analytics");
+    await db.insert(socialAccounts).values({
+      id: accountId,
+      userId: id("user"),
+      platform: platformSchema.enum.youtube,
+      platformAccountId: "channel-analytics",
+      username: "channel-analytics",
+      displayName: "channel-analytics",
+      grantedScopes: [youtubeAnalyticsScope],
+      accessTokenEncrypted: encryptSecret("local-fixture", master),
+    });
+    const day = shiftDay(zonedDay(new Date(), "America/Los_Angeles"), -1);
+    const identity = () =>
+      Response.json({
+        items: [
+          {
+            id: "channel-analytics",
+            snippet: { title: "channel-analytics" },
+            contentDetails: { relatedPlaylists: { uploads: "uploads" } },
+          },
+        ],
+      });
+    const playlist = () =>
+      Response.json({ items: [{ contentDetails: { videoId: "video" } }] });
+    const videos = () =>
+      Response.json({
+        items: [
+          {
+            id: "video",
+            snippet: {
+              channelId: "channel-analytics",
+              title: "external",
+              description: "desc",
+              thumbnails: { high: { url: "https://i.ytimg.com/test.jpg" } },
+            },
+            contentDetails: { duration: "PT1H2M3S" },
+            status: { privacyStatus: "public" },
+            statistics: { viewCount: "120" },
+          },
+        ],
+      });
+    const report = () =>
+      Response.json({
+        columnHeaders: [
+          "day",
+          "views",
+          "estimatedMinutesWatched",
+          "subscribersGained",
+          "subscribersLost",
+          "likes",
+          "comments",
+          "shares",
+        ].map((name) => ({ name })),
+        rows: [[day, 5, 3, 1, 0, 0, 0, 0]],
+      });
+    let analyticsCalls = 0;
+    const get = vi.fn(async (input: URL | string) => {
+      const url = new URL(String(input));
+      if (url.hostname === "www.googleapis.com") {
+        if (url.pathname === "/youtube/v3/channels") return identity();
+        if (url.pathname === "/youtube/v3/playlistItems") return playlist();
+        if (url.pathname === "/youtube/v3/videos") return videos();
+      }
+      if (
+        url.hostname === "youtubeanalytics.googleapis.com" &&
+        url.pathname === "/v2/reports"
+      ) {
+        analyticsCalls++;
+        return analyticsCalls === 1
+          ? Response.json(
+              { error: { errors: [{ reason: "quotaExceeded" }] } },
+              { status: 429 },
+            )
+          : report();
+      }
+      throw new Error(`Unexpected fetch ${url}`);
+    });
+    vi.stubGlobal("fetch", get);
+    try {
+      await db.insert(jobs).values({
+        id: id("analytics-job"),
+        type: jobType.sync_account,
+        payload: { socialAccountId: accountId },
+        maxAttempts: 3,
+      });
+      const [job] = await claim(
+        db,
+        id("analytics-worker"),
+        [jobType.sync_account],
+        1,
+      );
+      await expect(
+        syncAccount(db, job, master, new AbortController().signal),
+      ).rejects.toThrow();
+      const [failed] = await db
+        .select()
+        .from(socialAccounts)
+        .where(eq(socialAccounts.id, accountId));
+      expect(failed).toMatchObject({
+        lastSyncError: WORKER_FAILURE_CODES.PLATFORM_SYNC_FAILED,
+        lastSyncedAt: null,
+      });
+      expect(failed.lastSyncFailedAt).not.toBeNull();
+      const [failedJob] = await db
+        .select()
+        .from(jobs)
+        .where(eq(jobs.id, job.id));
+      expect(failedJob.status).toBe(jobState.running);
+      expect(
+        await db
+          .select()
+          .from(youtubeDailyReports)
+          .where(eq(youtubeDailyReports.socialAccountId, accountId)),
+      ).toEqual([]);
+      expect(
+        await db
+          .select()
+          .from(videoPerformanceSnapshots)
+          .where(eq(videoPerformanceSnapshots.socialAccountId, accountId)),
+      ).toHaveLength(1);
+
+      await db.transaction((tx) =>
+        failJob(tx, job, WORKER_FAILURE_CODES.TASK_EXECUTION_FAILED),
+      );
+      await db
+        .update(jobs)
+        .set({ runAt: new Date(0) })
+        .where(eq(jobs.id, job.id));
+      const [retry] = await claim(
+        db,
+        id("analytics-worker"),
+        [jobType.sync_account],
+        1,
+      );
+      expect(retry.attempts).toBe(2);
+      await syncAccount(db, retry, master, new AbortController().signal);
+      const [synced] = await db
+        .select()
+        .from(socialAccounts)
+        .where(eq(socialAccounts.id, accountId));
+      expect(synced.lastSyncError).toBeNull();
+      expect(synced.lastSyncedAt).not.toBeNull();
+      const [settled] = await db.select().from(jobs).where(eq(jobs.id, job.id));
+      expect(settled.status).toBe(jobState.succeeded);
+      const reports = await db
+        .select()
+        .from(youtubeDailyReports)
+        .where(eq(youtubeDailyReports.socialAccountId, accountId));
+      expect(reports).toHaveLength(1);
+      expect(reports[0]).toMatchObject({ views: 5, reportDate: day });
+      expect(
+        await db
+          .select()
+          .from(videoPerformanceSnapshots)
+          .where(eq(videoPerformanceSnapshots.socialAccountId, accountId)),
+      ).toHaveLength(1);
+      expect(analyticsCalls).toBe(2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("requires reauthorization when YouTube analytics rejects the token", async () => {
+    const accountId = id("channel-analytics-revoked");
+    await db.insert(socialAccounts).values({
+      id: accountId,
+      userId: id("user"),
+      platform: platformSchema.enum.youtube,
+      platformAccountId: "channel-analytics-revoked",
+      username: "channel-analytics-revoked",
+      displayName: "channel-analytics-revoked",
+      grantedScopes: [youtubeAnalyticsScope],
+      accessTokenEncrypted: encryptSecret("local-fixture", master),
+    });
+    const get = vi.fn(async (input: URL | string) => {
+      const url = new URL(String(input));
+      if (url.hostname === "www.googleapis.com") {
+        if (url.pathname === "/youtube/v3/channels")
+          return Response.json({
+            items: [
+              {
+                id: "channel-analytics-revoked",
+                snippet: { title: "channel-analytics-revoked" },
+                contentDetails: { relatedPlaylists: { uploads: "uploads" } },
+              },
+            ],
+          });
+        if (url.pathname === "/youtube/v3/playlistItems")
+          return Response.json({ items: [] });
+      }
+      if (
+        url.hostname === "youtubeanalytics.googleapis.com" &&
+        url.pathname === "/v2/reports"
+      )
+        return Response.json(
+          { error: { errors: [{ reason: "authError" }] } },
+          { status: 401 },
+        );
+      throw new Error(`Unexpected fetch ${url}`);
+    });
+    vi.stubGlobal("fetch", get);
+    try {
+      await db.insert(jobs).values({
+        id: id("analytics-revoked-job"),
+        type: jobType.sync_account,
+        payload: { socialAccountId: accountId },
+      });
+      const [job] = await claim(
+        db,
+        id("analytics-worker"),
+        [jobType.sync_account],
+        1,
+      );
+      await syncAccount(db, job, master, new AbortController().signal);
+      const [account] = await db
+        .select()
+        .from(socialAccounts)
+        .where(eq(socialAccounts.id, accountId));
+      expect(account).toMatchObject({
+        status: socialAccountStatusSchema.enum.reauth_required,
+        lastSyncError: WORKER_FAILURE_CODES.REAUTHORIZATION_REQUIRED,
+      });
+      const [settled] = await db.select().from(jobs).where(eq(jobs.id, job.id));
+      expect(settled).toMatchObject({
+        status: jobState.failed,
+        errorCode: WORKER_FAILURE_CODES.REAUTHORIZATION_REQUIRED,
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

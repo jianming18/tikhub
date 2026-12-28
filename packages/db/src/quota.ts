@@ -136,3 +136,46 @@ export async function storageUsage(db: Reader, id: string, exclude?: string) {
     );
   return row;
 }
+
+export async function checkStorageQuota(
+  db: Reader,
+  owner: string,
+  tierId: string | null,
+  bytes: bigint,
+  thumbnailBytes: bigint,
+  exclude?: string,
+) {
+  if (tierId === null) return null;
+  const tier = await userTier(db, tierId);
+  if (bytes > tier.maxFileSizeBytes)
+    return new ApiFailure(
+      ERROR_CODES.FILE_SIZE_LIMIT_EXCEEDED,
+      "Video exceeds the single-file limit",
+    );
+  const { total } = await storageUsage(db, owner, exclude);
+  if (bytes + thumbnailBytes + total > tier.maxStorageBytes)
+    return new ApiFailure(
+      ERROR_CODES.STORAGE_QUOTA_EXCEEDED,
+      "Video exceeds the storage limit",
+    );
+  return null;
+}
+
+export async function assertStorageQuota(
+  db: Reader,
+  owner: string,
+  tierId: string | null,
+  bytes: bigint,
+  thumbnailBytes: bigint,
+  exclude?: string,
+) {
+  const failure = await checkStorageQuota(
+    db,
+    owner,
+    tierId,
+    bytes,
+    thumbnailBytes,
+    exclude,
+  );
+  if (failure) throw failure;
+}

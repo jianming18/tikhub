@@ -1,8 +1,10 @@
+import { rotateAccountToken, tokenUsable } from "@tikhub/accounts";
 import {
   clearUnauthorizedInsights,
   type Db,
   jobState,
   jobType,
+  nextAuthorizationCheckSql,
   saveAccountSnapshot,
   socialAccounts,
   systemSettings,
@@ -16,6 +18,7 @@ import {
   platformAdapters,
 } from "@tikhub/platforms";
 import {
+  exactMetrics,
   platformSchema,
   schedulerRuntimeSchema,
   socialAccountStatusSchema,
@@ -56,11 +59,7 @@ function revoked(error: unknown): error is PlatformRequestError {
 }
 
 function currentToken(account: Account, master: string) {
-  if (
-    account.tokenExpiresAt &&
-    account.tokenExpiresAt <= new Date(Date.now() + 60_000)
-  )
-    return undefined;
+  if (!tokenUsable(account)) return undefined;
   return {
     canRefresh: !!account.refreshTokenEncrypted,
     token: decryptSecret(account.accessTokenEncrypted, master),
@@ -99,36 +98,15 @@ async function tokenFor(db: Db, job: Job, account: Account, master: string) {
       if (typeof clientSecret !== "string")
         throw new Error("Platform OAuth configuration is incomplete");
       signal.throwIfAborted();
-      const tokens = await platformAdapters[current.platform].refresh(
-        { clientId, clientSecret },
-        decryptSecret(current.refreshTokenEncrypted, master),
-      );
-      const encrypted = encryptSecret(tokens.accessToken, master);
-      if (tokens.grantedScopes)
-        await clearUnauthorizedInsights(tx, current, tokens.grantedScopes);
-      await tx
-        .update(socialAccounts)
-        .set({
-          accessTokenEncrypted: encrypted,
-          refreshTokenEncrypted: tokens.refreshToken
-            ? encryptSecret(tokens.refreshToken, master)
-            : current.refreshTokenEncrypted,
-          grantedScopes: tokens.grantedScopes ?? current.grantedScopes,
-          videoCursor:
-            tokens.grantedScopes &&
-            current.platform === platformSchema.enum.tiktok &&
-            !tokens.grantedScopes.includes("video.list")
-              ? null
-              : current.videoCursor,
-          tokenExpiresAt: new Date(Date.now() + tokens.expiresIn * 1000),
-          updatedAt: new Date(),
-        })
-        .where(eq(socialAccounts.id, current.id));
+      const rotated = await rotateAccountToken(tx, current, {
+        master,
+        client: { clientId, clientSecret },
+      });
       return {
         canRefresh: false,
-        token: tokens.accessToken,
-        scopes: tokens.grantedScopes ?? current.grantedScopes,
-        snapshot: eq(socialAccounts.accessTokenEncrypted, encrypted),
+        token: rotated.token,
+        scopes: rotated.scopes,
+        snapshot: eq(socialAccounts.accessTokenEncrypted, rotated.encrypted),
       };
     }),
   );
@@ -302,10 +280,9 @@ export async function syncAccount(
             const [checked] = await tx
               .update(socialAccounts)
               .set({
-                nextAuthorizationCheckAt:
-                  account.platform === platformSchema.enum.youtube
-                    ? sql`now()+interval '1 day'`
-                    : sql`now()+interval '25 days'`,
+                nextAuthorizationCheckAt: nextAuthorizationCheckSql(
+                  account.platform,
+                ),
               })
               .where(
                 and(
@@ -324,14 +301,12 @@ export async function syncAccount(
           });
           return;
         }
-        const exact = (value: number | null) =>
-          value === null ? null : BigInt(value);
-        const metrics = {
-          followerCount: exact(followerCount),
-          totalViews: exact(totalViews),
-          totalLikes: exact(totalLikes),
-          videoCount: exact(videoCount),
-        };
+        const metrics = exactMetrics({
+          followerCount,
+          totalViews,
+          totalLikes,
+          videoCount,
+        });
 
         const videoAccount = {
           ...account,
@@ -344,12 +319,7 @@ export async function syncAccount(
         const report =
           account.platform === platformSchema.enum.youtube &&
           grantedScopes?.includes(youtubeAnalyticsScope)
-            ? await fetchYoutubeDays(token, platformAccountId, signal).catch(
-                (error) => {
-                  if (revoked(error)) throw error;
-                  return null;
-                },
-              )
+            ? await fetchYoutubeDays(token, platformAccountId, signal)
             : undefined;
         signal.throwIfAborted();
         await withLease(db, job, async (tx) => {
@@ -362,10 +332,9 @@ export async function syncAccount(
               username,
               displayName,
               avatarUrl,
-              nextAuthorizationCheckAt:
-                account.platform === platformSchema.enum.youtube
-                  ? sql`now()+interval '1 day'`
-                  : sql`now()+interval '25 days'`,
+              nextAuthorizationCheckAt: nextAuthorizationCheckSql(
+                account.platform,
+              ),
               lastSyncedAt: at,
               lastSyncError: null,
               updatedAt: at,

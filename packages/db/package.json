@@ -20,7 +20,7 @@
     "db:seed": "pnpm --filter @tikhub/shared build && tsx src/seed.ts"
   },
   "dependencies": {
-    "@tikhub/shared": "workspace:*",
+    "@tikhub/shared": "workspace:0.0.0",
     "drizzle-orm": "0.45.4",
     "pg": "8.23.1"
   },

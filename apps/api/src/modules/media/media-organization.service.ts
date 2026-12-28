@@ -207,7 +207,10 @@ export class MediaOrganizationService {
         results.push({ id, ...(await run(id)) });
       } catch (error) {
         if (!(error instanceof ApiFailure))
-          this.logger.error({}, "Media bulk item transaction failed");
+          this.logger.error(
+            { err: error },
+            "Media bulk item transaction failed",
+          );
         results.push({
           id,
           error: itemError(error),

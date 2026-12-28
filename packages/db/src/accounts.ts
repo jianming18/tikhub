@@ -4,6 +4,8 @@ import {
   type auditActionSchema,
   ERROR_CODES,
   mediaFileStatusSchema,
+  type Platform,
+  platformSchema,
   publishStatusSchema,
   socialAccountStatusSchema,
   userRoleSchema,
@@ -31,6 +33,16 @@ import { detachAccounts } from "./youtube-revocation.js";
 const state = socialAccountStatusSchema.enum;
 
 type Account = typeof socialAccounts.$inferSelect;
+
+export function nextAuthorizationCheckSql(platform: Platform) {
+  return platform === platformSchema.enum.youtube
+    ? sql`now()+interval '1 day'`
+    : sql`now()+interval '25 days'`;
+}
+
+export function authorizationCheckRetrySql() {
+  return sql`now()+interval '1 day'`;
+}
 
 export function queueSync(
   tx: Transaction,

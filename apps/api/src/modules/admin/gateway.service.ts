@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import type { AdminHealth } from "@tikhub/shared";
 import { caddyRequest } from "@tikhub/shared/server";
+import { LoggerService } from "../../common/logger.service.js";
 
 type Responses = AdminHealth["caddy"]["responses"];
 type Sample = { generation: string; at: number; codes: Record<string, number> };
@@ -71,6 +72,8 @@ export function responseDelta(
 export class GatewayService {
   private gatewayMetrics?: { last: Sample; responses: Responses };
 
+  constructor(private readonly logger: LoggerService) {}
+
   async collectGateway(base?: string) {
     if (!base) return;
     try {
@@ -95,7 +98,8 @@ export class GatewayService {
         last,
         responses: responseDelta(this.gatewayMetrics?.last, last),
       };
-    } catch {
+    } catch (err) {
+      this.logger.warn({ err }, "Gateway metrics unavailable");
       this.gatewayMetrics = undefined;
     }
   }

@@ -42,7 +42,8 @@ it("drops stale samples and requires a fresh baseline after a failed scrape", as
   vi.useFakeTimers();
   const request = vi.fn(async () => new Response(metrics));
   vi.stubGlobal("fetch", request);
-  const gateway = new GatewayService();
+  const logger = { warn: vi.fn(), error: vi.fn(), info: vi.fn() };
+  const gateway = new GatewayService(logger as never);
   const poll = () => gateway.collectGateway("http://caddy:2019");
   try {
     await poll();
@@ -58,8 +59,12 @@ it("drops stale samples and requires a fresh baseline after a failed scrape", as
     expect(gateway.gatewayResponses()?.codes).toEqual({});
     vi.advanceTimersByTime(120001);
     expect(gateway.gatewayResponses()).toBeNull();
-    request.mockRejectedValueOnce(new Error());
+    request.mockRejectedValueOnce(new Error("offline"));
     await poll();
+    expect(logger.warn).toHaveBeenCalledWith(
+      { err: expect.any(Error) },
+      "Gateway metrics unavailable",
+    );
     vi.advanceTimersByTime(1);
     await poll();
     expect(gateway.gatewayResponses()).toBeNull();

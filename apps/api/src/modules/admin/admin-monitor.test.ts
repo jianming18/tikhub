@@ -95,9 +95,12 @@ it("logs domain reconciliation and scan failures without stopping the loop", asy
   detector.scanAdminAlerts.mockRejectedValueOnce(new Error("db"));
   monitor.onApplicationBootstrap();
   await vi.advanceTimersByTimeAsync(1000);
-  expect(logger.warn).toHaveBeenCalledWith({}, "Domain reconciliation failed");
   expect(logger.warn).toHaveBeenCalledWith(
-    {},
+    { err: expect.any(Error) },
+    "Domain reconciliation failed",
+  );
+  expect(logger.warn).toHaveBeenCalledWith(
+    { err: expect.any(Error) },
     "Administrator alert scan could not complete",
   );
   monitor.onApplicationShutdown();

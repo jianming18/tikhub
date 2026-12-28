@@ -1,14 +1,13 @@
 import { Injectable } from "@nestjs/common";
 import {
+  assertStorageQuota,
   auditDelegation,
   lockUser,
   mediaFiles,
   noOpenPublications,
   queueMediaCleanup,
   resourceOwner,
-  storageUsage,
   type Transaction,
-  userTier,
 } from "@tikhub/db";
 import { ApiFailure, ERROR_CODES, mediaFileStatusSchema } from "@tikhub/shared";
 import { and, eq, isNull, sql } from "drizzle-orm";
@@ -20,7 +19,7 @@ const state = mediaFileStatusSchema.enum;
 export class MediaService {
   constructor(private readonly database: DatabaseService) {}
 
-  async checkSize(
+  checkSize(
     tx: Transaction,
     owner: string,
     tierId: string | null,
@@ -28,19 +27,14 @@ export class MediaService {
     thumbnailBytes: bigint,
     exclude?: string,
   ) {
-    if (tierId === null) return;
-    const tier = await userTier(tx, tierId);
-    if (bytes > tier.maxFileSizeBytes)
-      throw new ApiFailure(
-        ERROR_CODES.FILE_SIZE_LIMIT_EXCEEDED,
-        "Video exceeds the single-file limit",
-      );
-    const { total } = await storageUsage(tx, owner, exclude);
-    if (bytes + thumbnailBytes + total > tier.maxStorageBytes)
-      throw new ApiFailure(
-        ERROR_CODES.STORAGE_QUOTA_EXCEEDED,
-        "Video exceeds the storage limit",
-      );
+    return assertStorageQuota(
+      tx,
+      owner,
+      tierId,
+      bytes,
+      thumbnailBytes,
+      exclude,
+    );
   }
 
   private async ownedMedia(tx: Transaction, owner: string, id: string) {

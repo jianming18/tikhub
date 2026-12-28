@@ -17,6 +17,7 @@ export class AiService {
       getEnv: () => getApiEnv(),
       logger: {
         warn: (context, message) => logger.warn(context, message),
+        error: (context, message) => logger.error(context, message),
       },
     });
   }

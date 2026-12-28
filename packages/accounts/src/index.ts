@@ -5,3 +5,4 @@ export {
   platformClientFor,
 } from "./platform-oauth.js";
 export { requestRevocations } from "./revocations.js";
+export { rotateAccountToken, tokenUsable } from "./token.js";

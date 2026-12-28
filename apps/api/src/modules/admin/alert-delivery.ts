@@ -15,12 +15,14 @@ import {
 } from "@tikhub/shared";
 import home from "@tikhub/shared/messages/zh.home.json" with { type: "json" };
 import {
+  createLogger,
   mailerFromSettings,
   renderEmail,
   smtpFailure,
 } from "@tikhub/shared/server";
 import { and, asc, eq, lte, sql } from "drizzle-orm";
 
+const logger = createLogger({ service: "api-alerts" });
 const status = notificationStatusSchema.enum;
 const redisLabels = {
   "redis-core": "严重 · 核心队列离线",
@@ -54,7 +56,10 @@ export async function sendAlert(
       ? redisLabels[target.data]
       : labels[event.alertType];
 
-  const origin = await siteOrigin().catch(() => null);
+  const origin = await siteOrigin().catch((err) => {
+    logger.warn({ err, alertId: event.id }, "Alert link origin unavailable");
+    return null;
+  });
   const query = new URLSearchParams({
     tab: "logs",
     kind: "alert",
