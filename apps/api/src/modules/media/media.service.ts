@@ -1,17 +1,17 @@
 import { Injectable } from "@nestjs/common";
 import {
+  assertStorageQuota,
   auditDelegation,
   lockUser,
   mediaFiles,
   noOpenPublications,
+  ownedMediaForUpdate,
   queueMediaCleanup,
   resourceOwner,
-  storageUsage,
   type Transaction,
-  userTier,
 } from "@tikhub/db";
 import { ApiFailure, ERROR_CODES, mediaFileStatusSchema } from "@tikhub/shared";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { DatabaseService } from "../../common/database.service.js";
 
 const state = mediaFileStatusSchema.enum;
@@ -20,7 +20,7 @@ const state = mediaFileStatusSchema.enum;
 export class MediaService {
   constructor(private readonly database: DatabaseService) {}
 
-  async checkSize(
+  checkSize(
     tx: Transaction,
     owner: string,
     tierId: string | null,
@@ -28,36 +28,14 @@ export class MediaService {
     thumbnailBytes: bigint,
     exclude?: string,
   ) {
-    if (tierId === null) return;
-    const tier = await userTier(tx, tierId);
-    if (bytes > tier.maxFileSizeBytes)
-      throw new ApiFailure(
-        ERROR_CODES.FILE_SIZE_LIMIT_EXCEEDED,
-        "Video exceeds the single-file limit",
-      );
-    const { total } = await storageUsage(tx, owner, exclude);
-    if (bytes + thumbnailBytes + total > tier.maxStorageBytes)
-      throw new ApiFailure(
-        ERROR_CODES.STORAGE_QUOTA_EXCEEDED,
-        "Video exceeds the storage limit",
-      );
-  }
-
-  private async ownedMedia(tx: Transaction, owner: string, id: string) {
-    const [row] = await tx
-      .select()
-      .from(mediaFiles)
-      .where(
-        and(
-          eq(mediaFiles.userId, owner),
-          isNull(mediaFiles.coverForId),
-          eq(mediaFiles.id, id),
-        ),
-      )
-      .for("update");
-    if (!row)
-      throw new ApiFailure(ERROR_CODES.NOT_FOUND, "Video file was not found");
-    return row;
+    return assertStorageQuota(
+      tx,
+      owner,
+      tierId,
+      bytes,
+      thumbnailBytes,
+      exclude,
+    );
   }
 
   async deleteMedia(
@@ -75,7 +53,7 @@ export class MediaService {
     return db.transaction(async (tx) => {
       const owner = await resourceOwner(actor, mediaFiles, id, tx);
       await lockUser(tx, owner);
-      const row = await this.ownedMedia(tx, owner, id);
+      const row = await ownedMediaForUpdate(tx, owner, id);
       if (row.status === state.deleted) {
         if (allowAlreadyDeleted) return true;
         throw new ApiFailure(ERROR_CODES.NOT_FOUND, "Video file was not found");

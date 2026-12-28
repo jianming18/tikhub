@@ -85,22 +85,48 @@ export class SettingsCredentialsService {
       );
   }
 
-  private async resolveAiConfig(input: z.infer<typeof aiSettingsTestSchema>) {
-    const setting = await readSetting("ai", this.database.getDb());
-    if (!input.apiKey) this.checkDestination("ai", setting, input);
+  private async loadSettingWithSecrets<S extends z.ZodType>({
+    key,
+    group,
+    input,
+    secretField,
+    schema,
+    fallback,
+  }: {
+    key: "ai" | "smtp";
+    group: Group;
+    input: Record<string, unknown>;
+    secretField: "apiKey" | "password";
+    schema: S;
+    fallback: object;
+  }): Promise<z.output<S>> {
+    const setting = await readSetting(key, this.database.getDb());
+    const provided = input[secretField];
+    if (!provided) this.checkDestination(group, setting, input);
     const saved =
-      !input.apiKey && setting?.secretsEncrypted
+      !provided && setting?.secretsEncrypted
         ? decryptJson(
             setting.secretsEncrypted,
             getApiEnv().ENCRYPTION_MASTER_KEY,
           )
         : {};
-    const config = aiSettingsInputSchema.parse({
-      ...defaults.ai,
+    return schema.parse({
+      ...fallback,
       ...setting?.valueJson,
       ...saved,
       ...input,
-      apiKey: input.apiKey ?? saved.apiKey,
+      [secretField]: provided ?? saved[secretField],
+    });
+  }
+
+  private async resolveAiConfig(input: z.infer<typeof aiSettingsTestSchema>) {
+    const config = await this.loadSettingWithSecrets({
+      key: "ai",
+      group: "ai",
+      input,
+      secretField: "apiKey",
+      schema: aiSettingsInputSchema,
+      fallback: defaults.ai,
     });
     if (!config.baseUrl || !config.apiKey)
       throw new ApiFailure(
@@ -132,21 +158,13 @@ export class SettingsCredentialsService {
   }
 
   async testSmtp({ to, ...input }: z.infer<typeof smtpTestInputSchema>) {
-    const setting = await readSetting("smtp", this.database.getDb());
-    if (!input.password) this.checkDestination("smtp", setting, input);
-    const saved =
-      !input.password && setting?.secretsEncrypted
-        ? decryptJson(
-            setting.secretsEncrypted,
-            getApiEnv().ENCRYPTION_MASTER_KEY,
-          )
-        : {};
-    const config = smtpSettingsInputSchema.parse({
-      ...defaults.smtp,
-      ...setting?.valueJson,
-      ...saved,
-      ...input,
-      password: input.password ?? saved.password,
+    const config = await this.loadSettingWithSecrets({
+      key: "smtp",
+      group: "smtp",
+      input,
+      secretField: "password",
+      schema: smtpSettingsInputSchema,
+      fallback: defaults.smtp,
     });
     const mailer = this.mailer.createMailer({ ...config, enabled: true });
     if (!mailer)

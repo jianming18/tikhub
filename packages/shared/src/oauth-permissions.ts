@@ -2,6 +2,10 @@ import type { Platform } from "./enums.js";
 import { youtubeAnalyticsScope } from "./insights.js";
 import { uploadScopes } from "./publish-rules.js";
 
+export function oauthCallbackPath(platform: Platform) {
+  return `/api/accounts/oauth/${platform}/callback`;
+}
+
 export const oauthPermissions = {
   tiktok: {
     identity: "user.info.basic",

@@ -8,6 +8,7 @@ export * from "./errors.js";
 export * from "./governance.js";
 export * from "./incidents.js";
 export * from "./insights.js";
+export * from "./metrics.js";
 export * from "./multipart.js";
 export * from "./notification-links.js";
 export * from "./oauth-permissions.js";

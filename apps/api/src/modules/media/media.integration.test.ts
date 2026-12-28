@@ -50,6 +50,7 @@ import {
   publishCoverReservationSchema,
   publishStatusSchema,
   putSignatureSchema,
+  storageNodeStatusSchema,
   thumbnailMaxBytes,
   thumbnailResponseSchema,
 } from "@tikhub/shared";
@@ -1698,6 +1699,27 @@ describe.runIf(run)("MediaModule API with PostgreSQL", () => {
         ),
       ),
     ).toEqual({ status: "queued", hasCover: true });
+    await db
+      .update(storageNodes)
+      .set({ status: storageNodeStatusSchema.enum.disabled })
+      .where(eq(storageNodes.id, nodeId));
+    try {
+      await expectError(
+        await api("/api/media/thumbnails", {
+          method: "POST",
+          cookie: owner.cookie,
+          body: { mediaFileIds: [reserved.mediaFileId] },
+        }),
+        503,
+        ERROR_CODES.STORAGE_CAPACITY_EXCEEDED,
+        "R2 operation budget unavailable",
+      );
+    } finally {
+      await db
+        .update(storageNodes)
+        .set({ status: storageNodeStatusSchema.enum.active })
+        .where(eq(storageNodes.id, nodeId));
+    }
     expect(
       (
         await db.select().from(storageNodes).where(eq(storageNodes.id, nodeId))

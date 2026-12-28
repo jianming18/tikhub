@@ -13,6 +13,7 @@ import {
   enqueue,
   jobType,
   lockUser,
+  nextAuthorizationCheckSql,
   platformRecorder,
   type Reader,
   saveAccountSnapshot,
@@ -25,14 +26,17 @@ import { observePlatformRequests, platformAdapters } from "@tikhub/platforms";
 import {
   ApiFailure,
   ERROR_CODES,
+  exactMetrics,
+  oauthCallbackPath,
   type Platform,
   platformSchema,
   socialAccountStatusSchema,
 } from "@tikhub/shared";
 import { encryptSecret } from "@tikhub/shared/server";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { DatabaseService } from "../../common/database.service.js";
+import { LoggerService } from "../../common/logger.service.js";
 import { PlatformGateService } from "../../common/platform-gate.service.js";
 import { getApiEnv } from "../../config/env.js";
 import { SessionService } from "../auth/session.service.js";
@@ -50,8 +54,6 @@ const failure = () =>
     ERROR_CODES.OAUTH_FAILED,
     "Platform authorization could not be completed",
   );
-const pathFor = (platform: Platform) =>
-  `/api/accounts/oauth/${platform}/callback`;
 const cookieName = (platform: Platform) => `tikhub_oauth_${platform}`;
 
 function equal(left: string, right: string) {
@@ -66,6 +68,7 @@ export class OAuthService {
     private readonly database: DatabaseService,
     private readonly sessions: SessionService,
     private readonly platformGate: PlatformGateService,
+    private readonly logger: LoggerService,
   ) {}
 
   private digest(purpose: string, text: string) {
@@ -104,7 +107,7 @@ export class OAuthService {
   ) {
     const parts = [
       `${cookieName(platform)}=${value}`,
-      `Path=${pathFor(platform)}`,
+      `Path=${oauthCallbackPath(platform)}`,
     ];
     if (maxAge > 0)
       parts.push(
@@ -327,18 +330,7 @@ export class OAuthService {
         }
         const now = new Date();
         const master = getApiEnv().ENCRYPTION_MASTER_KEY;
-        const metrics = {
-          followerCount:
-            identity.followerCount === null
-              ? null
-              : BigInt(identity.followerCount),
-          totalViews:
-            identity.totalViews === null ? null : BigInt(identity.totalViews),
-          totalLikes:
-            identity.totalLikes === null ? null : BigInt(identity.totalLikes),
-          videoCount:
-            identity.videoCount === null ? null : BigInt(identity.videoCount),
-        };
+        const metrics = exactMetrics(identity);
         const resume =
           !existing?.paused &&
           (!existing ||
@@ -356,10 +348,7 @@ export class OAuthService {
           grantedScopes: tokens.grantedScopes,
           tokenExpiresAt: new Date(now.getTime() + tokens.expiresIn * 1000),
           videoCursor: null,
-          nextAuthorizationCheckAt:
-            platform === platformSchema.enum.youtube
-              ? sql`now()+interval '1 day'`
-              : sql`now()+interval '25 days'`,
+          nextAuthorizationCheckAt: nextAuthorizationCheckSql(platform),
           lastSyncFailedAt: null,
           lastSyncedAt: resume ? null : now,
           nextSyncAt: existing?.paused
@@ -408,7 +397,12 @@ export class OAuthService {
             outcome: "auth_error",
             elapsedMs: 0,
           },
-        ]).catch(() => undefined);
+        ]).catch((err) =>
+          this.logger.warn(
+            { err, platform },
+            "OAuth callback metric recording failed",
+          ),
+        );
       }
       url.searchParams.set("oauthError", error.code);
     }

@@ -207,7 +207,10 @@ export class MediaOrganizationService {
         results.push({ id, ...(await run(id)) });
       } catch (error) {
         if (!(error instanceof ApiFailure))
-          this.logger.error({}, "Media bulk item transaction failed");
+          this.logger.error(
+            { err: error },
+            "Media bulk item transaction failed",
+          );
         results.push({
           id,
           error: itemError(error),
@@ -277,18 +280,17 @@ export class MediaOrganizationService {
     const items: { id: string; url: string }[] = [];
     for (const group of Map.groupBy(rows, (row) => row.node.id).values()) {
       const node = group[0].node;
+      const files = group.flatMap(({ id, key }) => (key ? [{ id, key }] : []));
       try {
-        const files = group.flatMap(({ id, key }) =>
-          key ? [{ id, key }] : [],
-        );
         const urls = await this.storage.createPresignedGetUrls(
           node,
           files.map((file) => file.key),
         );
         for (const [index, { id }] of files.entries())
           items.push({ id, url: urls[index] });
-      } catch {
-        this.logger.warn({ nodeId: node.id }, "Thumbnail signing failed");
+      } catch (err) {
+        this.logger.error({ err, nodeId: node.id }, "Thumbnail signing failed");
+        throw err;
       }
     }
     return { items, expiresIn: downloadUrlSeconds };

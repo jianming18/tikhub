@@ -1,4 +1,8 @@
-import { adminLogsExportQuerySchema, ERROR_CODES } from "@tikhub/shared";
+import {
+  ApiFailure,
+  adminLogsExportQuerySchema,
+  ERROR_CODES,
+} from "@tikhub/shared";
 import { expect, it, vi } from "vitest";
 import { AdminLogsService } from "./admin-logs.service.js";
 
@@ -14,16 +18,16 @@ const row = {
   summary: "平台接口触发限流",
 } as const;
 
-function service(consumeExportBudget: () => Promise<number>) {
+function service(assertExportBudget: () => Promise<void>) {
   return new AdminLogsService(
     { getDb: () => ({}) } as never,
-    { consumeExportBudget } as never,
+    { assertExportBudget } as never,
     { summary: vi.fn() } as never,
   );
 }
 
 it("exports only matching rows with CSV headers and enforces the export budget", async () => {
-  const logs = service(async () => 0);
+  const logs = service(async () => {});
   const list = vi
     .spyOn(logs, "listAdminLogs")
     .mockImplementation(async (_adminId, query) => {
@@ -79,7 +83,7 @@ it("exports only matching rows with CSV headers and enforces the export budget",
 });
 
 it("rejects exports above the row limit and rate-limited requests", async () => {
-  const logs = service(async () => 0);
+  const logs = service(async () => {});
   vi.spyOn(logs, "listAdminLogs").mockResolvedValue({
     counts: { all: 10001, info: 0, warn: 0, error: 10001 },
     items: [],
@@ -91,7 +95,14 @@ it("rejects exports above the row limit and rate-limited requests", async () => 
     code: ERROR_CODES.EXPORT_ROW_LIMIT_EXCEEDED,
     details: { maxRows: 10000 },
   });
-  const limited = service(async () => 7);
+  const limited = service(async () => {
+    throw new ApiFailure(
+      ERROR_CODES.RATE_LIMITED,
+      "Too many report exports",
+      undefined,
+      { "Retry-After": "7" },
+    );
+  });
   await expect(
     limited.exportLogs("admin", adminLogsExportQuerySchema.parse({})),
   ).rejects.toMatchObject({

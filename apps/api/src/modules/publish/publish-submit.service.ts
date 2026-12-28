@@ -63,7 +63,10 @@ export class PublishSubmitService {
         results.push({ id: target.id, target: await write(target) });
       } catch (error) {
         if (!(error instanceof ApiFailure))
-          this.logger.error({}, "Publication target transaction failed");
+          this.logger.error(
+            { err: error },
+            "Publication target transaction failed",
+          );
         results.push({
           id: target.id,
           error: itemError(error),

@@ -449,6 +449,67 @@ it.each([undefined, { valueJson: { enabled: false } }])(
   },
 );
 
+it("reports corrupted AI credentials as a configuration error instead of disabled", async () => {
+  readSetting.mockResolvedValue({
+    valueJson: {
+      enabled: true,
+      baseUrl: "https://api.example.test/v1",
+      model: "test",
+      protocol: responses,
+    },
+    secretsEncrypted: "not-encrypted",
+  });
+  const provider = vi.fn();
+  vi.stubGlobal("fetch", provider);
+  const availability = await realFetch(
+    new URL("/api/ai/availability", apiOrigin),
+    { headers: { origin: "http://localhost" } },
+  );
+  expect(availability.status).toBe(400);
+  await expect(availability.json()).resolves.toMatchObject({
+    ok: false,
+    error: { code: ERROR_CODES.SERVICE_CONFIGURATION_INCOMPLETE },
+  });
+  const generate = await request(scenarios[0].input);
+  expect(generate.status).toBe(400);
+  await expect(generate.json()).resolves.toMatchObject({
+    error: { code: ERROR_CODES.SERVICE_CONFIGURATION_INCOMPLETE },
+  });
+  expect(provider).not.toHaveBeenCalled();
+  expect(logger.error).toHaveBeenCalledWith(
+    { err: expect.any(Error) },
+    "AI credentials could not be decrypted",
+  );
+});
+
+it("reports decrypted AI credentials without an API key as incomplete", async () => {
+  readSetting.mockResolvedValue({
+    valueJson: {
+      enabled: true,
+      baseUrl: "https://api.example.test/v1",
+      model: "test",
+      protocol: responses,
+    },
+    secretsEncrypted: encryptJson({}, "ab".repeat(32)),
+  });
+  const provider = vi.fn();
+  vi.stubGlobal("fetch", provider);
+  const availability = await realFetch(
+    new URL("/api/ai/availability", apiOrigin),
+    { headers: { origin: "http://localhost" } },
+  );
+  expect(availability.status).toBe(400);
+  await expect(availability.json()).resolves.toMatchObject({
+    ok: false,
+    error: { code: ERROR_CODES.SERVICE_CONFIGURATION_INCOMPLETE },
+  });
+  expect(provider).not.toHaveBeenCalled();
+  expect(logger.error).toHaveBeenCalledWith(
+    {},
+    "AI credentials are incomplete",
+  );
+});
+
 it("reports AI availability from the stored setting", async () => {
   readSetting.mockResolvedValue(undefined);
   const disabled = await realFetch(new URL("/api/ai/availability", apiOrigin), {

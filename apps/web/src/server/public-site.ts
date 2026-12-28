@@ -22,9 +22,9 @@ export async function getPublicContact() {
       return contact;
     logger.warn("Public support email is unconfigured");
     return { ...contact, supportEmail: null };
-  } catch {
-    logger.warn("Public support settings unavailable");
-    return null;
+  } catch (err) {
+    logger.error({ err }, "Public support settings unavailable");
+    throw err;
   }
 }
 
@@ -33,12 +33,11 @@ export async function hasPublicSession() {
   if (!getSessionCookie(requestHeaders)) return false;
   try {
     return Boolean(await getSessionUser(requestHeaders));
-  } catch (error) {
-    if (
-      !(error instanceof ApiFailure && error.code === ERROR_CODES.USER_DISABLED)
-    )
-      logger.warn("Public session lookup failed");
-    return false;
+  } catch (err) {
+    if (err instanceof ApiFailure && err.code === ERROR_CODES.USER_DISABLED)
+      return false;
+    logger.error({ err }, "Public session lookup failed");
+    throw err;
   }
 }
 
@@ -51,8 +50,8 @@ export async function publicRegistration() {
     };
     if (!flags.initialized) return "unavailable";
     return flags.registrationEnabled ? "open" : "closed";
-  } catch {
-    logger.warn("Public registration settings unavailable");
+  } catch (err) {
+    logger.warn({ err }, "Public registration settings unavailable");
     return "failed";
   }
 }

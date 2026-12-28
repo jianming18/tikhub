@@ -5,26 +5,12 @@ import { AdminOpsService } from "./admin-ops.service.js";
 
 afterEach(() => vi.restoreAllMocks());
 
-function service(db: ReturnType<typeof createDb>) {
-  return new AdminOpsService(
-    { getDb: () => db } as never,
-    {
-      getAppRedis: () => ({
-        core: { info: async () => "" },
-        cache: { info: async () => "" },
-      }),
-    } as never,
-    { caddyOnline: async () => false } as never,
-    { gatewayResponses: () => null } as never,
-  );
-}
-
 // Keep Drizzle's SQL generation and row decoding. Fail individual queries at the driver boundary.
-async function probe(failure: RegExp) {
+async function probe(failure?: RegExp) {
   const db = createDb("postgres://localhost/unused");
   const now = new Date().toISOString();
   const query = async ({ text }: { text: string }) => {
-    if (failure.test(text)) throw new Error("private diagnostic");
+    if (failure?.test(text)) throw new Error("private diagnostic");
     if (text.includes("pg_database_size")) return { rows: [{ bytes: "2048" }] };
     if (text.includes("worker_heartbeats"))
       return {
@@ -38,54 +24,74 @@ async function probe(failure: RegExp) {
     return { rows: [] };
   };
   Object.assign(db.$client, { query });
+  const logger = { error: vi.fn(), warn: vi.fn(), info: vi.fn() };
+  const ops = new AdminOpsService(
+    { getDb: () => db } as never,
+    {
+      getAppRedis: () => ({
+        core: { info: async () => "" },
+        cache: { info: async () => "" },
+      }),
+    } as never,
+    { caddyOnline: async () => false } as never,
+    { gatewayResponses: () => null } as never,
+    logger as never,
+  );
   try {
-    const result = await service(db).health("admin");
-    expect(JSON.stringify(result)).not.toContain("private diagnostic");
-    return adminHealthSchema.parse(result);
+    return { result: await ops.health("admin"), logger };
+  } catch (error) {
+    return { error, logger };
   } finally {
     await db.$client.end();
   }
 }
 
-it("keeps live workers and Postgres visible when size, dispatch and activity probes fail", async () => {
-  const result = await probe(/pg_database_size|dispatched_at|last_active_at/);
-  expect(result.postgres).toMatchObject({ online: true, sizeBytes: null });
-  expect(result.worker.online).toBe(true);
-  expect(result.worker.heartbeats.map((row) => row.workerId)).toEqual(["live"]);
-  expect(result.pendingDispatch).toBeNull();
-  expect(result.dispatchDelaySeconds).toBeNull();
-  expect(result.recentActiveUsers).toBeNull();
-  expect(result.counts).toMatchObject({ failed: 4, queued: 0, running: 0 });
-});
-it("isolates heartbeat and task aggregation failures from other statistics", async () => {
-  const result = await probe(/worker_heartbeats|group by/);
-  expect(result.worker.online).toBe(false);
-  expect(result.postgres).toMatchObject({ online: true, sizeBytes: 2048 });
-  expect(result.pendingDispatch).toBe(3);
-  expect(result.counts).toMatchObject({
-    queued: null,
-    running: null,
-    failed: null,
+it("returns live worker, storage and task statistics when every query succeeds", async () => {
+  const { result, logger } = await probe();
+  if (!result) throw new Error("Expected health result");
+  const health = adminHealthSchema.parse(result);
+  expect(health.postgres).toMatchObject({ online: true, sizeBytes: 2048 });
+  expect(health.postgres.latencyMs).toBeGreaterThanOrEqual(0);
+  expect(health.worker.online).toBe(true);
+  expect(health.worker.heartbeats.map((row) => row.workerId)).toEqual(["live"]);
+  expect(health.pendingDispatch).toBe(3);
+  expect(health.dispatchDelaySeconds).toBe(5);
+  expect(health.recentActiveUsers).toBe(3);
+  expect(health.counts).toEqual({
+    queued: 0,
+    running: 0,
+    failed: 4,
     manualReview: 3,
     deleteFailed: 3,
   });
-});
-it("reports a failed connectivity probe without discarding independent results", async () => {
-  const result = await probe(/^select 1$/);
-  expect(result.postgres).toMatchObject({ online: false, latencyMs: null });
-  expect(result.worker.online).toBe(true);
-  expect(result.recentActiveUsers).toBe(3);
+  expect(logger.error).not.toHaveBeenCalled();
+  expect(logger.warn).toHaveBeenCalledWith(
+    expect.objectContaining({ workerId: "invalid" }),
+    "Ignoring invalid worker heartbeat",
+  );
 });
 
-it("isolates unavailable review and cleanup counts", async () => {
-  expect((await probe(/publish_records/)).counts).toMatchObject({
-    manualReview: null,
-    deleteFailed: 3,
-    failed: 4,
-  });
-  expect((await probe(/media_files/)).counts).toMatchObject({
-    manualReview: 3,
-    deleteFailed: null,
-    failed: 4,
-  });
-});
+it.each([
+  ["connectivity", /^select 1$/],
+  ["database size", /pg_database_size/],
+  ["dispatch", /dispatched_at/],
+  ["activity", /last_active_at/],
+  ["worker heartbeats", /worker_heartbeats/],
+  ["task aggregation", /group by/],
+  ["review count", /publish_records/],
+  ["cleanup count", /media_files/],
+])(
+  "fails explicitly and logs the error when the %s query fails",
+  async (_name, failure) => {
+    const { result, error, logger } = await probe(failure);
+    expect(result).toBeUndefined();
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error & { cause?: Error }).cause?.message).toBe(
+      "private diagnostic",
+    );
+    expect(logger.error).toHaveBeenCalledWith(
+      { err: error },
+      "Admin health database query failed",
+    );
+  },
+);

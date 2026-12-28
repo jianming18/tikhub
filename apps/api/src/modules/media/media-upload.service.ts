@@ -8,12 +8,12 @@ import {
   jobType,
   lockUser,
   mediaFiles,
+  ownedMediaForUpdate,
   r2UploadHolds,
   recordMetricEvents,
   resourceOwner,
   serializeMedia,
   storageNodes,
-  type Transaction,
 } from "@tikhub/db";
 import {
   ApiFailure,
@@ -196,23 +196,6 @@ export class MediaUploadService {
     });
   }
 
-  private async ownedMedia(tx: Transaction, owner: string, id: string) {
-    const [row] = await tx
-      .select()
-      .from(mediaFiles)
-      .where(
-        and(
-          eq(mediaFiles.userId, owner),
-          isNull(mediaFiles.coverForId),
-          eq(mediaFiles.id, id),
-        ),
-      )
-      .for("update");
-    if (!row)
-      throw new ApiFailure(ERROR_CODES.NOT_FOUND, "Video file was not found");
-    return row;
-  }
-
   // Retrying a direct PUT never allocates a different key or extends the original cleanup deadline.
   async retryMediaPut(
     actor: string,
@@ -224,7 +207,7 @@ export class MediaUploadService {
       const owner = await resourceOwner(actor, mediaFiles, id, tx);
       const user = await lockUser(tx, owner);
       await auditDelegation(tx, actor, owner, "upload_media", "media", id);
-      const file = await this.ownedMedia(tx, owner, id);
+      const file = await ownedMediaForUpdate(tx, owner, id);
       if (
         file.status !== state.pending_upload ||
         !file.expiresAt ||

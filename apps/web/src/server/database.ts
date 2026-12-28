@@ -5,6 +5,7 @@ import {
   defaultTierId as readDefaultTierId,
   registrationEnabled as readRegistrationEnabled,
   readSetting as readStoredSetting,
+  type SettingKey,
 } from "@tikhub/db";
 import { loadServerEnv } from "./env";
 
@@ -14,17 +15,6 @@ export function webDb() {
 }
 
 type DbReader = Pick<ReturnType<typeof webDb>, "select">;
-type SettingKey =
-  | "site"
-  | "site_availability"
-  | "public_contact"
-  | "storage_policy"
-  | "auth"
-  | "smtp"
-  | "ai"
-  | "scheduler"
-  | "platform_tiktok"
-  | "platform_youtube";
 
 export async function isInitialized(db: DbReader = webDb()) {
   return checkInitialized(db);

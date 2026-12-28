@@ -2,7 +2,6 @@ import {
   type ArgumentsHost,
   Catch,
   type ExceptionFilter,
-  HttpException,
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
@@ -75,17 +74,7 @@ export class ApiExceptionFilter implements ExceptionFilter {
       );
       return;
     }
-    if (exception instanceof HttpException) {
-      this.logger.error({}, "Unhandled API request failure");
-      this.send(
-        response,
-        ERROR_CODES.INTERNAL_ERROR,
-        "An internal error occurred",
-        500,
-      );
-      return;
-    }
-    this.logger.error({}, "Unhandled API request failure");
+    this.logger.error({ err: exception }, "Unhandled API request failure");
     this.send(
       response,
       ERROR_CODES.INTERNAL_ERROR,

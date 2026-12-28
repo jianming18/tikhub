@@ -171,6 +171,27 @@ export async function lockCover(
     throw new ApiFailure(ERROR_CODES.NOT_FOUND, "Cover or video not found");
 }
 
+export async function ownedMediaForUpdate(
+  tx: Transaction,
+  owner: string,
+  id: string,
+) {
+  const [row] = await tx
+    .select()
+    .from(mediaFiles)
+    .where(
+      and(
+        eq(mediaFiles.userId, owner),
+        isNull(mediaFiles.coverForId),
+        eq(mediaFiles.id, id),
+      ),
+    )
+    .for("update");
+  if (!row)
+    throw new ApiFailure(ERROR_CODES.NOT_FOUND, "Video file was not found");
+  return row;
+}
+
 export async function assertMediaOwner(
   owner: string,
   id: string,

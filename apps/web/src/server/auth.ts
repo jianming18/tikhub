@@ -2,7 +2,6 @@ import { type AuthRuntimeDeps, createAuthRuntime } from "@tikhub/auth";
 import * as database from "./database";
 import * as env from "./env";
 import * as log from "./log";
-import * as rateLimit from "./rate-limit";
 import * as redis from "./redis";
 
 const deps: AuthRuntimeDeps = {
@@ -14,10 +13,6 @@ const deps: AuthRuntimeDeps = {
   defaultTierId: (db) => database.defaultTierId(db),
   findUserByEmail: (email, db) => database.findUserByEmail(email, db),
   getRedis: () => redis.webRedis(),
-  limitAuthAttempt: (operation, identity) =>
-    rateLimit.limitAuthAttempt(operation, identity),
-  limitAuthRequest: (request, operation) =>
-    rateLimit.limitAuthRequest(request, operation),
   logger: {
     error: (message) => log.webLogger.error(message),
   },

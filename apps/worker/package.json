@@ -16,6 +16,7 @@
     "@temporalio/common": "1.28.0",
     "@temporalio/worker": "1.28.0",
     "@temporalio/workflow": "1.28.0",
+    "@tikhub/accounts": "workspace:0.0.0",
     "@tikhub/db": "workspace:0.0.0",
     "@tikhub/platforms": "workspace:0.0.0",
     "@tikhub/redis": "workspace:0.0.0",

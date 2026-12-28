@@ -29,7 +29,10 @@ export type AiRuntimeDeps = {
   readSetting: (key: "ai") => Promise<AiSettingRow | undefined>;
   getDb: () => Db;
   getEnv: () => { ENCRYPTION_MASTER_KEY: string };
-  logger: { warn: (context: object, message: string) => void };
+  logger: {
+    warn: (context: object, message: string) => void;
+    error: (context: object, message: string) => void;
+  };
 };
 
 export function createAiRuntime({
@@ -49,17 +52,27 @@ export function createAiRuntime({
       !setting?.secretsEncrypted
     )
       return null;
+    let apiKey: unknown;
     try {
-      const { apiKey } = decryptJson(
+      ({ apiKey } = decryptJson(
         setting.secretsEncrypted,
         getEnv().ENCRYPTION_MASTER_KEY,
+      ));
+    } catch (err) {
+      logger.error({ err }, "AI credentials could not be decrypted");
+      throw new ApiFailure(
+        ERROR_CODES.SERVICE_CONFIGURATION_INCOMPLETE,
+        "AI credentials could not be decrypted",
       );
-      return typeof apiKey === "string" && apiKey.trim()
-        ? { ...parsed.data, apiKey }
-        : null;
-    } catch {
-      return null;
     }
+    if (typeof apiKey !== "string" || !apiKey.trim()) {
+      logger.error({}, "AI credentials are incomplete");
+      throw new ApiFailure(
+        ERROR_CODES.SERVICE_CONFIGURATION_INCOMPLETE,
+        "AI credentials are incomplete",
+      );
+    }
+    return { ...parsed.data, apiKey };
   }
 
   async function aiAvailability() {

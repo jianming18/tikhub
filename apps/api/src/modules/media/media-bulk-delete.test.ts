@@ -90,5 +90,8 @@ it("records bulk-delete failures with the dedicated operation and view", async (
   });
   recordWebError.mockRejectedValueOnce(new Error("offline"));
   await service.recordBulkDeleteError(ERROR_CODES.INTERNAL_ERROR, 500);
-  expect(logger.error).toHaveBeenCalledWith({}, "Web log unavailable");
+  expect(logger.error).toHaveBeenCalledWith(
+    { err: expect.any(Error) },
+    "Web log unavailable",
+  );
 });

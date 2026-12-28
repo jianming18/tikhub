@@ -31,6 +31,7 @@ import {
 import { processStats } from "@tikhub/shared/server";
 import { and, count, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { DatabaseService } from "../../common/database.service.js";
+import { LoggerService } from "../../common/logger.service.js";
 import { RedisService } from "../../common/redis.service.js";
 import { CaddyService } from "./caddy.service.js";
 import { GatewayService } from "./gateway.service.js";
@@ -69,6 +70,7 @@ export class AdminOpsService {
     private readonly redis: RedisService,
     private readonly caddy: CaddyService,
     private readonly gateway: GatewayService,
+    private readonly logger: LoggerService,
   ) {}
 
   async listJobs(query: JobsQuery) {
@@ -140,11 +142,104 @@ export class AdminOpsService {
     const db = this.database.getDb();
     const freshSince = new Date(Date.now() - 90_000);
     const start = performance.now();
-    // Measure the round trip independently of catalog permissions and aggregation cost.
-    const latency = db
-      .execute(sql`select 1`)
-      .then(() => Math.round(performance.now() - start))
-      .catch(() => null);
+    let results: [
+      number,
+      number,
+      { pendingDispatch: number; dispatchDelaySeconds: number }[],
+      { threshold: Record<string, number> }[],
+      { recentActiveUsers: number }[],
+      (typeof workerHeartbeats.$inferSelect)[],
+      { id: string; name: string; usedBytes: number }[],
+      { status: typeof jobs.$inferSelect.status; total: number }[],
+      { manualReview: number }[],
+      { deleteFailed: number }[],
+    ];
+    try {
+      results = await Promise.all([
+        // Measure the round trip independently of catalog permissions and aggregation cost.
+        db
+          .execute(sql`select 1`)
+          .then(() => Math.round(performance.now() - start)),
+        db
+          .execute<{ bytes: string }>(
+            sql`select pg_database_size(current_database()) as bytes`,
+          )
+          .then(({ rows }) => Number(rows[0].bytes)),
+        db
+          .select({
+            pendingDispatch: count(),
+            dispatchDelaySeconds:
+              sql<number>`greatest(0, floor(extract(epoch from (now() - min(${jobs.runAt})))))`.mapWith(
+                Number,
+              ),
+          })
+          .from(jobs)
+          .where(
+            and(
+              eq(jobs.status, jobState.queued),
+              sql`${jobs.dispatchedAt} is null`,
+            ),
+          ),
+        db
+          .select({ threshold: subscriptions.threshold })
+          .from(subscriptions)
+          .where(
+            and(
+              eq(subscriptions.adminUserId, adminId),
+              eq(
+                subscriptions.alertType,
+                adminAlertTypeSchema.enum.outbox_backlog,
+              ),
+              eq(subscriptions.enabled, true),
+            ),
+          ),
+        db
+          .select({ recentActiveUsers: count() })
+          .from(users)
+          .where(
+            and(
+              eq(users.role, userRoleSchema.enum.user),
+              eq(users.status, userStatusSchema.enum.active),
+              sql`${users.lastActiveAt} between now() - interval '15 minutes' and now()`,
+            ),
+          ),
+        db
+          .select()
+          .from(workerHeartbeats)
+          .orderBy(
+            // Rank live workers before LIMIT so a rolling restart cannot hide the remaining consumers.
+            desc(
+              sql`(${workerHeartbeats.status} = ${workerHeartbeatStatusSchema.enum.running} and ${gte(workerHeartbeats.lastHeartbeatAt, freshSince)})`,
+            ),
+            desc(workerHeartbeats.lastHeartbeatAt),
+            workerHeartbeats.workerId,
+          )
+          .limit(25),
+        db
+          .select({
+            id: storageNodes.id,
+            name: storageNodes.name,
+            usedBytes: sql<number>`${storageNodes.usedBytes}`.mapWith(Number),
+          })
+          .from(storageNodes)
+          .orderBy(storageNodes.name),
+        db
+          .select({ status: jobs.status, total: count() })
+          .from(jobs)
+          .groupBy(jobs.status),
+        db
+          .select({ manualReview: count() })
+          .from(publishRecords)
+          .where(eq(publishRecords.status, publication.manual_review)),
+        db
+          .select({ deleteFailed: count() })
+          .from(mediaFiles)
+          .where(eq(mediaFiles.status, media.delete_failed)),
+      ]);
+    } catch (err) {
+      this.logger.error({ err }, "Admin health database query failed");
+      throw err;
+    }
     const [
       latencyMs,
       sizeBytes,
@@ -156,93 +251,7 @@ export class AdminOpsService {
       counts,
       [reviews],
       [cleanup],
-    ] = await Promise.all([
-      latency,
-      db
-        .execute<{ bytes: string }>(
-          sql`select pg_database_size(current_database()) as bytes`,
-        )
-        .then(({ rows }) => Number(rows[0].bytes))
-        .catch(() => null),
-      db
-        .select({
-          pendingDispatch: count(),
-          dispatchDelaySeconds:
-            sql<number>`greatest(0, floor(extract(epoch from (now() - min(${jobs.runAt})))))`.mapWith(
-              Number,
-            ),
-        })
-        .from(jobs)
-        .where(
-          and(
-            eq(jobs.status, jobState.queued),
-            sql`${jobs.dispatchedAt} is null`,
-          ),
-        )
-        .catch(() => []),
-      db
-        .select({ threshold: subscriptions.threshold })
-        .from(subscriptions)
-        .where(
-          and(
-            eq(subscriptions.adminUserId, adminId),
-            eq(
-              subscriptions.alertType,
-              adminAlertTypeSchema.enum.outbox_backlog,
-            ),
-            eq(subscriptions.enabled, true),
-          ),
-        )
-        .catch(() => []),
-      db
-        .select({ recentActiveUsers: count() })
-        .from(users)
-        .where(
-          and(
-            eq(users.role, userRoleSchema.enum.user),
-            eq(users.status, userStatusSchema.enum.active),
-            sql`${users.lastActiveAt} between now() - interval '15 minutes' and now()`,
-          ),
-        )
-        .catch(() => []),
-      db
-        .select()
-        .from(workerHeartbeats)
-        .orderBy(
-          // Rank live workers before LIMIT so a rolling restart cannot hide the remaining consumers.
-          desc(
-            sql`(${workerHeartbeats.status} = ${workerHeartbeatStatusSchema.enum.running} and ${gte(workerHeartbeats.lastHeartbeatAt, freshSince)})`,
-          ),
-          desc(workerHeartbeats.lastHeartbeatAt),
-          workerHeartbeats.workerId,
-        )
-        .limit(25)
-        .catch(() => []),
-      db
-        .select({
-          id: storageNodes.id,
-          name: storageNodes.name,
-          usedBytes: sql<number>`${storageNodes.usedBytes}`.mapWith(Number),
-        })
-        .from(storageNodes)
-        .orderBy(storageNodes.name)
-        .catch(() => []),
-      db
-        .select({ status: jobs.status, total: count() })
-        .from(jobs)
-        .groupBy(jobs.status)
-        .catch(() => null),
-      db
-        .select({ manualReview: count() })
-        .from(publishRecords)
-        .where(eq(publishRecords.status, publication.manual_review))
-        .catch(() => []),
-      db
-        .select({ deleteFailed: count() })
-        .from(mediaFiles)
-        .where(eq(mediaFiles.status, media.delete_failed))
-        .catch(() => []),
-    ]);
+    ] = results;
     const heartbeats = workers.flatMap((row) => {
       const parsed = workerHeartbeatSchema.safeParse({
         ...row,
@@ -255,18 +264,25 @@ export class AdminOpsService {
         startedAt: row.startedAt.toISOString(),
         lastHeartbeatAt: row.lastHeartbeatAt.toISOString(),
       });
-      return parsed.success ? [parsed.data] : [];
+      if (!parsed.success) {
+        this.logger.warn(
+          { workerId: row.workerId, issues: parsed.error.issues },
+          "Ignoring invalid worker heartbeat",
+        );
+        return [];
+      }
+      return [parsed.data];
     });
     const latest = heartbeats[0];
-    const totals = new Map(counts?.map(({ status, total }) => [status, total]));
+    const totals = new Map(counts.map(({ status, total }) => [status, total]));
     const taskCount = (status: typeof jobs.$inferSelect.status) =>
-      counts === null ? null : (totals.get(status) ?? 0);
+      totals.get(status) ?? 0;
     return {
-      pendingDispatch: dispatch?.pendingDispatch ?? null,
-      dispatchDelaySeconds: dispatch?.dispatchDelaySeconds ?? null,
+      pendingDispatch: dispatch.pendingDispatch,
+      dispatchDelaySeconds: dispatch.dispatchDelaySeconds,
       dispatchThresholdSeconds: subscription?.threshold?.seconds ?? null,
-      recentActiveUsers: activity?.recentActiveUsers ?? null,
-      postgres: { online: latencyMs !== null, latencyMs, sizeBytes },
+      recentActiveUsers: activity.recentActiveUsers,
+      postgres: { online: true, latencyMs, sizeBytes },
       worker: {
         online: Boolean(
           latest &&
@@ -281,8 +297,8 @@ export class AdminOpsService {
         queued: taskCount(jobState.queued),
         running: taskCount(jobState.running),
         failed: taskCount(jobState.failed),
-        manualReview: reviews?.manualReview ?? null,
-        deleteFailed: cleanup?.deleteFailed ?? null,
+        manualReview: reviews.manualReview,
+        deleteFailed: cleanup.deleteFailed,
       },
     };
   }

@@ -10,42 +10,38 @@ type ClientErrorReport = z.infer<typeof clientErrorSchema>;
 export class WebErrorsService {
   constructor(private readonly logger: LoggerService) {}
 
-  async recordApiError(code: ErrorCode, status: number) {
+  private async record(entry: Parameters<typeof recordWebError>[0]) {
     try {
-      await recordWebError({ page: "api", code, status });
-    } catch {
-      this.logger.error({}, "Web log unavailable");
+      await recordWebError(entry);
+    } catch (err) {
+      this.logger.error({ err }, "Web log unavailable");
     }
+  }
+
+  recordApiError(code: ErrorCode, status: number) {
+    return this.record({ page: "api", code, status });
   }
 
   async recordClientError(report: ClientErrorReport) {
     await recordWebError(report);
   }
 
-  async recordBulkDeleteError(code: ErrorCode, status: number) {
-    try {
-      await recordWebError({
-        page: "api",
-        operation: "bulk-delete",
-        code,
-        status,
-      });
-    } catch {
-      this.logger.error({}, "Web log unavailable");
-    }
+  recordBulkDeleteError(code: ErrorCode, status: number) {
+    return this.record({
+      page: "api",
+      operation: "bulk-delete",
+      code,
+      status,
+    });
   }
 
-  async recordInvalidSettings(code: ErrorCode, status: number) {
-    try {
-      await recordWebError({
-        page: "api",
-        operation: "invalid-settings",
-        code,
-        status,
-      });
-    } catch {
-      this.logger.error({}, "Web log unavailable");
-    }
+  recordInvalidSettings(code: ErrorCode, status: number) {
+    return this.record({
+      page: "api",
+      operation: "invalid-settings",
+      code,
+      status,
+    });
   }
 
   webErrorView = webErrorView;

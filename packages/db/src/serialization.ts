@@ -2,15 +2,19 @@ import {
   type AccountProfile,
   mediaFileSchema,
   platformParamsSchema,
+  platformSchema,
   publicationSchema,
   socialAccountSchema,
 } from "@tikhub/shared";
+import { createLogger } from "@tikhub/shared/server";
 import type {
   mediaFiles,
   publishRecords,
   socialAccountMetricsDaily,
   socialAccounts,
 } from "./schema/index.js";
+
+const logger = createLogger({ service: "db-serialization" });
 
 type Metrics = Pick<
   typeof socialAccountMetricsDaily.$inferSelect,
@@ -41,6 +45,16 @@ export function serializeMedia(row: typeof mediaFiles.$inferSelect) {
 }
 
 export function serializePublication(row: typeof publishRecords.$inferSelect) {
+  const platformParams = platformParamsSchema.safeParse(row.platformParams);
+  if (!platformParams.success) {
+    logger.error(
+      { err: platformParams.error, publicationId: row.id },
+      "Stored publication platform parameters are invalid",
+    );
+    throw new Error("Stored publication platform parameters are invalid", {
+      cause: platformParams.error,
+    });
+  }
   return publicationSchema.parse({
     id: row.id,
     userId: row.userId,
@@ -49,9 +63,11 @@ export function serializePublication(row: typeof publishRecords.$inferSelect) {
     platform: row.platform,
     title: row.title ?? row.caption?.slice(0, 100) ?? "",
     description: row.description ?? "",
-    tags: row.tags ?? row.hashtags ?? [],
-    platformParams:
-      platformParamsSchema.safeParse(row.platformParams).data ?? {},
+    tags:
+      row.platform === platformSchema.enum.tiktok
+        ? (row.hashtags ?? [])
+        : (row.tags ?? []),
+    platformParams: platformParams.data,
     status: row.status,
     scheduledAt: (row.scheduledAt ?? row.createdAt).toISOString(),
     quotaDate: row.quotaDate,

@@ -1,12 +1,11 @@
 import { PutObjectCommand } from "@aws-sdk/client-s3";
 import {
   chargeR2,
+  checkStorageQuota,
   type Db,
   mediaFiles as files,
   jobState,
-  mediaStorageBytes,
   storageNodes as nodes,
-  quotaTiers,
   r2Space,
   type Transaction,
   users,
@@ -17,13 +16,20 @@ import {
   storageNodeStatusSchema,
   userStatusSchema,
 } from "@tikhub/shared";
-import { and, eq, ne, sql } from "drizzle-orm";
+import { createLogger } from "@tikhub/shared/server";
+import { and, eq, sql } from "drizzle-orm";
 import { type Job, payloadId, settle, withLease } from "./queue.js";
 import { clientFor, videoSource } from "./storage.js";
 import { inspectVideo } from "./video-tools.js";
 
+const logger = createLogger({ service: "worker-media" });
 const ready = mediaFileStatusSchema.enum.ready;
 const active = storageNodeStatusSchema.enum.active;
+type CoverSkipReason = "owner" | "quota" | "node" | "r2";
+type CoverReservation =
+  | { kind: "reserved"; key: string }
+  | { kind: "existing" }
+  | { kind: "skipped"; reason: CoverSkipReason };
 function owned(job: Job) {
   return and(
     eq(files.id, payloadId(job, "mediaFileId")),
@@ -38,52 +44,30 @@ async function reserveCover(
   file: typeof files.$inferSelect,
   bytes: bigint,
   tier: string | null,
-) {
-  if (!file.userId || !file.storageNodeId) return;
+): Promise<CoverReservation> {
+  if (!file.userId) return { kind: "skipped", reason: "owner" };
+  if (!file.storageNodeId) return { kind: "skipped", reason: "node" };
   if (file.thumbnailKey) {
     if (file.thumbnailPending) {
       if (bytes !== file.thumbnailSizeBytes)
         throw new Error("Cover reservation changed");
-      return file.thumbnailKey;
+      return { kind: "reserved", key: file.thumbnailKey };
     }
-    return;
+    return { kind: "existing" };
   }
-  if (tier !== null) {
-    const [limit] = await tx
-      .select()
-      .from(quotaTiers)
-      .where(eq(quotaTiers.id, tier));
-    const [usage] = await tx
-      .select({
-        bytes: sql<bigint>`coalesce(sum(${mediaStorageBytes}),0)`.mapWith(
-          BigInt,
-        ),
-      })
-      .from(files)
-      .where(
-        and(
-          eq(files.userId, file.userId),
-          ne(files.status, mediaFileStatusSchema.enum.deleted),
-        ),
-      );
-    if (
-      !limit ||
-      usage.bytes + bytes > limit.maxStorageBytes ||
-      bytes > limit.maxFileSizeBytes
-    )
-      return;
-  }
+  if (await checkStorageQuota(tx, file.userId, tier, bytes, 0n))
+    return { kind: "skipped", reason: "quota" };
   const [node] = await tx
     .select()
     .from(nodes)
     .where(and(eq(nodes.id, file.storageNodeId), eq(nodes.status, active)))
     .for("no key update");
-  if (!node) return;
+  if (!node) return { kind: "skipped", reason: "node" };
   const [available] = await tx
     .select({ id: nodes.id })
     .from(nodes)
     .where(and(eq(nodes.id, node.id), r2Space(tx, bytes)));
-  if (!available) return;
+  if (!available) return { kind: "skipped", reason: "r2" };
   const key = `${file.objectKey}.generated.jpg`;
   await tx
     .update(nodes)
@@ -97,7 +81,7 @@ async function reserveCover(
       thumbnailSizeBytes: bytes,
     })
     .where(eq(files.id, file.id));
-  return key;
+  return { kind: "reserved", key };
 }
 
 export async function inspectMedia(
@@ -161,13 +145,28 @@ export async function inspectMedia(
       await settle(tx, job, jobState.cancelled);
       return;
     }
-    if (!cover && current.thumbnailPending)
-      throw new Error("Cover unavailable");
-    const reserved =
-      cover &&
-      (await reserveCover(tx, current, BigInt(cover.length), user.tierId));
-    if (!reserved) await settle(tx, job, jobState.succeeded);
-    return reserved;
+    if (!cover) {
+      if (current.thumbnailPending) throw new Error("Cover unavailable");
+      await settle(tx, job, jobState.succeeded);
+      return undefined;
+    }
+    const reservation = await reserveCover(
+      tx,
+      current,
+      BigInt(cover.length),
+      user.tierId,
+    );
+    if (reservation.kind === "skipped") {
+      logger.warn(
+        { mediaFileId: current.id, reason: reservation.reason },
+        "Cover generation skipped",
+      );
+    }
+    if (reservation.kind !== "reserved") {
+      await settle(tx, job, jobState.succeeded);
+      return undefined;
+    }
+    return reservation.key;
   });
   if (!key || !cover) return;
 

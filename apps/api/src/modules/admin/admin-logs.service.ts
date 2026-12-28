@@ -13,7 +13,6 @@ import {
   type AdminLogItem,
   type AdminLogsQuery,
   type AdminLogsResult,
-  ApiFailure,
   type adminLogsExportQuerySchema,
   adminLogsResultSchema,
   ERROR_CODES,
@@ -345,14 +344,7 @@ export class AdminLogsService {
     adminId: string,
     query: z.output<typeof adminLogsExportQuerySchema>,
   ) {
-    const retryAfter = await this.rateLimit.consumeExportBudget(adminId);
-    if (retryAfter)
-      throw new ApiFailure(
-        ERROR_CODES.RATE_LIMITED,
-        "Too many report exports",
-        undefined,
-        { "Retry-After": String(retryAfter) },
-      );
+    await this.rateLimit.assertExportBudget(adminId);
     // Read one bounded snapshot. Pagination is never accepted from the export URL.
     const result = await this.listAdminLogs(adminId, {
       ...query,

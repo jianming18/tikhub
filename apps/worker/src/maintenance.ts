@@ -1,6 +1,7 @@
 import {
   adminAlertEvents,
   adminAuditLogs,
+  authorizationCheckRetrySql,
   type Db,
   enqueue,
   expireYoutubeRevocations,
@@ -252,7 +253,7 @@ async function queueAuthorizationChecks(db: Db, activeDays: number) {
       // Bound retries even when the previous check exhausted its queue attempts.
       await tx
         .update(a)
-        .set({ nextAuthorizationCheckAt: sql`now()+interval '1 day'` })
+        .set({ nextAuthorizationCheckAt: authorizationCheckRetrySql() })
         .where(eq(a.id, id));
     }
   });

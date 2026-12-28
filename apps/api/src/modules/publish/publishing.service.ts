@@ -8,6 +8,7 @@ import {
   lockCover,
   lockUser,
   missingResource,
+  ownedTarget,
   paginate,
   publishKey,
   publishRecords,
@@ -93,9 +94,6 @@ function validateDirect(
     );
 }
 
-const ownedRecord = (userId: string, id: string) =>
-  and(eq(publishRecords.userId, userId), eq(publishRecords.id, id));
-
 function expectRecord(row: typeof publishRecords.$inferSelect | undefined) {
   if (!row)
     throw new ApiFailure(ERROR_CODES.NOT_FOUND, "Publication was not found");
@@ -117,7 +115,7 @@ export class PublishingService {
     const [row] = await db
       .select()
       .from(publishRecords)
-      .where(ownedRecord(owner, id));
+      .where(ownedTarget(owner, id));
     return (
       await withOwners(
         [serializePublicationTarget(expectRecord(row))],
@@ -214,7 +212,7 @@ export class PublishingService {
     const db = this.database.getDb();
     const owner = await resourceOwner(actor, publishRecords, id, db);
     const [before] = input
-      ? await db.select().from(publishRecords).where(ownedRecord(owner, id))
+      ? await db.select().from(publishRecords).where(ownedTarget(owner, id))
       : [];
     const creator =
       before?.status === state.queued &&
@@ -269,7 +267,7 @@ export class PublishingService {
             scheduledAt: record.scheduledAt ?? now,
             quotaDate: record.quotaDate ?? utcDay(record.scheduledAt ?? now),
           })
-          .where(ownedRecord(owner, id))
+          .where(ownedTarget(owner, id))
           .returning();
         if (record.status === state.queued)
           await scheduleMediaRetention(tx, cancelled.mediaFileId);
@@ -318,7 +316,7 @@ export class PublishingService {
           ...(changed ? { scheduledAt, scheduleTimeZone: "UTC" } : {}),
           updatedAt: now,
         })
-        .where(ownedRecord(owner, id))
+        .where(ownedTarget(owner, id))
         .returning();
       return serializePublication(updated);
     });

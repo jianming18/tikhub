@@ -4,6 +4,7 @@ import {
   type Db,
   recordMailResult,
   recordMetricEvents,
+  type SettingKey,
   sessions,
   type Transaction,
   users,
@@ -43,17 +44,6 @@ import { z } from "zod";
 import { currentPolicyRecord, needsPolicyConsent } from "./policy-record.js";
 
 type DbReader = Pick<Db, "select">;
-type SettingKey =
-  | "site"
-  | "site_availability"
-  | "public_contact"
-  | "storage_policy"
-  | "auth"
-  | "smtp"
-  | "ai"
-  | "scheduler"
-  | "platform_tiktok"
-  | "platform_youtube";
 type SettingRow = {
   valueJson: Record<string, unknown>;
   secretsEncrypted: string | null;
@@ -85,7 +75,7 @@ export type AuthRuntimeDeps = {
     db?: DbReader,
   ) => Promise<{ id: string; status: string } | undefined>;
   getRedis: () => AppRedis;
-  limitAuthAttempt: (
+  limitAuthAttempt?: (
     operation:
       | "ai"
       | "password"
@@ -96,7 +86,7 @@ export type AuthRuntimeDeps = {
       | "verify",
     identity?: string,
   ) => Promise<void>;
-  limitAuthRequest: (
+  limitAuthRequest?: (
     request: Request,
     operation: "setup" | "login" | "register" | "reset" | "password" | "verify",
   ) => Promise<void>;
@@ -122,6 +112,15 @@ export function createAuthRuntime(deps: AuthRuntimeDeps) {
     limitAuthRequest,
     logger,
   } = deps;
+
+  function requireLimiters() {
+    if (!limitAuthAttempt || !limitAuthRequest)
+      throw new ApiFailure(
+        ERROR_CODES.SERVICE_CONFIGURATION_INCOMPLETE,
+        "Auth rate limiting is not configured",
+      );
+    return { attempt: limitAuthAttempt, request: limitAuthRequest };
+  }
 
   async function siteOrigin() {
     const site = siteSettingsSchema.safeParse({
@@ -534,9 +533,10 @@ export function createAuthRuntime(deps: AuthRuntimeDeps) {
   }
 
   async function signUp(request: Request) {
-    await limitAuthRequest(request, "register");
+    const limit = requireLimiters();
+    await limit.request(request, "register");
     const input = await parseJsonBody(request, registrationSchema);
-    await limitAuthAttempt("register", input.email);
+    await limit.attempt("register", input.email);
     const response = await runAuthPost(
       request,
       "sign-up/email",
@@ -569,9 +569,10 @@ export function createAuthRuntime(deps: AuthRuntimeDeps) {
   }
 
   async function signIn(request: Request) {
-    await limitAuthRequest(request, "login");
+    const limit = requireLimiters();
+    await limit.request(request, "login");
     const input = await parseJsonBody(request, loginSchema);
-    await limitAuthAttempt("login", input.email);
+    await limit.attempt("login", input.email);
     const user = await findUserByEmail(input.email);
     if (!user)
       throw new ApiFailure(
@@ -595,9 +596,10 @@ export function createAuthRuntime(deps: AuthRuntimeDeps) {
   }
 
   async function requestPasswordReset(request: Request) {
-    await limitAuthRequest(request, "reset");
+    const limit = requireLimiters();
+    await limit.request(request, "reset");
     const input = await parseJsonBody(request, passwordResetRequestSchema);
-    await limitAuthAttempt("reset", input.email);
+    await limit.attempt("reset", input.email);
     await requireMailer();
     const response = await runAuthPost(request, "request-password-reset", {
       ...input,
@@ -608,7 +610,8 @@ export function createAuthRuntime(deps: AuthRuntimeDeps) {
   }
 
   async function resetPassword(request: Request) {
-    await limitAuthRequest(request, "reset");
+    const limit = requireLimiters();
+    await limit.request(request, "reset");
     const { password, token } = await parseJsonBody(
       request,
       passwordResetSchema,
@@ -663,7 +666,8 @@ export function createAuthRuntime(deps: AuthRuntimeDeps) {
 
     const reset = /^reset-password\/[a-zA-Z0-9_-]+$/.test(endpoint);
     if (reset || endpoint === "verify-email") {
-      await limitAuthRequest(request, "verify");
+      const limit = requireLimiters();
+      await limit.request(request, "verify");
       const base = await authOrigin(request.headers);
       const url = new URL(`/api/auth/${endpoint}`, base);
       if (reset) {
