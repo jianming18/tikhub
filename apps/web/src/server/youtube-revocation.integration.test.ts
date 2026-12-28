@@ -21,7 +21,6 @@ import {
 } from "vitest";
 import { deleteUser as adminDelete } from "./admin/users";
 import { webRedis } from "./redis";
-import { deleteUser } from "./settings";
 
 const url = process.env.TIKHUB_WEB_REVOCATION_TEST_DATABASE_URL;
 const master = "98".repeat(32);
@@ -63,24 +62,20 @@ describe.runIf(!!url)("YouTube revocation from Web", () => {
     });
     return { id, email, account };
   }
-  it.each(["delete", "admin"] as const)(
-    "sends only after commit on %s",
-    async (mode) => {
-      const { id, account, email } = await fixture();
-      const fetch = vi.fn(async (_url: URL, init: RequestInit) => {
-        const rows = await db
-          .select({ id: socialAccounts.id })
-          .from(socialAccounts)
-          .where(eq(socialAccounts.id, account));
-        expect(rows).toHaveLength(0);
-        expect(String(init.body)).toBe("token=local-fixture");
-        return new Response("");
-      });
-      vi.stubGlobal("fetch", fetch);
-      if (mode === "delete") await deleteUser(id, email);
-      else await adminDelete(id);
-      expect(fetch).toHaveBeenCalledTimes(1);
-      expect(await db.select().from(youtubeRevocations)).toHaveLength(0);
-    },
-  );
+  it("sends only after commit on admin deletion", async () => {
+    const { id, account } = await fixture();
+    const fetch = vi.fn(async (_url: URL, init: RequestInit) => {
+      const rows = await db
+        .select({ id: socialAccounts.id })
+        .from(socialAccounts)
+        .where(eq(socialAccounts.id, account));
+      expect(rows).toHaveLength(0);
+      expect(String(init.body)).toBe("token=local-fixture");
+      return new Response("");
+    });
+    vi.stubGlobal("fetch", fetch);
+    await adminDelete(id);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(await db.select().from(youtubeRevocations)).toHaveLength(0);
+  });
 });

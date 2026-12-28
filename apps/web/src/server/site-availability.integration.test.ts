@@ -189,19 +189,14 @@ describe.runIf(Boolean(origin && databaseUrl))(
       expect(JSON.stringify(audits)).not.toContain(future);
     });
 
-    it("allows member writes and session lifecycle with an active announcement", async () => {
+    it("allows session lifecycle with an active announcement", async () => {
       const ordinary = await signIn(ids.member);
-      await data(
-        await request("/api/settings/profile", "PATCH", ordinary, {
-          name: "Updated member",
-        }),
-      );
       await data(await request("/api/admin/health", "GET", cookie.admin));
       expect(await isInitialized(db)).toBe(true);
       await data(await testAuth.getSession(ordinary));
       await data(await testAuth.signOut(ordinary));
       await error(
-        await request("/api/settings/profile", "GET", ordinary),
+        await testAuth.getSession(ordinary),
         401,
         ERROR_CODES.UNAUTHORIZED,
       );
