@@ -104,19 +104,6 @@ function webGet(path: string, headers?: HeadersInit) {
   return fetch(new URL(path, webOrigin), { headers, redirect: "manual" });
 }
 
-function webPost(path: string, data: object, headers?: Record<string, string>) {
-  return fetch(new URL(path, webOrigin), {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      origin: webOrigin,
-      ...headers,
-    },
-    body: JSON.stringify(data),
-    redirect: "manual",
-  });
-}
-
 async function expectError(response: Response, status: number, code: string) {
   const data = await response.json();
   expect(response.status, JSON.stringify(data)).toBe(status);
@@ -545,7 +532,7 @@ describe.runIf(run)("AuthModule API with PostgreSQL", () => {
     const original = await record();
     await db.update(users).set({ privacyVersion: "previous" }).where(owned);
     for (const response of [
-      await webGet("/api/settings/profile", context),
+      await apiGet("/api/settings/profile", context),
       await apiPost("/api/accounts/groups", {}, context),
       await apiGet("/api/accounts/oauth/youtube/callback", context),
     ]) {
@@ -554,12 +541,12 @@ describe.runIf(run)("AuthModule API with PostgreSQL", () => {
     expect((await apiGet(sessionPath, context)).status).toBe(200);
     expect((await pageGet("/terms", context)).status).toBe(200);
     await expectError(
-      await webPost(path, current),
+      await apiPost(path, current),
       401,
       ERROR_CODES.UNAUTHORIZED,
     );
     await expectError(
-      await webPost(path, current, { cookie: adminCookie }),
+      await apiPost(path, current, { cookie: adminCookie }),
       403,
       ERROR_CODES.FORBIDDEN,
     );
@@ -570,7 +557,7 @@ describe.runIf(run)("AuthModule API with PostgreSQL", () => {
       { userId: original.id },
     ]) {
       await expectError(
-        await webPost(path, { ...current, ...invalid }, context),
+        await apiPost(path, { ...current, ...invalid }, context),
         400,
         ERROR_CODES.VALIDATION_ERROR,
       );
@@ -579,8 +566,8 @@ describe.runIf(run)("AuthModule API with PostgreSQL", () => {
       original.policiesAcceptedAt,
     );
     const responses = await Promise.all([
-      webPost(path, current, context),
-      webPost(path, current, context),
+      apiPost(path, current, context),
+      apiPost(path, current, context),
     ]);
     expect(responses.map((r) => r.status)).toEqual([200, 200]);
     const accepted = await record();
@@ -588,11 +575,11 @@ describe.runIf(run)("AuthModule API with PostgreSQL", () => {
     expect(accepted.policiesAcceptedAt?.getTime()).toBeGreaterThan(
       original.policiesAcceptedAt?.getTime() ?? 0,
     );
-    expect((await webPost(path, current, context)).status).toBe(200);
+    expect((await apiPost(path, current, context)).status).toBe(200);
     expect((await record()).policiesAcceptedAt).toEqual(
       accepted.policiesAcceptedAt,
     );
-    expect((await webGet("/api/settings/profile", context)).status).toBe(200);
+    expect((await apiGet("/api/settings/profile", context)).status).toBe(200);
     await db.update(users).set({ policiesAcceptedAt: null }).where(owned);
     await expectError(
       await apiGet("/api/accounts", context),

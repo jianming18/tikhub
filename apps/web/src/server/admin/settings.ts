@@ -1,4 +1,8 @@
-import { systemSettings } from "@tikhub/db";
+import {
+  siteAvailabilityFromRow,
+  systemSettings,
+  writeSiteAvailability,
+} from "@tikhub/db";
 import {
   type adminSettingInputs,
   adminSettingsSchema,
@@ -10,10 +14,6 @@ import {
 import { z } from "zod";
 import { webDb } from "../database";
 import { getWebEnv } from "../env";
-import {
-  siteAvailabilityFromRow,
-  writeSiteAvailability,
-} from "../site-availability";
 import { listAlertSubscriptions } from "./alerts";
 import { defaults, prepareCredentials } from "./settings-credentials";
 import { saveDomain } from "./settings-domain";
@@ -125,6 +125,7 @@ export async function saveSettings(
     const saved = await writeSiteAvailability(
       siteAvailabilityWriteSchema.parse(input),
       adminId,
+      webDb(),
     );
     // Pair the editor's draft with its own committed version even if another tab saves immediately.
     const settings = await getSettings(adminId);

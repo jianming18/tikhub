@@ -31,7 +31,7 @@ import {
 } from "@tikhub/shared";
 import { encryptSecret } from "@tikhub/shared/server";
 import { hashPassword } from "better-auth/crypto";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { NextRequest } from "next/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
@@ -40,6 +40,7 @@ import { currentPolicyRecord } from "./policy-record";
 import { createTestAuth } from "./test-auth";
 
 const origin = process.env.TIKHUB_BUSINESS_TEST_ORIGIN;
+const apiOrigin = process.env.API_INTERNAL_URL ?? "http://127.0.0.1:3001";
 const databaseUrl = process.env.TIKHUB_BUSINESS_TEST_DATABASE_URL;
 const key = process.env.ENCRYPTION_MASTER_KEY;
 const password = "Business-integration-password!";
@@ -51,6 +52,10 @@ describe.runIf(Boolean(origin && databaseUrl && key))(
     let testAuth: ReturnType<typeof createTestAuth>;
     const tier = `tier-${randomUUID()}`;
     const storageNodeId = `node-${randomUUID()}`;
+    const createdUserIds: string[] = [];
+    const createdAccountIds: string[] = [];
+    const createdMediaIds: string[] = [];
+    const createdRecordIds: string[] = [];
     beforeAll(async () => {
       vi.stubEnv("DATABASE_URL", databaseUrl);
       vi.stubEnv("BETTER_AUTH_URL", origin);
@@ -78,6 +83,30 @@ describe.runIf(Boolean(origin && databaseUrl && key))(
     });
     afterAll(async () => {
       await testAuth?.close();
+      if (databaseUrl) {
+        const dedupeKeys = [
+          ...createdRecordIds.map((id) => publishKey(id)),
+          ...createdMediaIds.map((id) => `cleanup:${id}`),
+        ];
+        if (dedupeKeys.length)
+          await db.delete(jobs).where(inArray(jobs.dedupeKey, dedupeKeys));
+        if (createdRecordIds.length)
+          await db
+            .delete(publishRecords)
+            .where(inArray(publishRecords.id, createdRecordIds));
+        if (createdMediaIds.length)
+          await db
+            .delete(mediaFiles)
+            .where(inArray(mediaFiles.id, createdMediaIds));
+        if (createdAccountIds.length)
+          await db
+            .delete(socialAccounts)
+            .where(inArray(socialAccounts.id, createdAccountIds));
+        if (createdUserIds.length)
+          await db.delete(users).where(inArray(users.id, createdUserIds));
+        await db.delete(storageNodes).where(eq(storageNodes.id, storageNodeId));
+        await db.delete(quotaTiers).where(eq(quotaTiers.id, tier));
+      }
       vi.unstubAllEnvs();
       await closeDb();
       if (databaseUrl) await db.$client.end();
@@ -89,7 +118,7 @@ describe.runIf(Boolean(origin && databaseUrl && key))(
         redirect: "manual",
         headers: {
           cookie,
-          origin: origin ?? "",
+          origin: apiOrigin,
           ...(body === undefined ? {} : { "content-type": "application/json" }),
         },
         body: body === undefined ? undefined : JSON.stringify(body),
@@ -141,6 +170,7 @@ describe.runIf(Boolean(origin && databaseUrl && key))(
       });
       const cookie = await testAuth.signIn(email, password);
       if (!cookie) throw new Error("Session cookie was missing");
+      createdUserIds.push(id);
       return { id, email, cookie };
     }
     async function target(owner: string) {
@@ -155,6 +185,7 @@ describe.runIf(Boolean(origin && databaseUrl && key))(
         displayName: "Test",
         accessTokenEncrypted: "fixture",
       });
+      createdAccountIds.push(id);
       return id;
     }
     async function ready(owner: string) {
@@ -169,6 +200,7 @@ describe.runIf(Boolean(origin && databaseUrl && key))(
         originalFilename: "fixture.mp4",
         status: mediaFileStatusSchema.enum.ready,
       });
+      createdMediaIds.push(id);
       return id;
     }
     it("enforces owner isolation, profile field restrictions and password verification", async () => {
@@ -220,6 +252,7 @@ describe.runIf(Boolean(origin && databaseUrl && key))(
       const media = await ready(member.id);
       const account = await target(member.id);
       const recordId = randomUUID();
+      createdRecordIds.push(recordId);
       const scheduledAt = new Date(Date.now() + 864e5);
       await db.insert(publishRecords).values({
         id: recordId,

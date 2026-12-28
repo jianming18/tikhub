@@ -1,4 +1,4 @@
-import { r2Limits } from "@tikhub/shared";
+import { r2Limits } from "./admin.js";
 
 type Bucket = {
   capacityLimitBytes: number | bigint;

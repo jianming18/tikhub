@@ -4,6 +4,7 @@ import { AccessGuard } from "../../common/access.guard.js";
 import { AuthController } from "./auth.controller.js";
 import { ClientErrorsController } from "./client-errors.controller.js";
 import { ClientErrorsService } from "./client-errors.service.js";
+import { DeviceSessionsService } from "./device-sessions.service.js";
 import { MailerService } from "./mailer.service.js";
 import { SessionService } from "./session.service.js";
 import { SetupController } from "./setup.controller.js";
@@ -22,12 +23,13 @@ import { TourService } from "./tour.service.js";
   ],
   providers: [
     SessionService,
+    DeviceSessionsService,
     MailerService,
     SetupService,
     TourService,
     ClientErrorsService,
     { provide: APP_GUARD, useClass: AccessGuard },
   ],
-  exports: [SessionService, MailerService],
+  exports: [SessionService, DeviceSessionsService, MailerService],
 })
 export class AuthModule {}
