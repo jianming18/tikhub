@@ -26,11 +26,11 @@
 
 ## 契约对照
 
-删除旧 Web route 前，以旧 Web 3101 route 与新 API 3001 对同一请求逐项比较状态码、关键 headers 与 body（JSON 归一化 `Content-Type` 字符集）：15/15 一致（TikTok 有效/无效签名/错误 client_key/非法 content/超限/不支持事件；YouTube GET 非法 topic/非法 query/challenge/重放；POST 无效签名/非法 XML/超限/有效/重复）。证据：`~/.capy/artifacts/captain-captain/logs/batch9-browser/contract-comparison.json`。
+删除旧 Web route 前，以旧 Web 3101 route 与新 API 3001 对同一请求逐项比较状态码、关键 headers 与 body（JSON 归一化 `Content-Type` 字符集）：15/15 一致（TikTok 签名/时间窗/client_key/content/超限/不支持事件；YouTube GET 非法 topic/非法 query/challenge/重放；POST 无效签名/非法 XML/超限/有效/重复）。其中 TikTok 契约脚本的 `tiktok valid`/`unsupported event` 因 fixture 未匹配平台凭据在新旧两端均返回 403，有效签名 200 路径由 `webhooks.integration.test.ts` 覆盖；YouTube 有效验证 200 与有效通知 204 在契约对照中命中。证据：`~/.capy/artifacts/captain-captain/logs/batch9-browser/contract-comparison.json`。
 
 ## 代理验证
 
-Web 3101（`API_INTERNAL_URL=http://127.0.0.1:3001`，旧 route 已删）与直连 API 3001 对比 3 个方法的状态码、headers、错误 envelope 与原始 body 验签：15/15 一致；证据 `~/.capy/artifacts/captain-captain/logs/batch9-browser/proxy-verify.json`。经代理复查 headers：`/login` 返回页面 CSP nonce 与全局安全头；`/api/setup/status` 返回 API 的 `Referrer-Policy: no-referrer`、`Cache-Control: private, no-store`；`/api/webhooks/tiktok` 403 返回 API 全局安全头与 `private, no-store`。
+Web 3101（`API_INTERNAL_URL=http://127.0.0.1:3001`，旧 route 已删）与直连 API 3001 对比 3 个方法的状态码、headers、错误 envelope 与原始 body 验签：15/15 一致（TikTok 成功路径同样由 API 集成测试覆盖）；证据 `~/.capy/artifacts/captain-captain/logs/batch9-browser/proxy-verify.json`。经代理复查 headers：`/login` 返回页面 CSP nonce 与全局安全头；`/api/setup/status` 返回 API 的 `Referrer-Policy: no-referrer`、`Cache-Control: private, no-store`；`/api/webhooks/tiktok` 403 返回 API 全局安全头与 `private, no-store`。
 
 ## 浏览器回归
 
