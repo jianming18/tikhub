@@ -18,15 +18,18 @@ import { InputField } from "@/components/shadcn/editor-fields";
 import { FilePicker } from "@/components/shadcn/file-picker";
 import { FeatureSwitch, FormActions } from "@/components/shadcn/form-actions";
 import { RemoteImage } from "@/components/shadcn/workspace-elements";
+import {
+  BusinessError,
+  BusinessNotice,
+} from "@/components/workspace/workspace-ui";
 import { reportClientError } from "@/lib/client-errors";
 import {
   jsonMutation,
   useWorkspaceAction,
   workspaceRequest,
 } from "@/lib/workspace-api";
-import { AdminFeedback } from "./admin-ui";
 import { SettingsSection } from "./settings-section";
-import { tourPath, uploadTourFile } from "./tour-upload";
+import { TourUploadError, tourPath, uploadTourFile } from "./tour-upload";
 
 type Video = NonNullable<TourContent["video"]>;
 type Upload = (
@@ -47,6 +50,7 @@ export function AdminTour({ initial }: { initial: Tour }) {
 
 function Editor({ initial }: { initial: Tour }) {
   const t = useTranslations("Home.tour");
+  const common = useTranslations("Business");
   const [saved, setSaved] = useState(initial);
   const [draft, setDraft] = useState(initial);
   const [notice, setNotice] = useState(false);
@@ -75,12 +79,16 @@ function Editor({ initial }: { initial: Tour }) {
         setUploading(true);
         void action
           .run(async () => {
-            const result = await uploadTourFile(file, accept);
-            if (!result) {
-              setInvalid(true);
-              return;
+            try {
+              apply(await uploadTourFile(file, accept));
+            } catch (error) {
+              if (error instanceof TourUploadError) {
+                reportClientError("VALIDATION", "admin");
+                setInvalid(true);
+                return;
+              }
+              throw error;
             }
-            apply(result);
           })
           .finally(() => setUploading(false));
       }}
@@ -175,10 +183,21 @@ function Editor({ initial }: { initial: Tour }) {
               {t("badFile")}
             </div>
           )}
-          <AdminFeedback
-            error={action.error}
-            notice={notice ? t("saved") : undefined}
-          />
+          {action.error && (
+            <div role="alert">
+              <BusinessError
+                title={
+                  common.has(`errors.${action.error}`)
+                    ? common(`errors.${action.error}`)
+                    : common("errors.INTERNAL_ERROR")
+                }
+                error={action.error}
+              />
+            </div>
+          )}
+          {!action.error && notice && (
+            <BusinessNotice>{t("saved")}</BusinessNotice>
+          )}
           <FormActions>
             <Button
               aria-busy={action.pending && !uploading}
