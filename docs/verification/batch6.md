@@ -4,7 +4,7 @@
 
 ## 迁移范围
 
-`GET/PATCH /api/settings/profile`、`POST /api/settings/password`、`DELETE /api/settings/account`、`POST /api/settings/policies` 共 5 个 live 方法由 `apps/api` 的 `SettingsModule` 承接；保持个人资料/配额/用量/管理员 storageSummary、改密校验与 5 次/60 秒限流、删除账号清理/会话撤销/缓存清理/YouTube 撤权（仅事务提交后发送）、政策同意幂等与管理员不可删除/修改等既有行为；`DELETE /api/settings/account` 与 `POST /api/settings/policies` 允许待同意政策用户访问。
+`GET/PATCH /api/settings/profile`、`POST /api/settings/password`、`DELETE /api/settings/account`、`POST /api/settings/policies` 共 5 个 live 方法由 `apps/api` 的 `SettingsModule` 承接；保持个人资料/配额/用量/管理员 storageSummary、改密校验与每用户 6 次/60 秒限流、删除账号清理/会话撤销/缓存清理/YouTube 撤权（仅事务提交后发送）、政策同意幂等与管理员不可删除/修改等既有行为；`DELETE /api/settings/account` 与 `POST /api/settings/policies` 允许待同意政策用户访问。
 
 ## 测试
 
