@@ -12,6 +12,7 @@ import { readBoundedBody } from "@tikhub/shared/server";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { DatabaseService } from "../../common/database.service.js";
+import { LoggerService } from "../../common/logger.service.js";
 import { getApiEnv } from "../../config/env.js";
 import { AdminAuditService } from "./admin-audit.service.js";
 import { CaddyService } from "./caddy.service.js";
@@ -28,6 +29,7 @@ export class SettingsDomainService {
     private readonly caddy: CaddyService,
     private readonly audit: AdminAuditService,
     private readonly store: SettingsStoreService,
+    private readonly logger: LoggerService,
   ) {}
 
   // Commit the intent before contacting Caddy. A crash after /load replays the same full configuration.
@@ -70,6 +72,14 @@ export class SettingsDomainService {
           );
           if (!response.ok) {
             await response.body?.cancel();
+            this.logger.warn(
+              {
+                domain: domain.data,
+                reason: "http_status",
+                status: response.status,
+              },
+              "Domain verification probe did not confirm the site",
+            );
             return;
           }
           const body = await readBoundedBody(
@@ -80,8 +90,18 @@ export class SettingsDomainService {
           const status = siteStatusSchema.safeParse(
             JSON.parse(body.toString()),
           );
-          if (!status.success || !status.data.ok) return;
-        } catch {
+          if (!status.success || !status.data.ok) {
+            this.logger.warn(
+              { domain: domain.data, reason: "invalid_status" },
+              "Domain verification probe did not confirm the site",
+            );
+            return;
+          }
+        } catch (err) {
+          this.logger.warn(
+            { err, domain: domain.data, reason: "probe_failed" },
+            "Domain verification probe failed",
+          );
           return;
         }
         verified = {
