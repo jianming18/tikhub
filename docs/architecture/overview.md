@@ -4,7 +4,7 @@
 
 - 共享契约、枚举与错误码：`packages/shared/src/`
 - 数据库表结构与迁移：`packages/db/src/schema/`、`packages/db/drizzle/`
-- API 路由与业务服务：`apps/api/src/`（批次 1–2 已承接 AuthModule 与 AccountsModule；其余业务接口迁移完成前仍由 `apps/web/src/app/api/`、`apps/web/src/server/` 承载）
+- API 路由与业务服务：`apps/api/src/`（批次 1–4 已承接 AuthModule、AccountsModule、MediaModule 与 PublishModule；其余业务接口迁移完成前仍由 `apps/web/src/app/api/`、`apps/web/src/server/` 承载）
 - 异步任务与维护调度：`apps/worker/src/`
 - 平台适配器：`packages/platforms/src/`
 - 共享运行时：`packages/{shared,db,redis,auth,accounts,storage,ai}/src/`
@@ -16,14 +16,14 @@
 | **PostgreSQL**             | 业务事实、权限、有效会话、加密凭据、配额、排期、事务 Outbox（`task_outbox`）、执行历史、告警与审计                                                                                                                               |
 | **Redis Core**             | Better Auth 辅助存储、限流、分布式锁、平台门控。启用 AOF、`noeviction`                                                                                                                                                           |
 | **Redis Cache**            | 可重建的查询缓存（关闭持久化、`allkeys-lfu`）。与 Core 分实例、独立凭据与内存上限                                                                                                                                                |
-| **Web (`apps/web`)**       | 页面/组件/i18n、页面级 SSR 适配、`proxy.ts`（CSP nonce、`/admin` 预检）与安全响应头；批次 1–2 已删除认证/初装/站点/导览/客户端错误与账号/OAuth 旧 route，其余业务 API 路由过渡期仍由 Web 承载                                    |
-| **API (`apps/api`)**       | NestJS 11.2.7 业务接口（全局前缀 `api`）；批次 1–2 已承接 AuthModule（auth/setup/site/tour/client-errors 8 个 live 方法）与 AccountsModule（账号与 OAuth 14 个 live 方法，mock-only 1 个返回 404），后续批次承接其余真实业务接口 |
+| **Web (`apps/web`)**       | 页面/组件/i18n、页面级 SSR 适配、`proxy.ts`（CSP nonce、`/admin` 预检）与安全响应头；批次 1–4 已删除认证/初装/站点/导览/客户端错误、账号/OAuth、素材/封面与发布/日历旧 route，其余业务 API 路由过渡期仍由 Web 承载                                    |
+| **API (`apps/api`)**       | NestJS 11.2.7 业务接口（全局前缀 `api`）；批次 1–4 已承接 AuthModule（auth/setup/site/tour/client-errors 8 个 live 方法）、AccountsModule（账号与 OAuth 14 个 live 方法，mock-only 1 个返回 404）、MediaModule（素材与封面上传 27 个 live 方法，mock-only 1 个返回 404）与 PublishModule（发布与日历 8 个 live 方法），后续批次承接其余真实业务接口 |
 | **Worker (`apps/worker`)** | Outbox 投递、Temporal 执行、周期维护、平台发布/同步、R2 清理与用量采集、ffprobe/FFmpeg 探测与取帧                                                                                                                                |
 
 - Temporal task queue 按任务池拆分（`tikhub-main`、`tikhub-publish`、`tikhub-sync`、`tikhub-cleanup`、`tikhub-media`、`tikhub-independent`、`tikhub-maintenance`），并发由 Worker 进程内限流器与运行期配置控制。
 - 仅在事务提交后由 Temporal dispatcher 把 `{ id, deliveryId }` 启动为 workflow `job:<jobId>:<deliveryId>`；执行端在主库核对代次与状态，避免双层重试。
 - 凭证不随任务载荷传递；Web、API 与 Worker 互不导入，客户端禁用 Redis 依赖。
-- 共享逻辑下沉到 `packages/*`：`shared`（契约/错误/HTTP 辅助/报表/安全策略/环境校验）、`db`（Schema/事务/配额/任务/审计/设置/导览/账号清理与流量）、`redis`（运行时/限流/平台门控）、`auth`（Better Auth 运行时/会话/Setup/邮件）、`accounts`（账号域共享逻辑：平台 OAuth 客户端、creator-info、YouTube 撤权）、`storage`（R2 低层与分片）、`ai`（OpenAI 兼容运行时）。`packages/*` 不引用任何 `apps/*`，由 `biome.json` 的 `noRestrictedImports` 拦截越界引用。
+- 共享逻辑下沉到 `packages/*`：`shared`（契约/错误/HTTP 辅助/报表/安全策略/环境校验）、`db`（Schema/事务/配额/任务/审计/设置/导览/账号清理与流量/素材分配与发布目标校验）、`redis`（运行时/限流/平台门控）、`auth`（Better Auth 运行时/会话/Setup/邮件）、`accounts`（账号域共享逻辑：平台 OAuth 客户端、creator-info、YouTube 撤权）、`storage`（R2 低层与分片）、`ai`（OpenAI 兼容运行时）。`packages/*` 不引用任何 `apps/*`，由 `biome.json` 的 `noRestrictedImports` 拦截越界引用。
 
 ### 服务拆分与请求流（批次 0–1）
 
@@ -34,9 +34,13 @@
 - **Web 清理（批次 1）**：删除 Web 端认证（`[...all]`）、初装（`setup/*`）、站点状态、公开导览与客户端错误的旧 route，以及专属 server 模块（auth-routes、auth-response、setup、setup-token、site、tour-delivery）；`auth.ts`/`auth-guard.ts`/`mailer.ts`/`policy-record.ts`/`device-sessions.ts` 保留为共享包适配器供 SSR 使用；`rate-limit.ts`/`platform-gate.ts`/`redis.ts` 保留为共享包包装供其余旧 route 使用；`tour.ts` 保留 `publicTour` React cache 适配器；`security-headers.mjs` 继续从 `@tikhub/shared` 导入 `tourPolicy`。`/api/setup/status` 仍作为 Compose/安装器健康检查入口，由 Web 同源代理到 API。
 - **批次 2（AccountsModule）**：API 新增 `AccountsModule`，包含 `AccountsController`（账号列表、详情、资料、暂停/恢复、同步、解绑、creator-info、分组 5 方法）与 `OAuthController`（`GET /api/accounts/oauth/:platform/start|callback`），以及 `AccountsService`、`AccountGovernanceService`、`AccountCleanupService`、`OAuthService`、`PlatformTrafficService`；公共层新增 `PlatformGateService`。`packages/accounts` 承载 `platformClientFor`/`checkSavedPlatform`/`creatorFor`/`requestRevocations`，`packages/db` 新增 `queueSync`/`queueDueSync`/`lockAccountOwner`/`removeAccountData`/`siteTraffic`/`accountTraffic`/`missingTraffic`/`queuedPublishJob`/`GovernanceCollectionsService`。OAuth 保持 HMAC state + HttpOnly cookie + 303/JSON 双模式 + 600 秒有效期；`POST /api/accounts/oauth/:platform/start` 不移植（404）。
 - **Web 清理（批次 2）**：删除账号与 OAuth 旧 route（10 个 route 文件、14 个 live 方法）及专属 server 模块（accounts、account-governance、account-cleanup、oauth、platform-traffic、governance-collections）；`apps/web/src/server/platform-oauth.ts` 保留为共享 `@tikhub/accounts` 的薄适配器供 SSR 与旧 route 使用；`publish-creator.ts` 改为共享 `creatorFor` 包装；`governance-route.ts` 仅保留媒体集合用途；`serialization.ts` 移除账号序列化导出；Web 不再直接依赖 `@tikhub/platforms`。
+- **批次 3（MediaModule）**：API 新增 `MediaModule`，包含 `MediaController`（25 方法）与 `PublishCoversController`（2 方法），承接素材列表/详情/检查、直传与 multipart 上传、重试/完成/取消/预览、缩略图批量签名、文件夹与标签 CRUD、组织/批量移动/批量标签/批量删除、封面预签名/完成共 27 个 live 方法；`packages/db` 新增 `media.ts` 共享 `allocationUsage`/`selectStorageNodeForUpload`/`lockCover`/`assertMediaOwner`，`packages/storage` 新增单数 `createPresignedGetUrl`，`R2Service` 扩展低层 R2 方法。mock-only 的 `PUT /api/media/:id/thumbnail` 不移植（404）。
+- **Web 清理（批次 3）**：删除 `apps/web/src/app/api/media/**`（19 个 route 文件）与 `apps/web/src/app/api/publish/covers/**`（2 个 route 文件）及专属 server 模块（media、media-list、media-organization、media-filters、media-reference-cases、media-thumbnail、video-container、multipart、upload-lease、publish-cover、governance-route）与旧测试；`storage.ts` 精简为 tour/admin 适配器，`tour.ts`/`admin/storage.ts`/`publishing.ts`/`publish-target-data.ts` 改从共享包导入；`serialization.ts` 移除 `serializeMedia` 再导出。
+- **批次 4（PublishModule）**：API 新增 `PublishModule`，包含 `PublishController`（`GET/POST /api/publish`、`GET/PATCH /api/publish/:id`、`POST /api/publish/:id/cancel|retry`、`GET /api/publish/calendar`、`GET /api/publish/export` 8 个 live 方法）及 `PublishingService`、`PublishSubmitService`、`PublishSchedulingService`、`PublishCalendarService`、`PublishBatchesService`、`PublishGroupsService`、`PublishCreatorService`、`ReportsService`；`packages/db` 新增 `publish.ts` 共享 `ownedTarget`/`toTarget`/`readTarget`/`missingTarget`/`targetConflict`/`expectTarget`/`requireOwnedBatch`，供 API 与尚未迁移的 Web AI 候选共用。`GET /api/publish/export` 保持管理员 `scope=all` 升级、CSV BOM/CRLF、5 次/60 秒限流与 `Retry-After`；`scope=all` 参数仍按旧 `publishExportQuerySchema` strict 校验返回 400（与旧 route 一致）。
+- **Web 清理（批次 4）**：删除 `apps/web/src/app/api/publish/**`（6 个 route 文件）与专属 server 模块（publishing、publish-submit、publish-scheduling、publish-calendar、publish-batches、publish-groups、publish-history-response、publish-target-data、publish-target-validation、publish-creator、publish-target-route）及旧测试；AI 候选 route 内联 `userRoute` + `parseJsonBody` 包装；`reports/rows.ts` 仅保留 `videosCsv`/`weeklyCsv`，`serialization.ts` 仅保留 `paginate`；删除未使用的 `jobs.ts`/`resource-owner.ts`。
 - 代理配置：`experimental.proxyTimeout` 单位为毫秒，设为 `90_000`（Next 默认 30_000）；`experimental.proxyClientMaxBodySize` 设为 `20mb`（Next 默认 10MB），使 API 的 16mb 上限成为权威校验并返回 JSON 错误 envelope。
 - 工具链：Node 26.15.0、pnpm 12.29.0、TypeScript 6.0.3、NestJS 11.2.7、Express 5.2.1；Vitest 5.1.2 通过 `unplugin-swc` 仅对 `apps/api/**` 产出装饰器元数据。`biome.json` 对 `apps/api/**` 关闭 `useImportType`，避免把构造注入类改成 `import type` 导致 Nest DI 元数据丢失。
-- 批次 0–2 不修改 `deploy/`、`.cnb.yml`、`.cnb/`；API 镜像、compose 服务与 CNB 构建在后续批次按确认方案接入。接入前生产 Compose 尚无 `api` 服务，批次 1–2 迁移的 `/api/*` 路由需要 API 服务运行（本地开发/测试通过 `API_INTERNAL_URL` 指向 `127.0.0.1:3001`）。
+- 批次 0–4 不修改 `deploy/`、`.cnb.yml`、`.cnb/`；API 镜像、compose 服务与 CNB 构建在后续批次按确认方案接入。接入前生产 Compose 尚无 `api` 服务，批次 1–4 迁移的 `/api/*` 路由需要 API 服务运行（本地开发/测试通过 `API_INTERNAL_URL` 指向 `127.0.0.1:3001`）。
 
 ### Temporal 执行层
 

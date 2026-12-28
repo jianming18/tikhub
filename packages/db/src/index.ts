@@ -7,6 +7,7 @@ export * from "./jobs.js";
 export { recordMailResult } from "./mail-metrics.js";
 export * from "./media.js";
 export * from "./platform-traffic.js";
+export * from "./publish.js";
 export * from "./queue.js";
 export * from "./quota.js";
 export * from "./r2.js";

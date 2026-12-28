@@ -17,27 +17,29 @@ import { expect, it } from "vitest";
 export function historyCases(
   db: Db,
   ids: {
-    visitor: string;
+    ownerId: string;
+    ownerCookie: string;
+    visitorId: string;
+    visitorCookie: string;
     node: string;
-    owner: string;
     account: string;
     media: string;
   },
-  api: (path: string, actor: string) => Promise<Response>,
+  api: (path: string, cookie: string) => Promise<Response>,
 ) {
   const platform = platformSchema.enum.youtube;
   const stamp = crypto.randomUUID();
   it("returns a JSON row limit error before sending CSV headers", async () => {
     await db.execute(sql`
         insert into publish_records (id,user_id,social_account_id,media_file_id,platform,status,title,scheduled_at,quota_utc_date)
-        select ${stamp} || '-overflow-' || n, ${ids.owner}, ${ids.account}, ${ids.media}, ${platform},
+        select ${stamp} || '-overflow-' || n, ${ids.ownerId}, ${ids.account}, ${ids.media}, ${platform},
           ${publishStatusSchema.enum.failed}, 'Overflow fixture', now(), current_date
         from generate_series(1, 10001) n
       `);
     try {
       const page = await api(
         "/api/publish?groupBy=batch&page=1&pageSize=8",
-        ids.owner,
+        ids.ownerCookie,
       );
       expect(page.status).toBe(200);
       const { data } = await page.json();
@@ -47,7 +49,7 @@ export function historyCases(
       await db
         .delete(publishRecords)
         .where(eq(publishRecords.id, `${stamp}-overflow-2`));
-      const response = await api("/api/publish/export", ids.owner);
+      const response = await api("/api/publish/export", ids.ownerCookie);
       expect(response.status).toBe(400);
       expect(response.headers.get("Content-Disposition")).toBeNull();
       expect((await response.json()).error).toMatchObject({
@@ -60,7 +62,7 @@ export function historyCases(
         .where(eq(publishRecords.id, `${stamp}-overflow-1`));
       const exact = await api(
         `/api/publish/export?mediaFileId=${ids.media}`,
-        ids.owner,
+        ids.ownerCookie,
       );
       expect(exact.status).toBe(200);
       const body = await exact.text();
@@ -74,7 +76,7 @@ export function historyCases(
   });
 
   it("matches CSV targets to every grouped history page for mixed batches", async () => {
-    const userId = ids.visitor;
+    const userId = ids.visitorId;
     const state = publishStatusSchema.enum;
     const now = new Date();
     const mediaFileId = crypto.randomUUID();
@@ -123,8 +125,12 @@ export function historyCases(
     try {
       const endpoint = "/api/publish/export?";
       expect(
-        (await api(`${endpoint}socialAccountId=${accounts[0]}`, ids.owner))
-          .status,
+        (
+          await api(
+            `${endpoint}socialAccountId=${accounts[0]}`,
+            ids.ownerCookie,
+          )
+        ).status,
       ).toBe(404);
       for (const [filter, indices] of [
         ["", [1, 0, 3]],
@@ -138,14 +144,14 @@ export function historyCases(
         for (let page = 1; page <= total; page++) {
           const res = await api(
             `/api/publish?groupBy=batch&pageSize=1&page=${page}&${filter}`,
-            userId,
+            ids.visitorCookie,
           );
           expect(res.status).toBe(200);
           const { data } = await res.json();
           total = data.pagination.total;
           history.push(...data.items.map((row: { id: string }) => row.id));
         }
-        const csv = await api(endpoint + filter, userId);
+        const csv = await api(endpoint + filter, ids.visitorCookie);
         expect(csv.status).toBe(200);
         const targets = (await csv.text())
           .trimEnd()
@@ -155,7 +161,10 @@ export function historyCases(
         expect(targets).toEqual(indices.map((i) => rows[i].id));
         expect(history.sort()).toEqual([...targets].sort());
       }
-      const invalid = await api(`${endpoint}status=${state.draft}`, userId);
+      const invalid = await api(
+        `${endpoint}status=${state.draft}`,
+        ids.visitorCookie,
+      );
       expect(invalid.status).toBe(400);
       expect((await invalid.json()).error.code).toBe(
         ERROR_CODES.VALIDATION_ERROR,

@@ -1,6 +1,8 @@
 import { isDeepStrictEqual } from "node:util";
+import { missingTarget, targetConflict } from "@tikhub/db";
 import {
   type ApiError,
+  ApiFailure,
   type CreatorInfo,
   ERROR_CODES as codes,
   minimumScheduleLeadMs,
@@ -18,7 +20,8 @@ import {
   hasScheduleOverlap,
   parsePublishSchedule,
 } from "@tikhub/shared/server";
-import { ApiFailure } from "./http";
+
+export { missingTarget, targetConflict };
 
 type Issue = Pick<ApiError["error"], "code" | "details"> & { field?: string };
 type Quota = { used: number; limit: number };
@@ -66,25 +69,6 @@ export function assertDraftTargets(
     if (platform && !ids.has(target.id)) rows.push({ ...target, platform });
   }
   assertPublicationTargets(rows);
-}
-
-export function missingTarget() {
-  return new ApiFailure(codes.NOT_FOUND, "Publication target was not found");
-}
-
-export function targetConflict(
-  target: Pick<PublishTarget, "status" | "version">,
-  retryTargetId?: string,
-) {
-  return new ApiFailure(
-    codes.PUBLISH_TARGET_CONFLICT,
-    "Publication target changed",
-    {
-      status: target.status,
-      version: target.version,
-      ...(retryTargetId ? { retryTargetId } : {}),
-    },
-  );
 }
 
 export function draftInput(platform: Platform, input: PublishTargetEdit) {

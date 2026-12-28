@@ -6,7 +6,7 @@ import {
   publishStatusSchema,
 } from "@tikhub/shared";
 import { expect, it } from "vitest";
-import { assessTarget } from "./publish-target-validation";
+import { assessTarget } from "./publish-target-validation.js";
 
 const now = new Date("2026-12-15T12:00:00Z");
 const base: PublishTarget = {

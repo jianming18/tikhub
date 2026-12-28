@@ -6,22 +6,27 @@ import {
   publishBatches,
   publishKey,
   publishRecords,
+  publishUsage,
+  type Reader,
+  serializePublication,
   socialAccounts,
   storageNodes,
+  type Transaction,
+  toTarget,
+  userTier,
 } from "@tikhub/db";
 import {
+  ApiFailure,
   type CreatorInfo,
   canUpload,
   ERROR_CODES,
   mediaFileStatusSchema,
   type PublishTarget,
-  platformSchema,
   publishStatusSchema,
   socialAccountStatusSchema,
   storageNodeStatusSchema,
 } from "@tikhub/shared";
 import { and, eq, isNull, sql } from "drizzle-orm";
-import { ApiFailure } from "./http";
 import {
   assertEligible,
   assessTarget,
@@ -29,45 +34,23 @@ import {
   missingTarget,
   quotaBlock,
   targetConflict,
-} from "./publish-target-validation";
-import { publishUsage, type Reader, type Transaction, userTier } from "./quota";
+} from "./publish-target-validation.js";
 
 type RecordRow = typeof publishRecords.$inferSelect;
 const state = publishStatusSchema.enum;
 
-export const ownedTarget = (owner: string, id: string) =>
-  and(eq(publishRecords.userId, owner), eq(publishRecords.id, id));
-
-export function toTarget(record: RecordRow): PublishTarget {
-  const {
-    caption,
-    hashtags,
-    title,
-    description,
-    tags,
-    quotaDate,
-    updatedAt,
-    scheduledAt,
-    ...rest
-  } = record;
+export function serializePublicationTarget(
+  row: Parameters<typeof serializePublication>[0],
+) {
+  const { batchId, version, copy, scheduleTimeZone, platformParams } =
+    toTarget(row);
   return {
-    id: rest.id,
-    batchId: rest.batchId,
-    version: rest.version,
-    mediaFileId: rest.mediaFileId,
-    socialAccountId: rest.socialAccountId,
-    platform: rest.platform,
-    status: rest.status,
-    copy:
-      rest.platform === platformSchema.enum.tiktok
-        ? { caption, hashtags }
-        : { title, description, tags },
-    platformParams: rest.platformParams,
-    scheduledAt: scheduledAt?.toISOString() ?? null,
-    scheduleTimeZone: rest.scheduleTimeZone,
-    quotaUtcDate: quotaDate,
-    retryOfId: rest.retryOfId,
-    updatedAt: updatedAt.toISOString(),
+    ...serializePublication(row),
+    batchId,
+    version,
+    copy,
+    scheduleTimeZone,
+    targetPlatformParams: platformParams,
   };
 }
 
@@ -88,29 +71,6 @@ export function targetValues({
     scheduledAt,
     scheduleTimeZone,
   };
-}
-
-export function readTarget(
-  db: Reader,
-  owner: string,
-  id: string,
-  lock = false,
-) {
-  const query = db.select().from(publishRecords).where(ownedTarget(owner, id));
-  return lock ? query.for("update") : query;
-}
-
-export function expectTarget(
-  row: RecordRow | undefined,
-  expectedVersion: number,
-  status: RecordRow["status"],
-  batchId?: string,
-) {
-  if (!row || (batchId !== undefined && row.batchId !== batchId))
-    throw missingTarget();
-  if (row.status !== status || row.version !== expectedVersion)
-    throw targetConflict(row);
-  return row;
 }
 
 const sourceMedia = {

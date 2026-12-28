@@ -15,12 +15,10 @@ import {
 } from "@tikhub/db";
 import { r2Fixture } from "@tikhub/db/r2-fixture";
 import {
-  ERROR_CODES,
   type PlatformSample,
   platformEndpointSchema,
   platformOutcomeSchema,
   platformSchema,
-  publishQuerySchema,
   publishStatusSchema,
   shiftDay,
   socialAccountStatusSchema,
@@ -31,7 +29,6 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { listAdminLogs } from "./admin/logs";
 import { adminOverview, platformMetrics } from "./admin/metrics";
 import { webDb } from "./database";
-import { listPublications } from "./publishing";
 import { subscriptionCases } from "./youtube/subscription-cases";
 
 vi.mock("./database", () => ({ webDb: vi.fn() }));
@@ -286,32 +283,6 @@ describe.runIf(Boolean(databaseUrl))("P1 governance with PostgreSQL", () => {
     expect(
       (await listAdminLogs(owner, { ...query, pageSize: 4 })).items,
     ).toEqual([...first.items, ...second.items]);
-  });
-
-  it("scopes publication history by media, account and owner", async () => {
-    const targets = [account, secondAccount].map((socialAccountId) => ({
-      id: id(`draft-${socialAccountId}`),
-      mediaFileId: blocked,
-      socialAccountId,
-      userId: owner,
-      platform: platformSchema.enum.youtube,
-      status: publication.draft,
-    }));
-    await db.insert(publishRecords).values(targets);
-    const history = await listPublications(
-      owner,
-      publishQuerySchema.parse({
-        mediaFileId: blocked,
-        socialAccountId: secondAccount,
-      }),
-    );
-    expect(history.items.map(({ id }) => id)).toEqual([targets[1].id]);
-    await expect(
-      listPublications(
-        other,
-        publishQuerySchema.parse({ mediaFileId: blocked }),
-      ),
-    ).rejects.toMatchObject({ code: ERROR_CODES.NOT_FOUND });
   });
 
   it("renews YouTube subscriptions and verifies notifications before queueing account sync", async () => {

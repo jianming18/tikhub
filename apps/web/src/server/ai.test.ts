@@ -30,9 +30,9 @@ const { requireOwnedBatch, readTarget } = vi.hoisted(() => ({
   requireOwnedBatch: vi.fn(),
   readTarget: vi.fn(),
 }));
-vi.mock("./publish-submit", () => ({ requireOwnedBatch }));
-vi.mock("./publish-target-data", async (load) => ({
-  ...(await load<typeof import("./publish-target-data")>()),
+vi.mock("@tikhub/db", async (load) => ({
+  ...(await load<typeof import("@tikhub/db")>()),
+  requireOwnedBatch,
   readTarget,
 }));
 vi.mock("./database", () => ({ readSetting, webDb: vi.fn() }));
