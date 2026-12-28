@@ -21,6 +21,9 @@ const dayMs = 86_400_000;
 export const utcDay = (date = new Date()) => date.toISOString().slice(0, 10);
 export const shiftDay = (date: string, days: number) =>
   utcDay(new Date(Date.parse(date) + days * dayMs));
+// Monday of the UTC week that contains `date` (YYYY-MM-DD).
+export const weekStartOf = (date: string) =>
+  shiftDay(date, -((new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7));
 
 export function utcDays(from: string, to: string): string[] {
   const dates: string[] = [];
@@ -143,7 +146,7 @@ export const insightDatesSchema = z
 export const weeklyQuerySchema = z.object({
   ...scope,
   ...analyticsScope,
-  weekStart: utcDaySchema.refine((value) => new Date(value).getUTCDay() === 1),
+  weekStart: utcDaySchema.refine((value) => weekStartOf(value) === value),
 });
 export const weeklyExportQuerySchema = weeklyQuerySchema.strict();
 export const storageMetricsQuerySchema = z

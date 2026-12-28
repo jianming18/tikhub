@@ -10,19 +10,21 @@ import {
 import { differenceInCalendarDays, parseISO } from "date-fns";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
-import { CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
+import { Line, LineChart } from "recharts";
 import type { z } from "zod";
-import {
-  type ChartConfig,
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-} from "@/components/shadcn/chart";
+import { type ChartConfig, ChartContainer } from "@/components/shadcn/chart";
 import { SegmentedGroup, SegmentedItem } from "@/components/shadcn/radio-group";
 import { Skeleton } from "@/components/shadcn/skeleton";
 import { OverlayPanel } from "@/components/shadcn/workspace-elements";
 import { formatMetric, utcTick } from "@/lib/overview-format";
 import { workspaceQueryOptions } from "@/lib/workspace-api";
+import {
+  chartGrid,
+  chartTooltip,
+  chartXAxis,
+  chartYAxis,
+  lineTooltipCursor,
+} from "./chart-parts";
 import { PlatformMark } from "./platform-mark";
 
 type Metric = z.output<typeof videoMetricSchema>;
@@ -243,49 +245,25 @@ export function VideoCompareDialog({
               data={chartData}
               margin={{ top: 8, bottom: 4, left: 4, right: 20 }}
             >
-              <CartesianGrid vertical={false} stroke="var(--color-border)" />
-              <XAxis
-                dataKey="x"
-                tickLine={false}
-                axisLine={false}
-                interval="preserveStartEnd"
-                padding={{ left: 16, right: 16 }}
-                fontSize={11}
-                minTickGap={16}
-                tickFormatter={(val) =>
+              {chartGrid()}
+              {chartXAxis({
+                dataKey: "x",
+                minTickGap: 16,
+                tickFormatter: (val) =>
                   align === "natural"
                     ? utcTick(String(val))
-                    : t("compareDayN", { day: Number(val) })
-                }
-              />
-              <YAxis
-                tickLine={false}
-                axisLine={false}
-                width={52}
-                fontSize={11}
-                allowDecimals={false}
-                tickFormatter={(v: number) => formatMetric(v, locale, true)}
-              />
-              <ChartTooltip
-                isAnimationActive={false}
-                filterNull={false}
-                cursor={{
-                  stroke: "var(--color-hover)",
-                  strokeDasharray: "3 3",
-                }}
-                content={
-                  <ChartTooltipContent
-                    labelFormatter={(val) =>
-                      align === "natural"
-                        ? `${String(val)} UTC`
-                        : t("compareDayN", { day: Number(val) })
-                    }
-                    formatter={(v) =>
-                      v == null ? i("unavailable") : format.number(Number(v))
-                    }
-                  />
-                }
-              />
+                    : t("compareDayN", { day: Number(val) }),
+              })}
+              {chartYAxis({ locale, width: 52 })}
+              {chartTooltip({
+                cursor: lineTooltipCursor,
+                labelFormatter: (val) =>
+                  align === "natural"
+                    ? `${String(val)} UTC`
+                    : t("compareDayN", { day: Number(val) }),
+                formatter: (v) =>
+                  v == null ? i("unavailable") : format.number(Number(v)),
+              })}
               {videos.map((v, idx) => {
                 const key = `s${idx}`;
                 return (
