@@ -18,10 +18,11 @@
 
 ## 测试
 
-- API 单元测试：`apps/api/src/modules/webhooks/{webhook-monitor,webhook-body,youtube-atom,youtube-subscription,youtube-subscription.guard,youtube-callback}.test.ts` 6 文件 / 11 用例；`apps/api/src/modules/admin/admin-monitor.guard.test.ts` 1 用例；`packages/auth/src/policy-record.test.ts` 3 用例与 `setup-token.test.ts` 新增 2 用例；`packages/shared/src/server/http.test.ts` 6 用例。
+- API 单元测试：`apps/api/src/modules/webhooks/{webhook-monitor,webhook-body,youtube-atom,youtube-subscription,youtube-subscription.guard,youtube-callback}.test.ts` 6 文件 / 11 用例；`apps/api/src/modules/admin/admin-monitor.guard.test.ts` 1 用例；`packages/auth/src/policy-record.test.ts` 6 用例、`setup-token.test.ts` 新增 2 用例（共 9）；`packages/shared/src/server/http.test.ts` 7 用例。
 - API 集成测试：`apps/api/src/modules/webhooks/webhooks.integration.test.ts` 2 用例（admin DB + advisory lock，进程内 Nest 应用，覆盖 TikTok/YouTube 3 个 HTTP 方法、原始 body 验签、事件过滤/去重/recheck、高水位、headers/错误 envelope、request samples）；`subscriptions.integration.test.ts` 1 用例（governance DB，覆盖订阅 reserve/续订/验证/通知/高水位/queueSync/撤权）。
-- 全量集成：`source /data/tools/integration-env.sh && TIKHUB_TEMPORAL_ADDRESS=127.0.0.1:7233 pnpm test --maxWorkers=2`，待填（基线 133 文件 / 705 用例）。
-- 质量门禁：`pnpm run lint`、`pnpm run typecheck`、`pnpm run knip`、`pnpm run docs:check`、`pnpm --filter "./packages/*" run build`、`pnpm --filter @tikhub/api build`、`API_INTERNAL_URL=http://127.0.0.1:3001 pnpm --filter @tikhub/web build`、`pnpm --filter @tikhub/worker build` 待填。
+- 无集成 env 全量单测：`pnpm test --maxWorkers=2` → 111 文件通过 / 25 跳过（136），488 用例通过 / 221 跳过（709），20.16s，exit 0；日志 `~/.capy/artifacts/captain-captain/logs/batch9/unit-noenv.log`。
+- 全量集成：`source /data/tools/integration-env.sh && TIKHUB_TEMPORAL_ADDRESS=127.0.0.1:7233 pnpm test --maxWorkers=2` → 136 文件 / 709 用例通过（110.99s，exit 0）；日志 `~/.capy/artifacts/captain-captain/logs/batch9/full-test.log`。
+- 质量门禁：`pnpm run lint`（834 files，0 errors）、`pnpm run typecheck`（11 workspace Done）、`pnpm run knip`（无输出）、`pnpm run docs:check`（24 Markdown files）均通过；`pnpm --filter "./packages/*" run build`、`pnpm --filter @tikhub/api build`、`API_INTERNAL_URL=http://127.0.0.1:3001 pnpm --filter @tikhub/web build`（路由无 `/api`）、`pnpm --filter @tikhub/worker build` 均通过。
 
 ## 契约对照
 
@@ -29,18 +30,18 @@
 
 ## 代理验证
 
-待填：Web 3101（`API_INTERNAL_URL=http://127.0.0.1:3001`，旧 route 已删）与直连 API 3001 对比 3 个方法的状态码、headers、错误 envelope 与原始 body 验签，证据 `proxy-verify.json`。
+Web 3101（`API_INTERNAL_URL=http://127.0.0.1:3001`，旧 route 已删）与直连 API 3001 对比 3 个方法的状态码、headers、错误 envelope 与原始 body 验签：15/15 一致；证据 `~/.capy/artifacts/captain-captain/logs/batch9-browser/proxy-verify.json`。经代理复查 headers：`/login` 返回页面 CSP nonce 与全局安全头；`/api/setup/status` 返回 API 的 `Referrer-Policy: no-referrer`、`Cache-Control: private, no-store`；`/api/webhooks/tiktok` 403 返回 API 全局安全头与 `private, no-store`。
 
 ## 浏览器回归
 
-webhook 无前端页面。1920×1080 简体中文真实模式，Web 3101 + API 3001：登录 → `/overview` → `/publish` 页面加载正常，0 新增控制台错误/失败请求；`instrumentation.ts` 删除后 Web 无后台循环残留（待填实测结果与证据）。
+webhook 无前端页面。1920×1080 简体中文真实模式，Web 3101 + API 3001：登录 → `/overview` → `/publish` 页面加载正常，7/7 通过，0 控制台错误、0 页面错误、0 失败请求；证据 `~/.capy/artifacts/captain-captain/logs/batch9-browser/browser-test.json` 与 `browser-overview.png`、`browser-publish.png`。`instrumentation.ts` 删除后 Web 无后台循环残留：插入 eligible YouTube 账号与 site domain `browser.example.test`，Web 以 `YOUTUBE_WEBHOOK_MODE=observe` 启动并等待 >4s，`youtube_subscriptions` 行数为 0，Web 日志无 YouTube subscription 警告。
 
 ## 清理证明
 
 - Web `app/api` 目录不存在；Web `instrumentation.ts` 不存在；`apps/web/src/server` 仅剩页面适配与 Web 集成测试辅助。
 - 删除 Web `tiktok-webhook.ts`、`youtube/**`、`webhook-monitor.ts`、`webhook-cases.ts`、`platform-oauth.ts`、`platform-gate.ts`、`mailer.ts`、`policy-record.ts`、`http.ts`、`web-errors.ts` 及对应旧测试；`rg` 无残留引用；`knip` 通过。
 - `apps/web/next.config.ts` 仅保留页面 headers 与 `/api` rewrite；`apps/web/package.json` 移除 `@tikhub/accounts`、`saxes`（`saxes` 移至 `apps/api`）；`pnpm-lock.yaml` 同步。
-- 集成容器、API/Web/Temporal 进程与临时文件清理结果待填。
+- 清理完成：`tikhub_it_down` 移除集成容器（`tikhub-it-pg`、`tikhub-it-redis-core`、`tikhub-it-redis-cache`，镜像保留）并停止 Web 3102–3106；API 3001、Web 3101、Temporal 7233 进程已停止；`ss -ltnp` 无 3001/3101–3106/7233 监听，`docker ps` 为空；临时目录 `/data/tmp/batch9-contract`、Temporal DB `/data/tmp/temporal-batch9.db*`、`/tmp/login.html` 与 Web pid 文件已删除；清理后系统盘可用 5.0 GiB、数据盘可用 7.0 GiB、可用内存 6.3 GiB。
 
 ## 已知差异与未验边界
 

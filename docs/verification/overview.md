@@ -114,7 +114,7 @@ pnpm --filter @tikhub/api typecheck
 ## 12. 批次 9 验收记录（WebhooksModule：3 个 live 方法）
 
 - 迁移范围：`POST /api/webhooks/tiktok`、`GET/POST /api/webhooks/youtube/:callbackId`；原始 body 验签（TikTok 64KiB/±300s、YouTube 128KiB/Atom/高水位/recheck）、200 空体/204/`Cache-Control: no-store`、错误 envelope 与 `TIKTOK_WEBHOOK_MODE`/`YOUTUBE_WEBHOOK_MODE` 不变；`YouTubeSubscriptionService` 60s 循环迁入 API；修复批次 8 `AdminMonitorService` 守卫顺序。
-- 测试与验证：API 单测 6 文件/11 用例；API 集成 `webhooks.integration.test.ts` 2 + `subscriptions.integration.test.ts` 1；契约对照 15/15；代理验证、浏览器回归与清理证明见[批次 9 验收记录](batch9.md)。
+- 测试与验证：API 单测 6 文件/11 用例；API 集成 `webhooks.integration.test.ts` 2 + `subscriptions.integration.test.ts` 1；全量集成 136 文件/709 用例通过；契约对照 15/15、代理验证 15/15、浏览器回归 7/7；清理证明见[批次 9 验收记录](batch9.md)。
 
 ## 13. 验收边界
 
