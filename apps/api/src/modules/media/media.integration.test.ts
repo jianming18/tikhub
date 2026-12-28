@@ -1711,8 +1711,8 @@ describe.runIf(run)("MediaModule API with PostgreSQL", () => {
           body: { mediaFileIds: [reserved.mediaFileId] },
         }),
         503,
-        ERROR_CODES.STORAGE_NODE_UNAVAILABLE,
-        "Storage node is disabled",
+        ERROR_CODES.STORAGE_CAPACITY_EXCEEDED,
+        "R2 operation budget unavailable",
       );
     } finally {
       await db

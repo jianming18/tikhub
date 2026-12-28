@@ -926,9 +926,12 @@ describe.runIf(Boolean(databaseUrl))("Worker with PostgreSQL and S3", () => {
         rows: [[day, 5, 3, 1, 0, 0, 0, 0]],
       });
     let analyticsCalls = 0;
-    const get = vi.fn(async (input: URL | string) => {
-      const url = new URL(String(input));
-      if (url.hostname === "www.googleapis.com") {
+    const get = vi.fn(async (input: URL | string | Request) => {
+      const url = new URL(input instanceof Request ? input.url : String(input));
+      if (
+        url.hostname === "youtube.googleapis.com" ||
+        url.hostname === "www.googleapis.com"
+      ) {
         if (url.pathname === "/youtube/v3/channels") return identity();
         if (url.pathname === "/youtube/v3/playlistItems") return playlist();
         if (url.pathname === "/youtube/v3/videos") return videos();
@@ -1044,9 +1047,12 @@ describe.runIf(Boolean(databaseUrl))("Worker with PostgreSQL and S3", () => {
       grantedScopes: [youtubeAnalyticsScope],
       accessTokenEncrypted: encryptSecret("local-fixture", master),
     });
-    const get = vi.fn(async (input: URL | string) => {
-      const url = new URL(String(input));
-      if (url.hostname === "www.googleapis.com") {
+    const get = vi.fn(async (input: URL | string | Request) => {
+      const url = new URL(input instanceof Request ? input.url : String(input));
+      if (
+        url.hostname === "youtube.googleapis.com" ||
+        url.hostname === "www.googleapis.com"
+      ) {
         if (url.pathname === "/youtube/v3/channels")
           return Response.json({
             items: [
@@ -1095,7 +1101,7 @@ describe.runIf(Boolean(databaseUrl))("Worker with PostgreSQL and S3", () => {
       const [settled] = await db.select().from(jobs).where(eq(jobs.id, job.id));
       expect(settled).toMatchObject({
         status: jobState.failed,
-        errorCode: WORKER_FAILURE_CODES.REAUTHORIZATION_REQUIRED,
+        lastError: WORKER_FAILURE_CODES.REAUTHORIZATION_REQUIRED,
       });
     } finally {
       vi.unstubAllGlobals();
