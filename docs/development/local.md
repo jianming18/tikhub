@@ -32,9 +32,9 @@ pnpm --filter @tikhub/worker start
 
 `pnpm --filter @tikhub/worker dev` 以 `tsx` 监听源码。Worker 从 PostgreSQL 投递 Outbox，经 Temporal 执行，所需配置见[环境变量](environment.md)。开发入口读取仓库根目录的 `.env` 并先构建内部依赖。生产入口直接运行 `node dist/index.js`，需通过进程环境提供配置。
 
-### API 开发与本地代理（批次 0–1）
+### API 开发与本地代理（批次 0–4）
 
-`apps/api` 是 NestJS 11 业务接口服务。批次 1–2 已承接 AuthModule（`/api/auth/*` 9 个显式子路由、`/api/setup/status|preflight|admin`、`/api/site/status`、`/api/tour/:id`、`/api/client-errors`）与 AccountsModule（`/api/accounts`、`/api/accounts/groups*`、`/api/accounts/:id/{details,profile,creator-info,sync}`、`PATCH/DELETE /api/accounts/:id`、`GET /api/accounts/oauth/:platform/{start,callback}`）；其余业务接口在批次 3–9 迁移完成前仍由 `apps/web/src/app/api/**` 提供。构建与启动：
+`apps/api` 是 NestJS 11 业务接口服务。批次 1–4 已承接 AuthModule（`/api/auth/*` 9 个显式子路由、`/api/setup/status|preflight|admin`、`/api/site/status`、`/api/tour/:id`、`/api/client-errors`）、AccountsModule（`/api/accounts`、`/api/accounts/groups*`、`/api/accounts/:id/{details,profile,creator-info,sync}`、`PATCH/DELETE /api/accounts/:id`、`GET /api/accounts/oauth/:platform/{start,callback}`）、MediaModule（`/api/media*` 与 `/api/publish/covers/*` 27 个 live 方法）与 PublishModule（`/api/publish`、`/api/publish/:id`、`/api/publish/:id/{cancel,retry}`、`/api/publish/calendar`、`/api/publish/export` 8 个 live 方法）；其余业务接口在批次 5–9 迁移完成前仍由 `apps/web/src/app/api/**` 提供。构建与启动：
 
 ```bash
 pnpm --filter @tikhub/api build
@@ -45,9 +45,9 @@ pnpm dev:api
 
 `pnpm dev:api` 先构建 `@tikhub/api` 的 workspace 依赖，再运行 `node --watch dist/main.js`；需要源码监听时，在两个终端分别运行 `pnpm --filter @tikhub/api dev`（`tsc --watch`）与 `pnpm --filter @tikhub/api dev:run`（`node --watch`）。API 读取与 Web 相同的必填环境变量，并额外支持 `API_PORT`（默认 `3001`）、`API_HOST`（默认 `0.0.0.0`，本地可设 `127.0.0.1`）、`API_BODY_LIMIT`（默认 `16mb`）与 `API_DISABLE_BACKGROUND_JOBS`（默认 `false`）；完整清单见[环境变量](environment.md)。
 
-本地同时启动 API 与 Web 时，API 监听 `http://127.0.0.1:3001`，Web 监听 `http://localhost:3000`。`next dev` 的 `fallback` rewrite 默认把未命中的 `/api/:path*` 代理到 `http://127.0.0.1:3001`；现有 `app/api/**/route.ts`（含动态路由）优先命中，批次 1–2 删除的认证/初装/站点/导览/客户端错误与账号/OAuth 旧 route 自动落到 API，其余旧 route 行为不变。生产构建默认代理到 `http://api:3001`，本地验证生产构建时在构建阶段设置 `API_INTERNAL_URL=http://127.0.0.1:3001`（rewrite 在构建时固化）。代理超时为 `90_000` 毫秒，请求体上限为 `20mb`，API 自身按 `API_BODY_LIMIT` 校验并返回 JSON 错误 envelope。
+本地同时启动 API 与 Web 时，API 监听 `http://127.0.0.1:3001`，Web 监听 `http://localhost:3000`。`next dev` 的 `fallback` rewrite 默认把未命中的 `/api/:path*` 代理到 `http://127.0.0.1:3001`；现有 `app/api/**/route.ts`（含动态路由）优先命中，批次 1–4 删除的认证/初装/站点/导览/客户端错误、账号/OAuth、素材/封面与发布/日历旧 route 自动落到 API，其余旧 route 行为不变。生产构建默认代理到 `http://api:3001`，本地验证生产构建时在构建阶段设置 `API_INTERNAL_URL=http://127.0.0.1:3001`（rewrite 在构建时固化）。代理超时为 `90_000` 毫秒，请求体上限为 `20mb`，API 自身按 `API_BODY_LIMIT` 校验并返回 JSON 错误 envelope。
 
-集成测试启动顺序（批次 1 起）：先执行 `tikhub_it_start` 与 `tikhub_it_reset_dbs`，再启动 API（`API_PORT=3001`，`DATABASE_URL` 可指向任一已迁移测试库），最后执行 `tikhub_it_web_start_all`。Web 服务器就绪检查会请求 `/api/setup/status`，该路径已由 API 提供；API 未启动时 Web 健康检查会因代理连接失败而超时。`apps/api/src/modules/auth/auth.integration.test.ts` 在进程内启动 Nest 应用并使用 `TIKHUB_AUTH_TEST_DATABASE_URL`；`apps/api/src/modules/accounts/accounts.integration.test.ts` 使用 `TIKHUB_OAUTH_TEST_DATABASE_URL` 覆盖账号与 OAuth 14 个 live 方法、mock-only 404、本地平台端点替身与契约断言；其余 Web 集成测试通过 `apps/web/src/server/test-auth.ts` 直接调用共享 `@tikhub/auth` 运行时完成登录/会话操作，避免多套件共用单一 API 进程时串库。
+集成测试启动顺序（批次 1 起）：先执行 `tikhub_it_start` 与 `tikhub_it_reset_dbs`，再启动 API（`API_PORT=3001`，`DATABASE_URL` 可指向任一已迁移测试库），最后执行 `tikhub_it_web_start_all`。Web 服务器就绪检查会请求 `/api/setup/status`，该路径已由 API 提供；API 未启动时 Web 健康检查会因代理连接失败而超时。`apps/api/src/modules/auth/auth.integration.test.ts` 在进程内启动 Nest 应用并使用 `TIKHUB_AUTH_TEST_DATABASE_URL`；`apps/api/src/modules/accounts/accounts.integration.test.ts` 使用 `TIKHUB_OAUTH_TEST_DATABASE_URL` 覆盖账号与 OAuth 14 个 live 方法、mock-only 404、本地平台端点替身与契约断言；`apps/api/src/modules/media/media.integration.test.ts` 使用 `TIKHUB_UPLOAD_TEST_DATABASE_URL`、`storage.integration.test.ts` 使用 `TIKHUB_STORAGE_TEST_DATABASE_URL` 覆盖素材与封面 27 个 live 方法及存储池/multipart 故障；`apps/api/src/modules/publish/publish.integration.test.ts` 使用 `TIKHUB_PUBLISH_TEST_DATABASE_URL` 覆盖发布与日历 8 个 live 方法、导出 CSV/限流、配额与状态机；其余 Web 集成测试通过 `apps/web/src/server/test-auth.ts` 直接调用共享 `@tikhub/auth` 运行时完成登录/会话操作，避免多套件共用单一 API 进程时串库。
 
 ### Temporal 开发服务器（可选）
 

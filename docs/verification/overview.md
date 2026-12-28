@@ -73,7 +73,26 @@ pnpm --filter @tikhub/api typecheck
 - **浏览器实测**：1920×1080 简体中文真实模式，`/setup` 创建管理员 → `/accounts` 卡片/列表视图、详情抽屉、资料编辑、暂停/恢复、同步、分组 CRUD、OAuth YouTube 跳转、OAuth TikTok 配置缺失 400、解绑临时账号；0 控制台错误、0 页面错误、0 失败请求、0 非预期 4xx/5xx（OAuth 配置缺失的预期 400 单独记录；Next 预取 RSC 的 `ERR_ABORTED` 单独计数）。
 - **已知差异/未验边界**：mock-only `POST` 返回 404；方法不匹配仍为 404 而非 405；OAuth start 失败时账号页不显示可见错误文案（基线 `BusinessError` 对无 `title`/`retry` 的非 `UNAUTHORIZED` 错误返回空，本次未改前端交互，仅验证 400 响应与不跳转）；真实 R2 与真实 TikTok/YouTube OAuth 未联调（使用本地 fetch 替身）；`deploy/`、`.cnb.yml`、`.cnb/` 未修改。
 
-## 6. 验收边界
+## 6. 批次 3 验收记录（MediaModule：27 个 live 方法）
+
+- **迁移范围**：`GET/POST /api/media*` 与 `/api/publish/covers/*` 共 27 个 live 方法（素材列表/详情/检查、直传与 multipart 上传、重试/完成/取消/预览、缩略图批量签名、文件夹与标签 CRUD、组织/批量移动/批量标签/批量删除、封面预签名/完成）；mock-only 的 `PUT /api/media/:id/thumbnail` 不移植（404）。
+- **API 集成测试**：`apps/api/src/modules/media/media.integration.test.ts` 使用 `TIKHUB_UPLOAD_TEST_DATABASE_URL`（11 个场景，覆盖 27 方法、mock-only 404、契约/审计/配额/封面/清理）；`storage.integration.test.ts` 使用 `TIKHUB_STORAGE_TEST_DATABASE_URL`（19 个场景，覆盖存储池与 multipart 故障）；单元测试 `media-thumbnail.test.ts`、`video-container.test.ts`、`media-bulk-delete.test.ts`。
+- **Web 集成测试**：`business`、`governance`、`publish-targets`、`site-availability`、`web-errors` 移除已迁移媒体 route 的断言/调用，媒体断言迁入 API 集成测试；`governance.integration.test.ts` 保留 publication history 的 `blocked` 媒体行与 owner 范围断言。
+- **代理验证**：Web 3101 → API 3001 共 25 项通过（`proxy-verify.json`），覆盖错误 envelope、文件夹/标签 CRUD、presign/complete、缩略图签名、17MB/21MB body 边界与登录限流。
+- **浏览器实测**：1920×1080 简体中文真实模式，`/media` 空态、上传、搜索、网格/列表、详情、删除、批量删除与 `/publish` 上传/选择已有素材共 9 步通过；0 非预期控制台错误、0 页面错误、0 失败请求（Next 预取 `ERR_ABORTED` 单独计数）。
+- **已知差异/未验边界**：mock-only `PUT /api/media/:id/thumbnail` 返回 404；方法不匹配仍为 404 而非 405；≥16MiB multipart 续传、重试上传、文件夹/标签/组织/批量移动/批量标签、自定义封面独立端点无前端入口或未在浏览器触发，由 API 集成与代理验证覆盖；真实 R2 未联调（使用本地 S3 fixture）；`deploy/`、`.cnb.yml`、`.cnb/` 未修改。
+
+## 7. 批次 4 验收记录（PublishModule：8 个 live 方法）
+
+- **迁移范围**：`GET/POST /api/publish`、`GET/PATCH /api/publish/:id`、`POST /api/publish/:id/cancel`、`POST /api/publish/:id/retry`、`GET /api/publish/calendar`、`GET /api/publish/export` 共 8 个 live 方法；`GET /api/publish/export` 保持管理员 `scope=all` 升级、CSV BOM/CRLF、5 次/60 秒限流与 `Retry-After`，`scope=all` 参数仍按旧 `publishExportQuerySchema` strict 校验返回 400（与旧 route 一致）。
+- **API 集成测试**：`apps/api/src/modules/publish/publish.integration.test.ts` 使用 `TIKHUB_PUBLISH_TEST_DATABASE_URL`（24 个场景，含 `history-cases.ts`、`publish-creator-cases.ts`），覆盖鉴权/管理员 `scope=all`/待同意政策/Origin 校验、列表/详情/提交/改期/编辑/取消/重试、日历筛选与分页、导出 CSV 与限流、配额/状态机/错误 envelope；单元测试 `publish-scheduling.test.ts`、`publish-target-validation.test.ts`。
+- **Web 集成测试**：`business`、`governance`、`insights` 移除已迁移发布 route 的断言/调用，发布断言迁入 API 集成测试；`insights.integration.test.ts` 导出测试改为 `videos` + `weekly` 两报告（6 请求 5 成功 + 1 次 429，61 秒后重试 200）。
+- **契约对照**：删除旧 route 前以临时契约测试逐项对比旧 Web route 与 API 的 8 个方法、错误 envelope（401/403/400/404/409）与导出限流（5×200 + 429），证据 `~/.capy/artifacts/captain-captain/logs/batch4-browser/contract-comparison.json`；JSON `Content-Type` 归一化（旧 `application/json` vs API `application/json; charset=utf-8`），CSV 头/BOM/字节完全一致。
+- **代理验证**：Web 3101 → API 3001 共 13 项通过（`proxy-verify.json`），覆盖 401/400/403/404 错误 envelope、list/get/calendar、导出 CSV（200，BOM/头/字节一致）、导出限流（代理/直连均 5×200 + 429，429 头/体一致）与 submit/reschedule/cancel/retry 写操作（独立资源或归一化 batchId/id/时间戳，全部 200 且直连 GET 校验）。
+- **浏览器实测**：1920×1080 简体中文真实模式，7 步通过：登录 → `/publish` 提交排期（2026-12-29 14:30 Asia/Shanghai，POST 200 `queued`）→ `/media?file=batch4-media-publish` 发布历史显示新记录 → `/media?file=batch4-media-history` 发布历史分页 3→1 → `/calendar` 分页 page=1/page=2（109 条可见）与账号 B 筛选（2 条）→ 取消排期（POST cancel 200，剩 1 条）→ 账号 A 筛选（107 条）改期 18:00→19:30（PATCH 200 version 2，`scheduledAt` 2026-12-30T11:30:00.000Z）。0 控制台错误、0 页面错误、0 真实失败请求、0 非预期 4xx/5xx；26 个 Next 预取/导航 `ERR_ABORTED` 单独记录。基线 UI 无重试入口，重试由 API 集成与代理验证覆盖。
+- **已知差异/未验边界**：JSON `Content-Type` 字符集差异（旧 `application/json` vs API `application/json; charset=utf-8`，批次 1–3 已如此，未全局修改）；方法不匹配仍为 404 而非 405；真实 R2 与平台发布联调未做（使用本地 S3 fixture 与平台 fetch 替身）；`/publish` 编辑已有记录 UI 基线无入口（仅日历改期/取消与媒体历史），重试 UI 基线无入口；`deploy/`、`.cnb.yml`、`.cnb/` 未修改。
+
+## 8. 验收边界
 
 - 单元测试与集成测试中的故障模拟不等价于生产验收。
 - **真实外部服务必须单独验收**：TikTok / YouTube OAuth 与发布权限、公网 Webhook 回调、Cloudflare R2 真实配额与分片上传、OpenAI 兼容接口、SMTP 发信、ffprobe/FFmpeg 生产镜像与大视频峰值内存。

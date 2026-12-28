@@ -1,8 +1,13 @@
 import { aiCandidatesInputSchema } from "@tikhub/shared";
 import { requestCandidates } from "@/server/ai-candidates";
-import { publishTargetMutation } from "@/server/publish-target-route";
+import { parseJsonBody } from "@/server/http";
+import { userRoute } from "@/server/user-route";
 
-export const POST = publishTargetMutation(
-  aiCandidatesInputSchema,
-  requestCandidates,
-);
+export function POST(request: Request) {
+  return userRoute(request, async ({ id }) =>
+    requestCandidates(
+      id,
+      await parseJsonBody(request, aiCandidatesInputSchema),
+    ),
+  );
+}

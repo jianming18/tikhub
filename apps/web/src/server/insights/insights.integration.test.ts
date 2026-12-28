@@ -51,7 +51,6 @@ import {
 } from "../admin/request-samples";
 import { currentPolicyRecord } from "../policy-record";
 import { createTestAuth } from "../test-auth";
-import { historyCases } from "./history-cases";
 import { overviewCases } from "./overview-cases";
 
 const databaseUrl = process.env.TIKHUB_INSIGHTS_TEST_DATABASE_URL;
@@ -785,10 +784,9 @@ describe.runIf(Boolean(databaseUrl && origin))(
       expect(await rows()).toMatchObject([{ resolvedAt: at(7) }]);
     });
 
-    it("exports all three reports with one atomic budget and restricts account and media filters", async () => {
+    it("exports both reports with one atomic budget and restricts account filters", async () => {
       const weekStart = shiftDay(to, -((new Date(to).getUTCDay() + 6) % 7));
       const paths = [
-        `/api/publish/export?mediaFileId=${ids.media}`,
         `/api/overview/videos/export?socialAccountId=${ids.account}&from=${from}&to=${to}`,
         `/api/overview/weekly-report/export?socialAccountId=${ids.account}&weekStart=${weekStart}`,
       ];
@@ -799,18 +797,14 @@ describe.runIf(Boolean(databaseUrl && origin))(
       }
 
       const responses = await Promise.all(
-        [...paths, ...paths].map((path) => api(path, ids.owner)),
+        [...paths, ...paths, ...paths].map((path) => api(path, ids.owner)),
       );
       expect(responses.filter((response) => response.ok)).toHaveLength(5);
       const refused = responses.find(({ status }) => status === 429);
       if (!refused) throw new Error("Missing shared rate-limit response");
       expect(Number(refused.headers.get("Retry-After"))).toBeGreaterThan(0);
       expect((await refused.json()).error.code).toBe(ERROR_CODES.RATE_LIMITED);
-      const filenames = [
-        "publish-records.csv",
-        "video-performance.csv",
-        "weekly-report.csv",
-      ];
+      const filenames = ["video-performance.csv", "weekly-report.csv"];
       for (const [index, response] of responses.entries()) {
         if (!response.ok) continue;
         expect(response.headers.get("Content-Type")).toBe(
@@ -821,13 +815,13 @@ describe.runIf(Boolean(databaseUrl && origin))(
         );
         const csv = Buffer.from(await response.arrayBuffer());
         expect(csv.subarray(0, 3)).toEqual(Buffer.from([0xef, 0xbb, 0xbf]));
-        if (index % paths.length === 2) {
+        if (index % paths.length === 1) {
           const [header, row] = csv.toString().slice(1).split("\r\n");
           expect(header).toMatch(/^平台,账号编号,周开始日期/);
           expect(header).toContain("账号公开作品数变化采集时间 (UTC)");
           expect(row?.split(",")).toHaveLength(46);
         }
-        if (index % paths.length === 1) {
+        if (index % paths.length === 0) {
           expect(csv.toString()).toMatch(/video-b.*,,sync_failed,/);
           expect(csv.toString()).toMatch(
             /video-d.*?,0,available,.*?,,platform_unavailable,/,
@@ -850,8 +844,6 @@ describe.runIf(Boolean(databaseUrl && origin))(
       expect(body).toContain("2020-03-08T11:00:00.000Z,,platform");
       expect(body).toContain(`,,${new Date(from).toISOString()},site`);
     }, 90000);
-
-    historyCases(db, ids, api);
 
     it("excludes inaccessible publications from pending works and detail lookup", async () => {
       const recordId = `${stamp}-hidden`;

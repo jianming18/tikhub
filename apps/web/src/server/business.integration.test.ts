@@ -4,7 +4,9 @@ import {
   closeDb,
   createDb,
   jobs,
+  jobType,
   mediaFiles,
+  publishKey,
   publishRecords,
   quotaTiers,
   sessions,
@@ -22,10 +24,6 @@ import {
   overviewSchema,
   platformSchema,
   profileSchema,
-  publicationSchema,
-  publicationWithTargetSchema,
-  publishBatchResultsSchema,
-  publishRescheduleResultSchema,
   publishStatusSchema,
   type UserRole,
   uploadScopes,
@@ -40,14 +38,12 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { currentPolicyRecord } from "./policy-record";
 
-import { publishUsage } from "./quota";
 import { createTestAuth } from "./test-auth";
 
 const origin = process.env.TIKHUB_BUSINESS_TEST_ORIGIN;
 const databaseUrl = process.env.TIKHUB_BUSINESS_TEST_DATABASE_URL;
 const key = process.env.ENCRYPTION_MASTER_KEY;
 const password = "Business-integration-password!";
-const state = publishStatusSchema.enum;
 const platform = platformSchema.enum.youtube;
 describe.runIf(Boolean(origin && databaseUrl && key))(
   "user routes with PostgreSQL",
@@ -176,256 +172,15 @@ describe.runIf(Boolean(origin && databaseUrl && key))(
       });
       return id;
     }
-    const draftCopy = {
-      title: "Test",
-      description: "",
-      tags: [],
-      platformParams: {
-        [platform]: {
-          visibility: "private",
-          categoryId: "22",
-          madeForKids: false,
-        },
-      },
-    };
-    const atDay = (n: number) => new Date(Date.now() + n * 864e5).toISOString();
-    function submission(
-      mediaFileId: string,
-      accounts: string[],
-      scheduledAt: string | null,
-    ) {
-      const { platformParams, ...copy } = draftCopy;
-      return {
-        batchId: randomUUID(),
-        targets: accounts.map((socialAccountId) => ({
-          id: randomUUID(),
-          mediaFileId,
-          socialAccountId,
-          copy,
-          platformParams,
-          scheduledAt,
-          scheduleTimeZone: scheduledAt ? "UTC" : null,
-        })),
-      };
-    }
-    async function submit(
-      cookie: string,
-      media: string,
-      account: string,
-      scheduledAt: string | null,
-    ) {
-      const input = submission(media, [account], scheduledAt);
-      return (
-        await data(
-          await api("/api/publish", "POST", cookie, input),
-          publishBatchResultsSchema,
-        )
-      ).results[0];
-    }
-    async function create(
-      cookie: string,
-      media: string,
-      account: string,
-      scheduledAt: string | null,
-    ) {
-      const result = await submit(cookie, media, account, scheduledAt);
-      if ("error" in result) throw new Error(result.error.code);
-      return data(
-        await api(`/api/publish/${result.id}`, "GET", cookie),
-        publicationWithTargetSchema,
-      );
-    }
-
-    it("serializes concurrent batch publication and reports active accounts", async () => {
+    it("reports active accounts in overview", async () => {
       const { cookie, id } = await actor();
-      const media = await ready(id);
-      const accounts = [await target(id), await target(id)];
-      await expectError(
-        await api(
-          "/api/publish",
-          "POST",
-          cookie,
-          submission(media, accounts, null),
-        ),
-        400,
-        ERROR_CODES.VALIDATION_ERROR,
-      );
-      await create(cookie, media, accounts[0], null);
-      const results = await Promise.all([
-        submit(cookie, media, accounts[1], null),
-        submit(cookie, media, accounts[1], null),
-      ]);
-      expect(results).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({
-            target: expect.objectContaining({ status: state.queued }),
-          }),
-          expect.objectContaining({
-            error: expect.objectContaining({
-              code: ERROR_CODES.DAILY_PUBLISH_LIMIT_EXCEEDED,
-            }),
-          }),
-        ]),
-      );
-      expect((await api("/api/publish", "POST", cookie, {})).status).toBe(400);
-      expect((await api("/api/publish", "GET", cookie)).status).toBe(200);
+      await target(id);
+      await target(id);
       const overview = await data(
         await api("/api/overview", "GET", cookie),
         overviewSchema,
       );
       expect(overview.dashboard.services[platform].active).toBe(2);
-    }, 30_000);
-    it("rechecks quota and run_at across UTC dates and frees quota on cancel while retaining unknown results", async () => {
-      const { cookie, id } = await actor();
-      const media = await ready(id);
-      const targets = [await target(id), await target(id)];
-      const from = atDay(2);
-      const to = atDay(3);
-      const record = await create(cookie, media, targets[0], from);
-      const [cancelled, reviewed] = await Promise.all(
-        targets.map((account) => create(cookie, media, account, to)),
-      );
-      const path = `/api/publish/${record.id}`;
-      const edit = () =>
-        api(path, "PATCH", cookie, {
-          expectedVersion: record.version,
-          scheduleTimeZone: "UTC",
-          scheduledAt: to,
-        });
-      await expectError(
-        await edit(),
-        409,
-        ERROR_CODES.DAILY_PUBLISH_LIMIT_EXCEEDED,
-      );
-      await data(
-        await api(`/api/publish/${cancelled.id}/cancel`, "POST", cookie),
-        publicationSchema,
-      );
-      const { target: moved } = await data(
-        await edit(),
-        publishRescheduleResultSchema,
-      );
-      expect(moved.quotaUtcDate).toBe(to.slice(0, 10));
-      const [job] = await db
-        .select()
-        .from(jobs)
-        .where(eq(jobs.dedupeKey, `publish:${record.id}`));
-      expect(job.runAt.toISOString()).toBe(to);
-      await db
-        .update(publishRecords)
-        .set({ status: state.manual_review })
-        .where(eq(publishRecords.id, reviewed.id));
-      await db
-        .update(jobs)
-        .set({ status: jobStatusSchema.enum.failed })
-        .where(eq(jobs.dedupeKey, `publish:${reviewed.id}`));
-      const profile = await data(
-        await api("/api/settings/profile", "GET", cookie),
-        profileSchema,
-      );
-      expect(profile.quotaTier?.maxDailyPublishes).toBe(2);
-      for (const [timestamp, used] of [
-        [from, 0],
-        [to, 2],
-      ] as const) {
-        expect(await publishUsage(db, id, utcDay(new Date(timestamp)))).toBe(
-          used,
-        );
-      }
-    }, 30_000);
-
-    it("reschedules only an owned unclaimed job and preserves its publishing copy", async () => {
-      const owner = await actor();
-      const other = await actor();
-      const id = await ready(owner.id);
-      const post = await create(
-        owner.cookie,
-        id,
-        await target(owner.id),
-        atDay(1),
-      );
-      const path = `/api/publish/${post.id}`;
-      const scheduledAt = atDay(2);
-      const input = {
-        expectedVersion: post.version,
-        scheduleTimeZone: "UTC",
-        scheduledAt,
-      };
-      await expectError(
-        await api(path, "PATCH", other.cookie, input),
-        404,
-        ERROR_CODES.NOT_FOUND,
-      );
-      await expectError(
-        await api(path, "PATCH", owner.cookie, {
-          ...input,
-          scheduledAt: atDay(-1),
-        }),
-        400,
-        ERROR_CODES.INVALID_SCHEDULE_TIME,
-      );
-      const { target: moved } = await data(
-        await api(path, "PATCH", owner.cookie, input),
-        publishRescheduleResultSchema,
-      );
-      expect(moved).toMatchObject({
-        scheduledAt,
-        version: post.version + 1,
-        scheduleTimeZone: "UTC",
-        copy: post.copy,
-      });
-      const next = { ...input, scheduledAt: atDay(3) };
-      await expectError(
-        await api(path, "PATCH", owner.cookie, next),
-        409,
-        ERROR_CODES.PUBLISH_TARGET_CONFLICT,
-      );
-      await expectError(
-        await api(path, "PATCH", owner.cookie, {
-          scheduledAt: next.scheduledAt,
-        }),
-        400,
-        ERROR_CODES.VALIDATION_ERROR,
-      );
-      await expectError(
-        await api(path, "PATCH", owner.cookie, {
-          ...draftCopy,
-          scheduledAt: next.scheduledAt,
-        }),
-        400,
-        ERROR_CODES.INVALID_STATE_TRANSITION,
-      );
-      const jobFilter = eq(jobs.dedupeKey, `publish:${post.id}`);
-      const [job] = await db.select().from(jobs).where(jobFilter);
-      expect(job.runAt.toISOString()).toBe(scheduledAt);
-      await db
-        .update(jobs)
-        .set({ status: jobStatusSchema.enum.running })
-        .where(jobFilter);
-      await expectError(
-        await api(path, "PATCH", owner.cookie, {
-          ...next,
-          expectedVersion: moved.version,
-        }),
-        409,
-        ERROR_CODES.ACTIVE_PUBLISH_IN_PROGRESS,
-      );
-      await db
-        .update(publishRecords)
-        .set({ status: state.published })
-        .where(eq(publishRecords.id, post.id));
-      await db
-        .update(jobs)
-        .set({ status: jobStatusSchema.enum.succeeded })
-        .where(jobFilter);
-      await expectError(
-        await api(path, "PATCH", owner.cookie, {
-          ...next,
-          expectedVersion: moved.version,
-        }),
-        409,
-        ERROR_CODES.PUBLISH_TARGET_CONFLICT,
-      );
     }, 30_000);
 
     it("enforces owner isolation, profile field restrictions and password verification", async () => {
@@ -476,7 +231,27 @@ describe.runIf(Boolean(origin && databaseUrl && key))(
       const member = await actor();
       const media = await ready(member.id);
       const account = await target(member.id);
-      const record = await create(member.cookie, media, account, atDay(1));
+      const recordId = randomUUID();
+      const scheduledAt = new Date(Date.now() + 864e5);
+      await db.insert(publishRecords).values({
+        id: recordId,
+        userId: member.id,
+        socialAccountId: account,
+        mediaFileId: media,
+        platform,
+        status: publishStatusSchema.enum.queued,
+        scheduledAt,
+        quotaDate: utcDay(scheduledAt),
+      });
+      await db.insert(jobs).values({
+        id: randomUUID(),
+        type: jobType.publish_video,
+        status: jobStatusSchema.enum.queued,
+        payload: { publishRecordId: recordId, userId: member.id },
+        dedupeKey: publishKey(recordId),
+        runAt: scheduledAt,
+        maxAttempts: 1,
+      });
       await data(
         await api("/api/settings/account", "DELETE", member.cookie, {
           email: member.email,
@@ -499,7 +274,7 @@ describe.runIf(Boolean(origin && databaseUrl && key))(
         await db
           .select()
           .from(publishRecords)
-          .where(eq(publishRecords.id, record.id)),
+          .where(eq(publishRecords.id, recordId)),
       ).toEqual([]);
       const [file] = await db
         .select()
@@ -519,7 +294,7 @@ describe.runIf(Boolean(origin && databaseUrl && key))(
         await db
           .select()
           .from(jobs)
-          .where(eq(jobs.dedupeKey, `publish:${record.id}`)),
+          .where(eq(jobs.dedupeKey, `publish:${recordId}`)),
       ).toMatchObject([{ status: jobStatusSchema.enum.cancelled }]);
       await expectError(
         await api("/api/settings/profile", "GET", member.cookie),

@@ -1,4 +1,1 @@
-export {
-  paginate,
-  serializePublication,
-} from "@tikhub/db";
+export { paginate } from "@tikhub/db";
