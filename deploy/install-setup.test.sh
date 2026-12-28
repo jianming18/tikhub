@@ -28,6 +28,7 @@ second=$(terminal_install)
 rm "$SETUP_TOKEN_FILE"
 redirected=$(provision_setup_token 2>&1)
 [[ -s "$SETUP_TOKEN_FILE" && "$redirected" != *"$(cat "$SETUP_TOKEN_FILE")"* ]]
+[[ "$redirected" == *"docker compose exec web cat /var/lib/tikhub-setup/setup-token"* ]]
 
 export TEMPORAL_TEST_LOG="$stage/temporal.log"
 export TEMPORAL_TEST_NAMESPACE_FILE="$stage/namespace-created"
