@@ -7,6 +7,7 @@ const subscribeNoop = () => () => {};
 const getClientTimeZone = () =>
   Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 const getServerTimeZone = () => "UTC";
+const getServerClientTimeZone = () => null;
 
 export function useDisplayDates() {
   const locale = useLocale();
@@ -16,6 +17,17 @@ export function useDisplayDates() {
     getServerTimeZone,
   );
   return displayDates(locale, browserZone);
+}
+
+// The browser time zone once hydration has finished; null on the server and
+// during hydration. A query keyed by the zone waits for this, so it does not
+// fire with the server's UTC zone and get replaced right after hydration.
+export function useClientTimeZone(): string | null {
+  return useSyncExternalStore(
+    subscribeNoop,
+    getClientTimeZone,
+    getServerClientTimeZone,
+  );
 }
 
 export function displayDates(locale: string, displayTimezone: string | null) {
