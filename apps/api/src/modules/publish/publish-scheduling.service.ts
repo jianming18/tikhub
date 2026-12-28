@@ -1,14 +1,13 @@
 import { Injectable } from "@nestjs/common";
 import {
+  assertDailyPublishQuota,
   jobState,
   jobs,
   lockActiveJobs,
   nextDelivery,
   publishKey,
-  publishUsage,
   readTarget,
   type Transaction,
-  userTier,
 } from "@tikhub/db";
 import {
   ApiFailure,
@@ -18,12 +17,12 @@ import {
   publishStatusSchema,
   utcDay,
 } from "@tikhub/shared";
-import {
-  hasScheduleOverlap,
-  parsePublishSchedule,
-} from "@tikhub/shared/server";
+import { hasScheduleOverlap } from "@tikhub/shared/server";
 import { desc, eq } from "drizzle-orm";
-import { missingTarget, quotaBlock } from "./publish-target-validation.js";
+import {
+  missingTarget,
+  parseScheduleOrThrow,
+} from "./publish-target-validation.js";
 
 const state = publishStatusSchema.enum;
 type Job = typeof jobs.$inferSelect;
@@ -116,15 +115,10 @@ export class PublishSchedulingService {
   }
 
   parseCalendarReschedule(input: PublishCalendarReschedule, now: Date) {
-    const scheduledAt = parsePublishSchedule(
+    const scheduledAt = parseScheduleOrThrow(
       input.scheduledAt,
       input.scheduleTimeZone,
     );
-    if (!scheduledAt)
-      throw new ApiFailure(
-        ERROR_CODES.INVALID_SCHEDULE_TIME,
-        "Schedule does not match the time zone",
-      );
     if (hasScheduleOverlap(scheduledAt, input.scheduleTimeZone))
       throw new ApiFailure(
         ERROR_CODES.SCHEDULE_DST_OVERLAP,
@@ -142,16 +136,7 @@ export class PublishSchedulingService {
     after: Date,
   ) {
     const day = utcDay(after);
-    if (tierId !== null && day !== before) {
-      const tier = await userTier(tx, tierId);
-      const used = await publishUsage(tx, owner, day);
-      if (used >= tier.maxDailyPublishes)
-        throw new ApiFailure(
-          ERROR_CODES.DAILY_PUBLISH_LIMIT_EXCEEDED,
-          "Daily publishing limit exceeded",
-          quotaBlock(day, { used, limit: tier.maxDailyPublishes }).details,
-        );
-    }
+    if (day !== before) await assertDailyPublishQuota(tx, owner, tierId, day);
     return day;
   }
 

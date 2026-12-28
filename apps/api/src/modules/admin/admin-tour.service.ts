@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import { Injectable } from "@nestjs/common";
 import {
   tourAssets as assets,
-  findTourAsset,
   getTour as readTour,
   storageNodes,
   systemSettings,
@@ -17,10 +16,11 @@ import {
   tourSchema,
   tourVideoType,
 } from "@tikhub/shared";
-import { deliverTourFile, invalidUpload } from "@tikhub/storage";
+import { invalidUpload } from "@tikhub/storage";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { DatabaseService } from "../../common/database.service.js";
 import { R2Service } from "../../common/r2.service.js";
+import { deliverTour } from "../../common/tour-delivery.js";
 import { StorageService } from "../media/storage.service.js";
 import { AdminAuditService } from "./admin-audit.service.js";
 
@@ -172,13 +172,6 @@ export class AdminTourService {
   }
 
   deliver(request: Request, id: string) {
-    const db = this.database.getDb();
-    return deliverTourFile(request, id, {
-      preview: true,
-      getTour: () => readTour(db),
-      loadAsset: (assetId) => findTourAsset(assetId, db),
-      stream: (node, key, start, end, signal) =>
-        this.r2.tourStream(node, key, start, end, signal),
-    });
+    return deliverTour(this.database.getDb(), this.r2, request, id, true);
   }
 }

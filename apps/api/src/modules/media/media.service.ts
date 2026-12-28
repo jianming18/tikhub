@@ -5,12 +5,13 @@ import {
   lockUser,
   mediaFiles,
   noOpenPublications,
+  ownedMediaForUpdate,
   queueMediaCleanup,
   resourceOwner,
   type Transaction,
 } from "@tikhub/db";
 import { ApiFailure, ERROR_CODES, mediaFileStatusSchema } from "@tikhub/shared";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { DatabaseService } from "../../common/database.service.js";
 
 const state = mediaFileStatusSchema.enum;
@@ -37,23 +38,6 @@ export class MediaService {
     );
   }
 
-  private async ownedMedia(tx: Transaction, owner: string, id: string) {
-    const [row] = await tx
-      .select()
-      .from(mediaFiles)
-      .where(
-        and(
-          eq(mediaFiles.userId, owner),
-          isNull(mediaFiles.coverForId),
-          eq(mediaFiles.id, id),
-        ),
-      )
-      .for("update");
-    if (!row)
-      throw new ApiFailure(ERROR_CODES.NOT_FOUND, "Video file was not found");
-    return row;
-  }
-
   async deleteMedia(
     actor: string,
     id: string,
@@ -69,7 +53,7 @@ export class MediaService {
     return db.transaction(async (tx) => {
       const owner = await resourceOwner(actor, mediaFiles, id, tx);
       await lockUser(tx, owner);
-      const row = await this.ownedMedia(tx, owner, id);
+      const row = await ownedMediaForUpdate(tx, owner, id);
       if (row.status === state.deleted) {
         if (allowAlreadyDeleted) return true;
         throw new ApiFailure(ERROR_CODES.NOT_FOUND, "Video file was not found");

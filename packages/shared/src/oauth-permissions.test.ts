@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { platformSchema } from "./enums.js";
-import { oauthPermissions, permissionReport } from "./oauth-permissions.js";
+import {
+  oauthCallbackPath,
+  oauthPermissions,
+  permissionReport,
+} from "./oauth-permissions.js";
 import { canUpload } from "./publish-rules.js";
 
 describe.each(platformSchema.options)("%s scope comparison", (platform) => {
@@ -33,4 +37,13 @@ it("does not require analytics for YouTube upload", () => {
   );
   expect(canUpload(platform, [channel, upload])).toBe(true);
   expect(canUpload(platform, [channel, reports])).toBe(false);
+});
+
+it("builds the platform OAuth callback path consistently", () => {
+  expect(oauthCallbackPath(platformSchema.enum.tiktok)).toBe(
+    "/api/accounts/oauth/tiktok/callback",
+  );
+  expect(oauthCallbackPath(platformSchema.enum.youtube)).toBe(
+    "/api/accounts/oauth/youtube/callback",
+  );
 });

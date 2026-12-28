@@ -1,7 +1,5 @@
 import { Injectable } from "@nestjs/common";
 import {
-  ApiFailure,
-  ERROR_CODES,
   type videoExportQuerySchema,
   type weeklyExportQuerySchema,
   weeklyResultSchema,
@@ -24,17 +22,6 @@ export class ReportsService {
     private readonly rateLimit: RateLimitService,
   ) {}
 
-  private async consumeBudget(owner: string) {
-    const retryAfter = await this.rateLimit.consumeExportBudget(owner);
-    if (retryAfter)
-      throw new ApiFailure(
-        ERROR_CODES.RATE_LIMITED,
-        "Too many report exports",
-        undefined,
-        { "Retry-After": String(retryAfter) },
-      );
-  }
-
   async exportVideos(
     owner: string,
     query: z.output<typeof videoExportQuerySchema>,
@@ -50,7 +37,7 @@ export class ReportsService {
           exportMaxRows,
         ),
       );
-    await this.consumeBudget(owner);
+    await this.rateLimit.assertExportBudget(owner);
     return csvResponse(await load());
   }
 
@@ -71,7 +58,7 @@ export class ReportsService {
         ),
       );
     };
-    await this.consumeBudget(owner);
+    await this.rateLimit.assertExportBudget(owner);
     return csvResponse(await load());
   }
 }

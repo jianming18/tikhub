@@ -24,7 +24,6 @@ import {
 export { missingTarget, targetConflict };
 
 type Issue = Pick<ApiError["error"], "code" | "details"> & { field?: string };
-type Quota = { used: number; limit: number };
 
 function assertOneAccountPerPlatform(
   targets: readonly { platform: Platform }[],
@@ -71,6 +70,21 @@ export function assertDraftTargets(
   assertPublicationTargets(rows);
 }
 
+export function parseScheduleOrThrow(
+  scheduledAt: string,
+  scheduleTimeZone: string,
+  field?: string,
+) {
+  const instant = parsePublishSchedule(scheduledAt, scheduleTimeZone);
+  if (!instant)
+    throw new ApiFailure(
+      codes.INVALID_SCHEDULE_TIME,
+      "Schedule does not match the time zone",
+      field ? { field } : undefined,
+    );
+  return instant;
+}
+
 export function draftInput(platform: Platform, input: PublishTargetEdit) {
   const { scheduledAt, scheduleTimeZone, copy, platformParams } = input;
   const tiktok = platform === platformSchema.enum.tiktok;
@@ -88,7 +102,7 @@ export function draftInput(platform: Platform, input: PublishTargetEdit) {
   }
   const instant =
     scheduledAt && scheduleTimeZone
-      ? parsePublishSchedule(scheduledAt, scheduleTimeZone)
+      ? parseScheduleOrThrow(scheduledAt, scheduleTimeZone, "scheduledAt")
       : null;
   if ((scheduledAt !== null || scheduleTimeZone !== null) && !instant)
     throw new ApiFailure(
@@ -194,13 +208,6 @@ export function assessTarget(
       blockers,
       warnings,
     },
-  };
-}
-
-export function quotaBlock(quotaUtcDate: string, { used, limit }: Quota) {
-  return {
-    code: codes.DAILY_PUBLISH_LIMIT_EXCEEDED,
-    details: { quotaUtcDate, used, limit },
   };
 }
 

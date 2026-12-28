@@ -1,6 +1,10 @@
 import { ERROR_CODES } from "@tikhub/shared";
 import { expect, it } from "vitest";
-import { assertStorageQuota, checkStorageQuota } from "./quota.js";
+import {
+  assertDailyPublishQuota,
+  assertStorageQuota,
+  checkStorageQuota,
+} from "./quota.js";
 
 const tier = { maxFileSizeBytes: 100n, maxStorageBytes: 1000n };
 
@@ -60,5 +64,45 @@ it("fails explicitly when the quota tier is missing", async () => {
     checkStorageQuota(reader(undefined, 0n), "owner", "missing", 1n, 0n),
   ).rejects.toMatchObject({
     code: ERROR_CODES.SERVICE_CONFIGURATION_INCOMPLETE,
+  });
+});
+
+function publishReader(
+  saved: { maxDailyPublishes: number } | undefined,
+  used: number,
+) {
+  let calls = 0;
+  return {
+    select: () => {
+      calls++;
+      const rows = calls === 1 ? (saved ? [saved] : []) : [{ used }];
+      return { from: () => ({ where: async () => rows }) };
+    },
+  } as never;
+}
+
+it("enforces the daily publish quota with shared details", async () => {
+  await expect(
+    assertDailyPublishQuota(reader(tier, 0n), "owner", null, "2026-01-01"),
+  ).resolves.toBeNull();
+  await expect(
+    assertDailyPublishQuota(
+      publishReader({ maxDailyPublishes: 2 }, 1),
+      "owner",
+      "tier",
+      "2026-01-01",
+    ),
+  ).resolves.toEqual({ used: 1, limit: 2 });
+  await expect(
+    assertDailyPublishQuota(
+      publishReader({ maxDailyPublishes: 1 }, 1),
+      "owner",
+      "tier",
+      "2026-01-01",
+    ),
+  ).rejects.toMatchObject({
+    code: ERROR_CODES.DAILY_PUBLISH_LIMIT_EXCEEDED,
+    message: "Daily publishing limit exceeded",
+    details: { quotaUtcDate: "2026-01-01", used: 1, limit: 1 },
   });
 });

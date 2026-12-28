@@ -10,6 +10,18 @@ import { quotaTiers, systemSettings, users } from "./schema/index.js";
 
 type DbReader = Pick<Db, "select">;
 
+export type SettingKey =
+  | "site"
+  | "site_availability"
+  | "public_contact"
+  | "storage_policy"
+  | "auth"
+  | "smtp"
+  | "ai"
+  | "scheduler"
+  | "platform_tiktok"
+  | "platform_youtube";
+
 export async function isInitialized(db: DbReader = getDb()) {
   const [admin] = await db
     .select({ id: users.id })
@@ -19,20 +31,7 @@ export async function isInitialized(db: DbReader = getDb()) {
   return Boolean(admin);
 }
 
-export async function readSetting(
-  key:
-    | "site"
-    | "site_availability"
-    | "public_contact"
-    | "storage_policy"
-    | "auth"
-    | "smtp"
-    | "ai"
-    | "scheduler"
-    | "platform_tiktok"
-    | "platform_youtube",
-  db: DbReader = getDb(),
-) {
+export async function readSetting(key: SettingKey, db: DbReader = getDb()) {
   const [setting] = await db
     .select()
     .from(systemSettings)

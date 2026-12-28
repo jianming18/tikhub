@@ -4,6 +4,8 @@ import {
   type adminSettingInputs,
   adminSettingsSchema,
   emptyTour,
+  oauthCallbackPath,
+  type Platform,
   runtimeSettingsInputSchema,
   siteAvailabilityWriteSchema,
   storedPublicContactSchema,
@@ -80,8 +82,8 @@ export class AdminSettingsService {
       }),
     );
     const origin = site.domain ? `https://${site.domain}` : env.BETTER_AUTH_URL;
-    const callback = (platform: string) =>
-      new URL(`/api/accounts/oauth/${platform}/callback`, origin).href;
+    const callback = (platform: Platform) =>
+      new URL(oauthCallbackPath(platform), origin).href;
     const tour = shape.tour.safeParse(rows.get("public_tour")?.valueJson);
     const scheduler = read("scheduler", (row) =>
       this.runtime.readScheduler(row?.valueJson),

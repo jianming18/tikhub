@@ -27,6 +27,7 @@ import {
   ApiFailure,
   ERROR_CODES,
   exactMetrics,
+  oauthCallbackPath,
   type Platform,
   platformSchema,
   socialAccountStatusSchema,
@@ -53,8 +54,6 @@ const failure = () =>
     ERROR_CODES.OAUTH_FAILED,
     "Platform authorization could not be completed",
   );
-const pathFor = (platform: Platform) =>
-  `/api/accounts/oauth/${platform}/callback`;
 const cookieName = (platform: Platform) => `tikhub_oauth_${platform}`;
 
 function equal(left: string, right: string) {
@@ -108,7 +107,7 @@ export class OAuthService {
   ) {
     const parts = [
       `${cookieName(platform)}=${value}`,
-      `Path=${pathFor(platform)}`,
+      `Path=${oauthCallbackPath(platform)}`,
     ];
     if (maxAge > 0)
       parts.push(

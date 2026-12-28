@@ -1,10 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { publishRecords, serializePublication } from "@tikhub/db";
-import {
-  ApiFailure,
-  ERROR_CODES,
-  type publishExportQuerySchema,
-} from "@tikhub/shared";
+import type { publishExportQuerySchema } from "@tikhub/shared";
 import {
   assertExportSize,
   csvResponse,
@@ -44,14 +40,7 @@ export class ReportsService {
       assertExportSize(rows.length);
       return publishCsv(rows.map(serializePublication));
     };
-    const retryAfter = await this.rateLimit.consumeExportBudget(owner);
-    if (retryAfter)
-      throw new ApiFailure(
-        ERROR_CODES.RATE_LIMITED,
-        "Too many report exports",
-        undefined,
-        { "Retry-After": String(retryAfter) },
-      );
+    await this.rateLimit.assertExportBudget(owner);
     return csvResponse(await load());
   }
 }

@@ -2,6 +2,7 @@ import { type Db, readSetting } from "@tikhub/db";
 import {
   ApiFailure,
   ERROR_CODES,
+  oauthCallbackPath,
   type Platform,
   platformSettingsInputSchema,
 } from "@tikhub/shared";
@@ -19,9 +20,6 @@ export type PlatformOAuthDeps = {
   siteOrigin: () => Promise<string>;
 };
 
-const callbackPath = (platform: Platform) =>
-  `/api/accounts/oauth/${platform}/callback`;
-
 export async function platformClientFor(
   platform: Platform,
   { db, master, siteOrigin }: PlatformOAuthDeps,
@@ -37,7 +35,8 @@ export async function platformClientFor(
         return {
           clientId: parsed.data.clientId,
           clientSecret,
-          redirectUri: new URL(callbackPath(platform), await siteOrigin()).href,
+          redirectUri: new URL(oauthCallbackPath(platform), await siteOrigin())
+            .href,
         };
       }
     } catch {

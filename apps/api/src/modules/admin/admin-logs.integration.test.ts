@@ -24,7 +24,7 @@ const url = process.env.TIKHUB_ADMIN_TEST_DATABASE_URL;
 function service(db: ReturnType<typeof createDb>) {
   return new AdminLogsService(
     { getDb: () => db } as never,
-    { consumeExportBudget: async () => 0 } as never,
+    { assertExportBudget: async () => {} } as never,
     new AdminAuditService(),
   );
 }

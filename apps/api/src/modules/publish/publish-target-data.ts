@@ -1,4 +1,5 @@
 import {
+  assertDailyPublishQuota,
   enqueue,
   jobType,
   lockCover,
@@ -6,14 +7,12 @@ import {
   publishBatches,
   publishKey,
   publishRecords,
-  publishUsage,
   type Reader,
   serializePublication,
   socialAccounts,
   storageNodes,
   type Transaction,
   toTarget,
-  userTier,
 } from "@tikhub/db";
 import {
   ApiFailure,
@@ -32,7 +31,6 @@ import {
   assessTarget,
   type draftInput,
   missingTarget,
-  quotaBlock,
   targetConflict,
 } from "./publish-target-validation.js";
 
@@ -197,14 +195,7 @@ export async function confirmEnqueue(
     target.platformParams.youtube?.coverFileId,
   );
   const day = item.quotaUtcDate;
-  if (tierId !== null) {
-    const tier = await userTier(tx, tierId);
-    const used = await publishUsage(tx, owner, day);
-    if (used >= tier.maxDailyPublishes)
-      assertEligible([
-        quotaBlock(day, { used, limit: tier.maxDailyPublishes }),
-      ]);
-  }
+  await assertDailyPublishQuota(tx, owner, tierId, day);
   return {
     scheduledAt: runAt,
     quotaDate: day,

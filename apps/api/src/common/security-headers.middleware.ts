@@ -1,18 +1,8 @@
-import { tourPolicy } from "@tikhub/shared";
+import { globalSecurityHeaders, tourPolicy } from "@tikhub/shared";
 import type { NextFunction, Request, Response } from "express";
 
-const globalHeaders = {
-  "X-Frame-Options": "DENY",
-  "X-Content-Type-Options": "nosniff",
-  "Referrer-Policy": "strict-origin-when-cross-origin",
-  "Permissions-Policy":
-    "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
-  "Content-Security-Policy":
-    "frame-ancestors 'none'; object-src 'none'; base-uri 'self'",
-};
-
 function applySecurityHeaders(res: Response, pathname: string) {
-  for (const [key, value] of Object.entries(globalHeaders)) {
+  for (const [key, value] of Object.entries(globalSecurityHeaders)) {
     res.setHeader(key, value);
   }
   if (/^\/api\/(?:admin\/)?tour\/[^/]+$/.test(pathname)) {

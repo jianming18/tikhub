@@ -10,12 +10,12 @@ vi.mock("@tikhub/redis", async (importOriginal) => ({
   consumeLimit: consume,
 }));
 
-function service() {
+function service(core: object = {}, trustClientIp = false) {
   const samples = { recordAuthLimit: vi.fn() };
   const redis = {
     getAppRedis: () => ({
-      core: {},
-      trustClientIp: false,
+      core,
+      trustClientIp,
       limitKey: (operation: string, identity?: string) => [operation, identity],
     }),
   };
@@ -78,6 +78,57 @@ it("charges one global and one personal AI token without reporting auth limits",
   expect(samples.recordAuthLimit).not.toHaveBeenCalled();
   consume.mockRejectedValueOnce(new Error("offline"));
   await expect(limiter.limitAiRequest("viewer")).rejects.toMatchObject({
+    code: ERROR_CODES.RATE_LIMIT_UNAVAILABLE,
+  });
+});
+
+it("normalizes trusted gateway client addresses and rejects blocked IPs", async () => {
+  const { limiter } = service({}, true);
+  consume.mockReset().mockResolvedValue(true);
+  const check = (ip: string) =>
+    limiter.limitAuthRequest(
+      new Request("https://test.invalid", {
+        headers: {
+          "x-tikhub-client-ip": ip,
+          "x-forwarded-for": "192.0.2.88",
+          "x-real-ip": "192.0.2.89",
+        },
+      }),
+      "login",
+    );
+  for (const [input, want] of [
+    ["192.0.2.1", "192.0.2.1"],
+    ["::ffff:c000:201", "192.0.2.1"],
+    ["2001:0db8:0::1", "2001:db8::1"],
+    ["", "unknown"],
+    ["1.2.3.4, 5.6.7.8", "unknown"],
+    ["invalid", "unknown"],
+  ]) {
+    consume.mockClear();
+    await check(input);
+    expect(consume).toHaveBeenNthCalledWith(1, {}, ["ip:login", want], 30);
+    expect(consume).toHaveBeenCalledTimes(2);
+  }
+  consume.mockClear().mockResolvedValueOnce(false);
+  await expect(check("192.0.2.1")).rejects.toMatchObject({
+    code: ERROR_CODES.RATE_LIMITED,
+  });
+  expect(consume).toHaveBeenCalledTimes(1);
+});
+
+it("maps export budgets to a shared 429 with Retry-After", async () => {
+  const evalMock = vi.fn();
+  const { limiter } = service({ eval: evalMock });
+  evalMock.mockResolvedValueOnce(0);
+  await expect(limiter.assertExportBudget("owner")).resolves.toBeUndefined();
+  evalMock.mockResolvedValueOnce(7);
+  await expect(limiter.assertExportBudget("owner")).rejects.toMatchObject({
+    code: ERROR_CODES.RATE_LIMITED,
+    message: "Too many report exports",
+    headers: { "Retry-After": "7" },
+  });
+  evalMock.mockRejectedValueOnce(new Error("offline"));
+  await expect(limiter.assertExportBudget("owner")).rejects.toMatchObject({
     code: ERROR_CODES.RATE_LIMIT_UNAVAILABLE,
   });
 });

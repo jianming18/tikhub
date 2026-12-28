@@ -47,7 +47,7 @@ import { maintain, pruneAdminLogs, readScheduler } from "./maintenance.js";
 import { publicationCompletionCases } from "./publication-completion-cases.js";
 import { publishBudgetCases } from "./publish-budget-cases.js";
 import { claim } from "./queue.js";
-import { retentionCleanupCase } from "./retention-cleanup-case.js";
+import { retentionCleanupCase } from "./retention-cleanup-cases.js";
 import { cleanupObject } from "./storage.js";
 import { collectAccountVideos, persistFailedVideos } from "./video-insights.js";
 import { setYoutubeCover } from "./youtube-cover.js";

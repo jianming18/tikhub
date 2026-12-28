@@ -137,6 +137,24 @@ export async function storageUsage(db: Reader, id: string, exclude?: string) {
   return row;
 }
 
+export async function assertDailyPublishQuota(
+  db: Reader,
+  owner: string,
+  tierId: string | null,
+  day: string,
+) {
+  if (tierId === null) return null;
+  const tier = await userTier(db, tierId);
+  const used = await publishUsage(db, owner, day);
+  if (used >= tier.maxDailyPublishes)
+    throw new ApiFailure(
+      ERROR_CODES.DAILY_PUBLISH_LIMIT_EXCEEDED,
+      "Daily publishing limit exceeded",
+      { quotaUtcDate: day, used, limit: tier.maxDailyPublishes },
+    );
+  return { used, limit: tier.maxDailyPublishes };
+}
+
 export async function checkStorageQuota(
   db: Reader,
   owner: string,
