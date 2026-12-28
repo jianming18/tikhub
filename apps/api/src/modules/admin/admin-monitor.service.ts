@@ -32,10 +32,7 @@ export class AdminMonitorService
   onApplicationBootstrap() {
     if (backgroundJobsDisabled()) return;
     const env = getApiEnv();
-    if (
-      env.API_DISABLE_BACKGROUND_JOBS === "true" ||
-      env.NODE_ENV === "test"
-    )
+    if (env.API_DISABLE_BACKGROUND_JOBS === "true" || env.NODE_ENV === "test")
       return;
     this.samples.startRequestSampling(Date.now());
     this.timer = setTimeout(() => void this.tick(), 1000).unref();

@@ -5,7 +5,10 @@ import {
   readSetupEnv,
   removeSetupTokenFile as removeSetupTokenFileFromEnv,
 } from "@tikhub/auth";
-import { tiktokWebhookModeSchema, youtubeWebhookModeSchema } from "@tikhub/shared";
+import {
+  tiktokWebhookModeSchema,
+  youtubeWebhookModeSchema,
+} from "@tikhub/shared";
 import { parseApiEnv } from "@tikhub/shared/server";
 
 let loaded = false;
