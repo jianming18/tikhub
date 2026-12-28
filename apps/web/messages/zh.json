@@ -221,6 +221,7 @@
     "errorTitle": "总览加载失败",
     "signInRequired": "登录后可查看账号数据。",
     "signIn": "登录",
+    "unlimited": "不限",
     "syncState": {
       "reauthorize": "{count} 个需重新授权",
       "paused": "{count} 个停用",

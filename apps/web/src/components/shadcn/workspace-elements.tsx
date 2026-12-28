@@ -65,7 +65,7 @@ export function Hint({
   position?: "right";
 }) {
   return (
-    <TooltipProvider>
+    <TooltipProvider delayDuration={0}>
       <Tooltip>
         <TooltipTrigger asChild>{children}</TooltipTrigger>
         <TooltipContent side={position}>{label}</TooltipContent>

@@ -15,7 +15,7 @@ import {
   BusinessError,
   BusinessLoading,
 } from "@/components/workspace/workspace-ui";
-import { useDisplayDates } from "@/lib/display-preferences";
+import { useClientTimeZone, useDisplayDates } from "@/lib/display-preferences";
 import { updateSearch } from "@/lib/workspace-search";
 import { usePublishPages } from "../use-publish-pages";
 import { CalendarChannels } from "./calendar-channels";
@@ -37,6 +37,7 @@ export function PublishCalendar({
 }) {
   const t = useTranslations("PublishCalendar");
   const { zone } = useDisplayDates();
+  const clientZone = useClientTimeZone();
   const [now, setNow] = useState(() => new Date());
   const params = useSearchParams();
   const instant = Number(params.get("anchor"));
@@ -59,16 +60,17 @@ export function PublishCalendar({
   const search = new URLSearchParams({ from, to });
   if (socialAccountId) search.set("socialAccountId", socialAccountId);
   const data = usePublishPages(
-    `/api/publish/calendar?${search}`,
+    clientZone ? `/api/publish/calendar?${search}` : "",
     publishCalendarItemSchema,
     revision,
   );
   const visibleItems = data.items?.filter(
     (item) => item.status !== "cancelled",
   );
-  const notice = (data.loading || data.error || visibleItems?.length === 0) && (
+  const loading = !clientZone || data.loading;
+  const notice = (loading || data.error || visibleItems?.length === 0) && (
     <div className="border-b border-solid border-border px-4 py-3">
-      {data.loading && <BusinessLoading />}
+      {loading && <BusinessLoading />}
       <BusinessError error={data.error} />
       {visibleItems?.length === 0 && (
         <div className="m-0 text-sm text-muted-foreground" role="status">
