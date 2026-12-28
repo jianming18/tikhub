@@ -34,32 +34,37 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-打开 [本地站点](http://localhost:3000)。`pnpm dev` 只启动 Web。根据目标选择运行方式。
+打开 [本地站点](http://localhost:3000)。`pnpm dev` 只启动 Web；API 用 `pnpm dev:api` 启动（默认 3001），Web 的 `/api` 代理到 API。根据目标选择运行方式。
 
-- **本地真实服务**　按[本地真实服务联调](docs/development/local.md#4-本地真实服务联调)配置 PostgreSQL、两个 Redis 实例和密钥，完成迁移与种子后启动 Web，访问 `/setup` 创建管理员。另开终端运行 `pnpm --filter @tikhub/worker dev` 处理异步任务。
+- **本地真实服务**　按[本地真实服务联调](docs/development/local.md#4-本地真实服务联调)配置 PostgreSQL、两个 Redis 实例和密钥，完成迁移与种子后启动 API 与 Web，访问 `/setup` 创建管理员。另开终端运行 `pnpm --filter @tikhub/worker dev` 处理异步任务。
 - **运行测试**　首次运行或清理构建产物后先[构建测试依赖](docs/development/local.md#构建与测试依赖)。媒体探测需要 ffprobe 和 FFmpeg。真实授权、发布、公网回调、对象存储和生产部署按[测试与验收入口](docs/verification/overview.md)单独验证。
 
 ## 技术栈与项目结构
 
-- **网站与 API**　Next.js（App Router）+ React；通用 UI 使用 Tailwind v4 + `apps/web/src/components/shadcn/`（固定灰度），图表使用 `recharts`，图标库使用 `@tabler/icons-react`，规范见[前端规范](apps/web/AGENTS.md)。
+- **网站与 API**　Web 使用 Next.js（App Router）+ React；API 使用 NestJS 11（`apps/api`，承载 111 个 live 业务接口，Web 通过同源 `/api` 代理转发）；通用 UI 使用 Tailwind v4 + `apps/web/src/components/shadcn/`（固定灰度），图表使用 `recharts`，图标库使用 `@tabler/icons-react`，规范见[前端规范](apps/web/AGENTS.md)。
 - **认证**　Better Auth（接入 PostgreSQL + Drizzle，仅启用邮箱密码注册登录）。
 - **数据库与异步任务**　PostgreSQL + Drizzle 保存业务事实与事务 Outbox，Worker 经 Temporal 执行任务与周期维护。双 Redis 实例（Core 与 Cache）分工见[系统架构关键决策](docs/architecture/overview.md)。
 - **视频存储**　仅使用 **Cloudflare R2**（单账号单桶、多账号轮询），通过 Cloudflare 官方 API（R2 官方 S3 兼容接口直传/读写删 + GraphQL API 用量统计）对接。真实模式下，浏览器对 16 MiB 及以上的视频采用分片上传，中断后 24 小时内可续传。
-- **部署**　Docker Compose。
+- **部署**　Docker Compose（Caddy、Web、API、Worker、PostgreSQL、双 Redis、Temporal；CNB 发布 Web/Worker/API 三个镜像）。
 - **平台与媒体**　TikTok 使用普通 OAuth 和官方 REST API。YouTube 频道与作品查询使用 Google 官方 SDK 的 Data API v3，频道日报使用 Analytics API v2。Worker 使用 ffprobe 和 FFmpeg 探测视频、生成缩略图和提取 YouTube 发布封面。
 - **外部平台边界**　TikTok、YouTube 的授权、发布与数据读取受平台应用审核、API 配额与政策限制；AI 文案辅助依赖管理员配置的第三方 OpenAI 兼容服务。
 
-`apps/` 和 `packages/` 下共有六个工作区。[部署目录](deploy/)包含安装脚本、生产依赖分层脚本、Dockerfile、Compose 和 Caddy 配置。
+`apps/` 和 `packages/` 下共有十一个工作区。[部署目录](deploy/)包含安装脚本、生产依赖分层脚本、Dockerfile、Compose 和 Caddy 配置。
 
 ```text
 apps/
   web/       Next.js 网站（公开页、认证与初装、六个业务页面与页面级 SSR 适配）
+  api/       NestJS 业务接口（111 个 live 方法，/api/*）
   worker/    发布与数据同步等异步任务
 packages/
   redis/     Redis 连接、锁、限流、会话辅助存储和缓存
   db/        Drizzle 数据模型与访问
   platforms/ TikTok、YouTube 适配器
   shared/    共享 Zod Schema、核心状态枚举与业务错误码
+  auth/      Better Auth 运行时、会话、Setup 与邮件
+  accounts/  账号域共享逻辑（OAuth、creator-info、YouTube 撤权）
+  storage/   R2 低层与分片操作
+  ai/        OpenAI 兼容运行时
 deploy/      Docker Compose 与运维配置
 docs/        只留代码推不出来的关键文档
 ```

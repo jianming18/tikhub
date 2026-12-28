@@ -12,20 +12,21 @@
 
 ### 网站管理页内置监控指标（应用层实现）
 
-为避免安全风险，**严禁向 `web` 容器挂载 `/var/run/docker.sock`**，所有后台监控均通过应用层探测与 PostgreSQL 查询实现：
+为避免安全风险，**严禁向 `web`、`api` 容器挂载 `/var/run/docker.sock`**，所有后台监控均通过应用层探测与 PostgreSQL 查询实现：
 
 - **组件存活状态（健康接口）**：
-  - `web`：当前管理接口正常响应即在线。
+  - `web`：管理接口正常响应即在线（当前由 API 进程上报自身资源）。
+  - `api`：Compose 健康检查请求 `http://127.0.0.1:3001/api/setup/status`；管理页健康接口由 API 进程提供。
   - `postgres`：执行当前数据库体积查询，返回连通状态与查询延迟（ms）。
   - `redis-core` 和 `redis-cache` 分别核对在线状态、延迟和内存。Compose 健康检查只验证 PING。Core 接近内存上限时还需检查写入错误、AOF 状态和投递积压。
   - `worker` 的[容器健康检查](../../apps/worker/src/healthcheck.ts)只查本进程 ID，要求状态为 `running` 且心跳距数据库当前时间不足 90 秒。管理端在线状态汇总所有实例，单个副本停机时仍可能在线。用 `docker compose ps` 逐个核对副本。
   - `caddy`：当配置了 `CADDY_ADMIN_URL` 时，后端通过内网探测连通状态并采集网关响应码。保持 2019 端口仅内网可用。自定义管理地址时，确保 [Caddyfile](../../deploy/Caddyfile) 中的 `admin.origins` 与 `CADDY_ADMIN_URL` 的协议、主机和端口一致。切换域名后等两次采样，核对实际响应码与区间增量。
-- **平台请求采集**　平台接入出现缺样时，检查 Web 和 Worker 日志中的 `Platform HTTP metrics write failed`，核对迁移与保留窗口。无需为补齐样本重发视频。
+- **平台请求采集**　平台接入出现缺样时，检查 API 和 Worker 日志中的 `Platform HTTP metrics write failed`，核对迁移与保留窗口。无需为补齐样本重发视频。
 - **进程资源与近期活跃**　查看健康接口中的进程平均 CPU 核数、常驻内存和近 15 分钟活跃人数。排查 Worker 时同时核对心跳时间。
 - **磁盘与存储空间**：
   - **PostgreSQL 数据库体积**：通过 `pg_database_size(current_database())` 读取当前库占用。
   - **Cloudflare R2 用量**　[健康接口](../../apps/api/src/modules/admin/admin-ops.service.ts)读取各节点的 `used_bytes` 账面用量，页面汇总全站用量。账目偏差按节点账目校准排查。
-  - **Web 容器根分区参考余量**：由 `web` 进程调用 `fs.statfs('/')` 读取所在分区的可用字节数（若 `postgres_data` 挂载在独立数据盘，完整磁盘占用仍以宿主机 `df -h` 为准）。
+  - **API 容器根分区参考余量**：由 `api` 进程调用 `fs.statfs('/')` 读取所在分区的可用字节数（若 `postgres_data` 挂载在独立数据盘，完整磁盘占用仍以宿主机 `df -h` 为准）。
 - **队列与异常积压**：
   - 健康接口返回排队、运行和失败任务数，以及结果未确认和 S3 清理失败数。在日志中心筛选 `ERROR` 查看失败任务和未恢复告警。
   - `pendingDispatch` 含未来排期。排查投递延迟时看 `dispatchDelaySeconds` 和已启用的告警阈值。若已确认但迟迟没有执行记录，检查 Temporal 服务、Worker 日志与心跳、dispatcher 投递延迟和并发限制。Worker 心跳正常时也可能无法消费。
@@ -34,13 +35,13 @@
 
 先在平台接入核对处理模式、统计窗口与最近接收时间。维护模式下平台回调仍会运行。
 
-- **处理结果或认证限流缺样**　检查 Web 启动时间、数据库迁移和日志中的 `Administrator alert scan could not complete`。启动时的非完整分钟不计入，另预留一分钟落库。缺测期间保留已有告警。
+- **处理结果或认证限流缺样**　检查 API 启动时间、数据库迁移和日志中的 `Administrator alert scan could not complete`。启动时的非完整分钟不计入，另预留一分钟落库。缺测期间保留已有告警。
 - **验签失败增加**　在日志中心核对平台与时间。检查代理是否保留签名头和原始正文。TikTok 另核对服务器时钟和应用密钥。按分类规则区分签名错误和其他拒绝。
 - **TikTok 返回成功但未匹配**　对照应用、授权账号、发布标识与发布状态。重复或忽略的事件也可返回 200。保留原轮询，避免重复发布。
-- **YouTube 无订阅或租约过期**　检查模式、账号授权、用户活跃窗口、站点 HTTPS 地址、Hub 出站访问和入站 GET 验证。查 Web 日志中的 `YouTube subscription scan failed` 和 `YouTube subscription request failed`，切换域名后核对新租约。
+- **YouTube 无订阅或租约过期**　检查模式、账号授权、用户活跃窗口、站点 HTTPS 地址、Hub 出站访问和入站 GET 验证。查 API 日志中的 `YouTube subscription scan failed` 和 `YouTube subscription request failed`，切换域名后核对新租约。
 - **已触发但没有邮件**　核对管理员邮箱验证、SMTP 配置及投递状态。告警恢复与投递结果分别显示。SMTP 接受邮件后还需核对收件箱。
 
-需要暂停回调触发的复查时，将对应模式改为 `observe` 并按[安装说明](install.md)更新 Web。仅 YouTube 支持 `off`，关闭后不再续订或接收，Hub 端租约自然到期。两平台的常规轮询与同步继续运行。
+需要暂停回调触发的复查时，将对应模式改为 `observe` 并按[安装说明](install.md)更新 Web 与 API。仅 YouTube 支持 `off`，关闭后不再续订或接收，Hub 端租约自然到期。两平台的常规轮询与同步继续运行。
 
 ### 宿主机命令行深度巡检
 
@@ -50,8 +51,8 @@
 # 查看容器运行状态与健康检查
 docker compose ps
 
-# 查看实时日志（按需指定服务：caddy / web / worker / temporal / postgres / redis-core / redis-cache）
-docker compose logs -f --tail=200 web worker
+# 查看实时日志（按需指定服务：caddy / web / api / worker / temporal / postgres / redis-core / redis-cache）
+docker compose logs -f --tail=200 web api worker
 
 # 查看宿主机完整磁盘余量与容器资源占用
 df -h
@@ -82,7 +83,7 @@ flowchart TD
 
 升级前核对[安装器的凭据处理](install.md)并备份部署配置。跨越[迁移 0022](../../packages/db/drizzle/0022_fine_starfox.sql)时任务表改名，旧应用无法直接访问新结构。升级与回滚按同一恢复点核对数据库、密钥、任务及平台结果。
 
-1. **升级前强制备份数据库**（见第 3 节），并记录当前 `deployment.json` 中的 `revision`（40 位完整提交 SHA）以及 `webImage`、`workerImage` 的镜像摘要，作为回滚依据。
+1. **升级前强制备份数据库**（见第 3 节），并记录当前 `deployment.json` 中的 `revision`（40 位完整提交 SHA）以及 `webImage`、`workerImage`、`apiImage` 的镜像摘要，作为回滚依据。
 2. **执行在线安装器拉取新版本**。在原部署目录的上一级运行，默认目标为 `$PWD/tikhub`。自定义目录请用 `--directory` 指定原路径。可直接复用[初装命令](install.md#一键在线安装与校验流程)，也可使用下方管道命令。
 
    ```bash
@@ -107,7 +108,7 @@ flowchart TD
   ```bash
   curl -fsSL https://cnb.cool/mrzhang193/tikhub/-/git/raw/main/deploy/install.sh | bash -s -- --version <旧版40位SHA>
   ```
-- **已执行不可逆数据库迁移时**：先停止 `web` 与 `worker`，核对升级后的写入和外部结果，确认可恢复后按第 3 节还原升级前的 PostgreSQL 逻辑备份，再执行上述命令切回旧版镜像。
+- **已执行不可逆数据库迁移时**：先停止 `web`、`api` 与 `worker`，核对升级后的写入和外部结果，确认可恢复后按第 3 节还原升级前的 PostgreSQL 逻辑备份，再执行上述命令切回旧版镜像。
 - **Worker 执行引擎**：Worker 仅使用 Temporal，不再提供引擎切换开关；回退到旧版本时按上文切回旧镜像与配套编排。
 
 ## 3. PostgreSQL 备份与恢复
@@ -140,7 +141,7 @@ Temporal 的 `temporal` 与 `temporal_visibility` 数据库建议一并备份，
    docker compose exec -T postgres sh -ec 'psql -U "$POSTGRES_USER" -d tikhub_restore -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM drizzle.__drizzle_migrations; SELECT status, count(*) FROM task_outbox GROUP BY status; SELECT result, count(*) FROM task_executions GROUP BY result;"'
    ```
 
-2. 核对备份时的用户、发布、审计和任务记录。停写并执行 `docker compose stop web worker`。确认恢复点之后的外部副作用，保留原有配置和卷，隔离旧 Redis 数据。使用匹配的加密密钥。更新部署配置中的 `DATABASE_URL` 和 `POSTGRES_DB`，让应用、备份与健康检查指向同一目标库。
+2. 核对备份时的用户、发布、审计和任务记录。停写并执行 `docker compose stop web api worker`。确认恢复点之后的外部副作用，保留原有配置和卷，隔离旧 Redis 数据。使用匹配的加密密钥。更新部署配置中的 `DATABASE_URL` 和 `POSTGRES_DB`，让应用、备份与健康检查指向同一目标库。
 
 3. 在隔离环境运行 `docker compose up -d --wait`，检查登录、存储凭据读取、Worker 心跳、维护调度和测试任务执行记录。恢复期间保持用户入口关闭，核实差异后再切换流量。
 

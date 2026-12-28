@@ -1,6 +1,6 @@
 # 镜像分层与本地验收
 
-[在线安装和升级](install.md#一键在线安装与校验流程)沿用相同的发布标签和七服务拓扑。[拉取进度](install.md#镜像拉取进度)中的序号表示当前镜像。Docker 调度各层下载，顺序、大小和耗时不固定。完成层数无法换算为字节进度。
+[在线安装和升级](install.md#一键在线安装与校验流程)沿用相同的发布标签和八服务拓扑。[拉取进度](install.md#镜像拉取进度)中的序号表示当前镜像。Docker 调度各层下载，顺序、大小和耗时不固定。完成层数无法换算为字节进度。
 
 ## 镜像下载并发
 
@@ -18,14 +18,15 @@
 
 ## 运行依赖
 
-[Dockerfile](../../deploy/Dockerfile) 在构建阶段编译整个工作区。[生产依赖脚本](../../deploy/production-layers.sh) 使用同一锁文件和临时 pnpm 存储，按 Web 和 Worker 各自的工作区依赖安装生产包。两边虚拟存储中同名的包目录须通过文件和链接比对才能共享，保留各服务自己的工作区链接和提升依赖链接。调整 pnpm 链接方式或虚拟存储目录时需复核该脚本。
+[Dockerfile](../../deploy/Dockerfile) 在构建阶段编译整个工作区。[生产依赖脚本](../../deploy/production-layers.sh) 使用同一锁文件和临时 pnpm 存储，按 Web、Worker 和 API 各自的工作区依赖安装生产包。API 安装跳过可选依赖，避免 Better Auth 的可选 peer 把 Next/React 工具链带入 API 镜像；各服务虚拟存储中同名的包目录按包内容比对后共享，保留各服务自己的工作区链接和提升依赖链接。调整 pnpm 链接方式或虚拟存储目录时需复核该脚本。
 
-| 层       | 内容                                                                                                                                                       |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 公共层   | Node.js 基础镜像、公共依赖、Google 和 AWS 等平台相关依赖                                                                                                   |
-| Web      | Next.js 编译器、框架、图像处理、UI 和其余 Web 依赖分别复制，保留 Next.js 构建产物、数据库迁移和部署包                                                      |
-| Worker   | 从同一 Debian 软件包索引分批安装基础库、LLVM、图形与音频库、编解码库和 FFmpeg。构建时检查 ffmpeg、ffprobe 及前端依赖隔离                                   |
-| 业务代码 | 两个目标分别复制共享包编译产物和各自的应用产物，最后写入版本标签。Temporal 依赖（`@temporalio/*`、`long`、`protobufjs`）仅存在于 Worker 层，Web 镜像不包含 |
+| 层       | 内容                                                                                                                                                                                          |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 公共层   | Node.js 基础镜像、三服务共享依赖（common）、Worker/API 共享的平台与 AWS/Google 依赖（platforms）、Web/API 共享的 Better Auth 依赖（web-api）、Web/Worker 共享的构建与图像工具链（web-worker） |
+| Web      | Next.js 编译器、框架、图像处理、UI 和其余 Web 依赖分别复制，保留 Next.js 构建产物、数据库迁移和部署包                                                                                         |
+| API      | 复制 API 专属依赖（NestJS、Express 等）、共享包编译产物和 API 构建产物；不含 Next/React/Radix/Tabler 与数据库迁移文件                                                                         |
+| Worker   | 从同一 Debian 软件包索引分批安装基础库、LLVM、图形与音频库、编解码库和 FFmpeg。构建时检查 ffmpeg、ffprobe 及前端/API 依赖隔离                                                                 |
+| 业务代码 | 三个目标分别复制共享包编译产物和各自的应用产物，最后写入版本标签。Temporal 依赖（`@temporalio/*`、`long`、`protobufjs`）仅存在于 Worker 层，Web 与 API 镜像不包含                             |
 
 ## 初装令牌脚本测试
 
@@ -35,18 +36,19 @@
 
 使用远程构建器时，可从只含 Git 跟踪文件的干净检出目录运行命令，避免发送本地文件。首页演示素材通过系统设置上传到存储池。
 
-使用 BuildKit 从仓库根目录构建两个目标。安装器从 Web 镜像提取部署包。下列命令使用独立项目名和回环地址。后续 Compose 操作保持这两个环境变量，或将它们写入本地部署目录的 `.env`。省略 `CADDY_BIND_IP` 时按 Docker 默认方式发布 80 和 443。
+使用 BuildKit 从仓库根目录构建三个目标。安装器从 Web 镜像提取部署包。下列命令使用独立项目名和回环地址。后续 Compose 操作保持这两个环境变量，或将它们写入本地部署目录的 `.env`。省略 `CADDY_BIND_IP` 时按 Docker 默认方式发布 80 和 443。
 
 ```bash
 export COMPOSE_PROJECT_NAME=tikhub-lab CADDY_BIND_IP=127.0.0.1
 docker build -f deploy/Dockerfile --target web -t tikhub-web:local .
 docker build -f deploy/Dockerfile --target worker -t tikhub-worker:local .
-bash deploy/install.sh --local-web-image tikhub-web:local --local-worker-image tikhub-worker:local --directory /data/tmp/tikhub-install --address 127.0.0.1 --non-interactive
+docker build -f deploy/Dockerfile --target api -t tikhub-api:local .
+bash deploy/install.sh --local-web-image tikhub-web:local --local-worker-image tikhub-worker:local --local-api-image tikhub-api:local --directory /data/tmp/tikhub-install --address 127.0.0.1 --non-interactive
 ```
 
 ## 验收
 
-1. 在空测试目录安装后执行 `docker compose --project-directory /data/tmp/tikhub-install ps`，确认七个服务健康（`temporal-admin-tools` 为一次性 profile 服务，不常驻）。访问 `http://127.0.0.1/login` 和 `http://127.0.0.1/api/setup/status`。
+1. 在空测试目录安装后执行 `docker compose --project-directory /data/tmp/tikhub-install ps`，确认八个服务健康（`temporal-admin-tools` 为一次性 profile 服务，不常驻）。访问 `http://127.0.0.1/login` 和 `http://127.0.0.1/api/setup/status`。
 2. 在安全终端首次安装时确认令牌单独显示，部署目录的 `.env` 没有 `SETUP_TOKEN`。创建管理员前重跑安装，核对配置、数据和令牌保留，安装输出不再显示令牌值。
 3. 按[初装指南](setup.md)验证错误令牌可重试、创建成功后文件消失、再次安装不再显示初装地址或生成令牌。核对 Web 重建后向导仍关闭。
 4. 配置公开页展示后验证首页演示图和视频均可加载。
@@ -59,10 +61,10 @@ docker run --rm --network none tikhub-worker:local sh -ec '
 ```
 
 4. 使用 `docker image inspect --format '{{json .RootFS.Layers}}' tikhub-worker:local` 保存本地层摘要。只改 Worker 业务代码后重新构建并比较，检查公共依赖和媒体层是否复用。
-5. 线上发布后，按平台读取两个镜像清单的 `layers`，对相同 `digest` 只累计一次 `size`。升级量只统计本地缺少的层。构建缓存、压缩方式及系统包版本都会影响复用和体积，实际拉取需在目标服务器验证。
+5. 线上发布后，按平台读取三个镜像清单的 `layers`，对相同 `digest` 只累计一次 `size`。升级量只统计本地缺少的层。构建缓存、压缩方式及系统包版本都会影响复用和体积，实际拉取需在目标服务器验证。
 
 ## 本地实测范围
 
-Linux amd64 下按导出层逐层使用 gzip 级别 6 压缩，体积按十进制 MB 统计。Web 为 285.77 MB，Worker 为 294.39 MB，两个镜像的共享层只计一次后合计 457.09 MB。最大的 Node.js 生产依赖层为 48.93 MB，最大的媒体层为 53.55 MB。上述数据不含 PostgreSQL、Redis 和 Caddy 镜像，不能代替 CNB 发布后的清单测量。
+Linux amd64 下本地构建的三个镜像：`docker images` 未压缩体积为 Web 1.27 GB、Worker 1.85 GB、API 841 MB；containerd 压缩清单体积为 Web 229.5 MiB、Worker 376.6 MiB、API 123.2 MiB。共享层去重后的合计与最大层体积需按发布清单测量。上述数据不含 PostgreSQL、Redis、Caddy 与 Temporal 镜像，不能代替 CNB 发布后的清单测量。
 
 公开素材和初装令牌卷的完整部署流程仍需按上方步骤验收。Worker 已生成并探测 H.264 短视频。同一构建器保留缓存时，仅在 Worker 入口增加测试导出并更改修订标签，17 个文件系统层中只有 Worker 应用层的摘要变化。跨构建器复用、真实平台发布和生产数据升级仍需独立验收。
