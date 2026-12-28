@@ -1,7 +1,7 @@
 import { ERROR_CODES, type Platform, platformSchema } from "@tikhub/shared";
 import { platformService } from "@/lib/overview-metrics";
 import { ApiFailure } from "../http";
-import { checkSavedPlatform } from "../oauth";
+import { checkSavedPlatform } from "../platform-oauth";
 
 export async function platformServices(
   accounts: Parameters<typeof platformService>[0],

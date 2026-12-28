@@ -233,12 +233,18 @@ importers:
       '@nestjs/platform-express':
         specifier: 11.2.7
         version: 11.2.7(@nestjs/common@11.2.7(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@11.2.7)(supports-color@8.1.1)
+      '@tikhub/accounts':
+        specifier: workspace:0.0.0
+        version: link:../../packages/accounts
       '@tikhub/auth':
         specifier: workspace:0.0.0
         version: link:../../packages/auth
       '@tikhub/db':
         specifier: workspace:0.0.0
         version: link:../../packages/db
+      '@tikhub/platforms':
+        specifier: workspace:0.0.0
+        version: link:../../packages/platforms
       '@tikhub/redis':
         specifier: workspace:0.0.0
         version: link:../../packages/redis
@@ -315,6 +321,9 @@ importers:
       '@tanstack/react-query':
         specifier: 5.108.9
         version: 5.108.9(@types/react@19.3.3)(react@19.3.1)
+      '@tikhub/accounts':
+        specifier: workspace:0.0.0
+        version: link:../../packages/accounts
       '@tikhub/ai':
         specifier: workspace:0.0.0
         version: link:../../packages/ai
@@ -324,9 +333,6 @@ importers:
       '@tikhub/db':
         specifier: workspace:0.0.0
         version: link:../../packages/db
-      '@tikhub/platforms':
-        specifier: workspace:0.0.0
-        version: link:../../packages/platforms
       '@tikhub/redis':
         specifier: workspace:0.0.0
         version: link:../../packages/redis
@@ -446,6 +452,21 @@ importers:
       tsx:
         specifier: 4.23.15
         version: 4.23.15
+
+  packages/accounts:
+    dependencies:
+      '@tikhub/db':
+        specifier: workspace:0.0.0
+        version: link:../db
+      '@tikhub/platforms':
+        specifier: workspace:0.0.0
+        version: link:../platforms
+      '@tikhub/shared':
+        specifier: workspace:0.0.0
+        version: link:../shared
+      drizzle-orm:
+        specifier: 0.45.4
+        version: 0.45.4(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1)
 
   packages/ai:
     dependencies:

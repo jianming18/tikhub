@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
   createDb,
+  deleteCollection,
   finishMediaCleanup,
   jobState,
   jobs,
@@ -14,11 +15,10 @@ import {
   socialAccounts,
   storageNodes,
   users,
+  writeCollection,
 } from "@tikhub/db";
 import { r2Fixture } from "@tikhub/db/r2-fixture";
 import {
-  accountDetailsSchema,
-  accountListSchema,
   ERROR_CODES,
   mediaFileStatusSchema,
   mediaQuerySchema,
@@ -34,24 +34,10 @@ import {
 } from "@tikhub/shared";
 import { eq, inArray, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { GET as details } from "@/app/api/accounts/[id]/details/route";
-import { PATCH as profile } from "@/app/api/accounts/[id]/profile/route";
-import { PATCH as pause } from "@/app/api/accounts/[id]/route";
-import {
-  DELETE as deleteGroup,
-  GET as getGroup,
-  PATCH as renameGroup,
-} from "@/app/api/accounts/groups/[id]/route";
-import {
-  POST as createGroup,
-  GET as listGroups,
-} from "@/app/api/accounts/groups/route";
-import { GET as listAccounts } from "@/app/api/accounts/route";
 import { PATCH as organizeRoute } from "@/app/api/media/[id]/organization/route";
 import { listAdminLogs } from "./admin/logs";
 import { adminOverview, platformMetrics } from "./admin/metrics";
 import { webDb } from "./database";
-import { deleteCollection, writeCollection } from "./governance-collections";
 import { listMedia } from "./media-list";
 import {
   deleteMediaBatch,
@@ -82,17 +68,6 @@ async function expectError(response: Response, status: number, code: string) {
   expect(response.status).toBe(status);
   expect(await response.json()).toMatchObject({ error: { code } });
 }
-
-it("rejects anonymous governance reads and writes before resource access", async () => {
-  for (const response of await Promise.all([
-    listGroups(request("GET")),
-    pause(request("PATCH", undefined, { paused: true }), params("account")),
-    profile(request("PATCH", undefined, { alias: "A" }), params("account")),
-    details(request("GET"), params("account")),
-  ]))
-    await expectError(response, 401, ERROR_CODES.UNAUTHORIZED);
-  expect(webDb).not.toHaveBeenCalled();
-});
 
 describe.runIf(Boolean(databaseUrl))("P1 governance with PostgreSQL", () => {
   const prefix = randomUUID();
@@ -240,29 +215,6 @@ describe.runIf(Boolean(databaseUrl))("P1 governance with PostgreSQL", () => {
     await db.$client.end();
   });
 
-  it("isolates pause changes, protects queued posts and restores sync only on enable", async () => {
-    const set = (id: string, paused: boolean) =>
-      pause(request("PATCH", owner, { paused }), params(id));
-    await expectError(
-      await set(otherAccount, true),
-      404,
-      ERROR_CODES.NOT_FOUND,
-    );
-    await expectError(
-      await set(account, true),
-      409,
-      ERROR_CODES.ACTIVE_PUBLISH_IN_PROGRESS,
-    );
-    for (const paused of [true, true, false]) {
-      expect((await set(secondAccount, paused)).status).toBe(200);
-      const response = await listAccounts(request("GET", owner));
-      const rows = accountListSchema.parse((await response.json()).data);
-      const row = rows.find((a) => a.id === secondAccount);
-      expect(row?.paused).toBe(paused);
-      expect(row?.nextSyncAt === null).toBe(paused);
-    }
-  });
-
   it("returns public platforms for owned published videos", async () => {
     const videos = await listMedia(
       owner,
@@ -288,79 +240,6 @@ describe.runIf(Boolean(databaseUrl))("P1 governance with PostgreSQL", () => {
         )
       ).items,
     ).toEqual([]);
-  });
-
-  it("creates, lists, renames and unlinks owned groups and rejects cross-owner access", async () => {
-    const created = await createGroup(
-      request("POST", owner, { name: "  Main  " }),
-    );
-    expect(created.status).toBe(201);
-    const group = (await created.json()).data.id;
-    await expectError(
-      await getGroup(request("GET", other), params(group)),
-      404,
-      ERROR_CODES.NOT_FOUND,
-    );
-    await expectError(
-      await createGroup(request("POST", owner, { name: "mAiN" })),
-      409,
-      ERROR_CODES.NAME_ALREADY_EXISTS,
-    );
-    expect(
-      await (
-        await renameGroup(
-          request("PATCH", owner, { name: "Team" }),
-          params(group),
-        )
-      ).json(),
-    ).toMatchObject({ data: { name: "Team" } });
-    await expectError(
-      await profile(
-        request("PATCH", owner, { timezone: "Asia/Shanghai" }),
-        params(account),
-      ),
-      400,
-      ERROR_CODES.VALIDATION_ERROR,
-    );
-    await expectError(
-      await profile(
-        request("PATCH", other, { groupId: group }),
-        params(account),
-      ),
-      404,
-      ERROR_CODES.NOT_FOUND,
-    );
-    await expectError(
-      await profile(
-        request("PATCH", other, { groupId: group }),
-        params(otherAccount),
-      ),
-      404,
-      ERROR_CODES.NOT_FOUND,
-    );
-    const saved = { groupId: group, alias: "Team A", notes: "Local notes" };
-    expect(
-      (
-        await (
-          await profile(request("PATCH", owner, saved), params(account))
-        ).json()
-      ).data,
-    ).toStrictEqual({ id: account, profile: saved });
-    expect(
-      await (await listGroups(request("GET", owner))).json(),
-    ).toMatchObject({ data: { items: [{ id: group, accountCount: 1 }] } });
-    expect(
-      (await deleteGroup(request("DELETE", owner), params(group))).status,
-    ).toBe(200);
-    expect(
-      await db
-        .select({
-          groupId: socialAccounts.groupId,
-          userId: socialAccounts.userId,
-        })
-        .from(socialAccounts)
-        .where(eq(socialAccounts.id, account)),
-    ).toEqual([{ groupId: null, userId: owner }]);
   });
 
   it("counts new users in the total and current UTC day", async () => {
@@ -403,19 +282,6 @@ describe.runIf(Boolean(databaseUrl))("P1 governance with PostgreSQL", () => {
     await save(rows);
     await platformRecorder(db, youtube, otherAccount)([sample(110, success)]);
     await platformRecorder(db, youtube, null)([sample(300, success)]);
-    const items = accountListSchema.parse(
-      (await (await listAccounts(request("GET", owner))).json()).data,
-    );
-    expect(items.find((a) => a.id === account)?.traffic).toEqual({
-      requests: 3,
-      averageMs: 30,
-      chunks: 1,
-      limited: 1,
-      lastSuccessAt: now.toISOString(),
-    });
-    expect(
-      items.find((a) => a.id === secondAccount)?.traffic.requests,
-    ).toBeNull();
     const site = await platformMetrics();
     expect(site.traffic[youtube]).toEqual({
       requests: 5,
@@ -490,43 +356,22 @@ describe.runIf(Boolean(databaseUrl))("P1 governance with PostgreSQL", () => {
     ).toEqual([...first.items, ...second.items]);
   });
 
-  it("aggregates account authorization and separates unclaimed schedules from recent results", async () => {
-    await expectError(
-      await details(request("GET", other), params(account)),
-      404,
-      ERROR_CODES.NOT_FOUND,
-    );
-    const response = await details(request("GET", owner), params(account));
-    expect(response.status).toBe(200);
-    const data = accountDetailsSchema.parse((await response.json()).data);
-    const listing = (await (await listAccounts(request("GET", owner))).json())
-      .data;
-    const items = accountListSchema.parse(listing);
-    expect(items.find((item) => item.id === account)).toMatchObject({
-      grantedScopes: data.authorization.grantedScopes,
-      tokenExpiresAt: data.authorization.expiresAt,
-    });
-    expect(items.some((item) => item.id === otherAccount)).toBe(false);
-    for (const row of listing) {
-      expect(row).not.toHaveProperty("accessTokenEncrypted");
-      expect(row).not.toHaveProperty("refreshTokenEncrypted");
-    }
-    expect(data.sync.lastSyncedAt).toBe(now.toISOString());
-    expect(data.authorization).toMatchObject({
-      status: socialAccountStatusSchema.enum.reauth_required,
-      grantedScopes: ["youtube.upload"],
-    });
-    expect(data.upcomingPublishes.map(({ id }) => id)).toEqual([offered]);
-    expect(data.recentPublishes.map(({ id }) => id)).toEqual(
-      expect.arrayContaining([published, failed, claimed]),
-    );
-    expect(data.account).not.toHaveProperty("accessTokenEncrypted");
-  });
-
   it("moves and tags owned files, filters their metadata, and detaches deleted collections", async () => {
-    const folder = await writeCollection("folders", owner, "Library");
-    const tag = await writeCollection("tags", owner, "Shorts");
-    const forbiddenTag = await writeCollection("tags", other, "Other");
+    const folder = await writeCollection(
+      "folders",
+      owner,
+      "Library",
+      undefined,
+      db,
+    );
+    const tag = await writeCollection("tags", owner, "Shorts", undefined, db);
+    const forbiddenTag = await writeCollection(
+      "tags",
+      other,
+      "Other",
+      undefined,
+      db,
+    );
     await expect(
       tagMedia(owner, {
         mediaFileIds: [cleanable],
@@ -573,8 +418,8 @@ describe.runIf(Boolean(databaseUrl))("P1 governance with PostgreSQL", () => {
         publishedCount: 0,
       },
     ]);
-    await deleteCollection("folders", owner, folder.id);
-    await deleteCollection("tags", owner, tag.id);
+    await deleteCollection("folders", owner, folder.id, db);
+    await deleteCollection("tags", owner, tag.id, db);
     expect(
       (await listMedia(owner, mediaQuerySchema.parse({ folderId: "root" })))
         .items,
@@ -610,8 +455,20 @@ describe.runIf(Boolean(databaseUrl))("P1 governance with PostgreSQL", () => {
   });
 
   it("organizes media through the route handler with ownership checks", async () => {
-    const folder = await writeCollection("folders", owner, "Route folder");
-    const tag = await writeCollection("tags", owner, "Route tag");
+    const folder = await writeCollection(
+      "folders",
+      owner,
+      "Route folder",
+      undefined,
+      db,
+    );
+    const tag = await writeCollection(
+      "tags",
+      owner,
+      "Route tag",
+      undefined,
+      db,
+    );
     const organize = (actor: string | undefined, input: object) =>
       organizeRoute(request("PATCH", actor, input), params(cleanable));
     try {
@@ -636,14 +493,20 @@ describe.runIf(Boolean(databaseUrl))("P1 governance with PostgreSQL", () => {
         tagIds: [tag.id],
       });
     } finally {
-      await deleteCollection("folders", owner, folder.id);
-      await deleteCollection("tags", owner, tag.id);
+      await deleteCollection("folders", owner, folder.id, db);
+      await deleteCollection("tags", owner, tag.id, db);
     }
   });
 
   it("reports blocked media, deduplicates cleanup and accounts for completion once", async () => {
-    const folder = await writeCollection("folders", owner, "Cleanup");
-    const tag = await writeCollection("tags", owner, "Cleanup");
+    const folder = await writeCollection(
+      "folders",
+      owner,
+      "Cleanup",
+      undefined,
+      db,
+    );
+    const tag = await writeCollection("tags", owner, "Cleanup", undefined, db);
     await organizeMedia(owner, cleanable, {
       folderId: folder.id,
       tagIds: [tag.id],
@@ -703,8 +566,14 @@ describe.runIf(Boolean(databaseUrl))("P1 governance with PostgreSQL", () => {
   });
 
   it("deletes a user's classifications while preserving detached media for asynchronous cleanup", async () => {
-    const folder = await writeCollection("folders", other, "Detach");
-    const tag = await writeCollection("tags", other, "Detach");
+    const folder = await writeCollection(
+      "folders",
+      other,
+      "Detach",
+      undefined,
+      db,
+    );
+    const tag = await writeCollection("tags", other, "Detach", undefined, db);
     await organizeMedia(other, foreign, {
       folderId: folder.id,
       tagIds: [tag.id],

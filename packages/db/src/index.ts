@@ -1,9 +1,11 @@
+export * from "./accounts.js";
 export * from "./admin-audit.js";
 export { closeDb, createDb, type Db, getDb } from "./client.js";
 export * from "./governance-collections.js";
 export * from "./insights.js";
 export * from "./jobs.js";
 export { recordMailResult } from "./mail-metrics.js";
+export * from "./platform-traffic.js";
 export * from "./queue.js";
 export * from "./quota.js";
 export * from "./r2.js";

@@ -1,6 +1,7 @@
 import { Global, Module } from "@nestjs/common";
 import { DatabaseService } from "./database.service.js";
 import { LoggerService } from "./logger.service.js";
+import { PlatformGateService } from "./platform-gate.service.js";
 import { R2Service } from "./r2.service.js";
 import { RateLimitService } from "./rate-limit.service.js";
 import { RedisService } from "./redis.service.js";
@@ -18,6 +19,7 @@ import { WebResponseAdapter } from "./web-response.adapter.js";
     WebErrorsService,
     RequestSamplesService,
     RateLimitService,
+    PlatformGateService,
     R2Service,
   ],
   exports: [
@@ -28,6 +30,7 @@ import { WebResponseAdapter } from "./web-response.adapter.js";
     WebErrorsService,
     RequestSamplesService,
     RateLimitService,
+    PlatformGateService,
     R2Service,
   ],
 })

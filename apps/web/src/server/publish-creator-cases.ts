@@ -14,7 +14,6 @@ import {
 import { encryptSecret } from "@tikhub/shared/server";
 import { eq } from "drizzle-orm";
 import { expect, it, vi } from "vitest";
-import { GET as creatorInfoRoute } from "@/app/api/accounts/[id]/creator-info/route";
 import * as env from "./env";
 import { creatorFor } from "./publish-creator";
 import { publish } from "./publish-submit";
@@ -65,21 +64,8 @@ export function creatorCases(
         code: ERROR_CODES.NOT_FOUND,
       });
       expect(send).not.toHaveBeenCalled();
-      const route = (actor?: string) =>
-        creatorInfoRoute(
-          new Request(
-            `http://localhost/api/accounts/${socialAccountId}/creator-info`,
-            { headers: actor ? { "x-test-user": actor } : undefined },
-          ),
-          { params: Promise.resolve({ id: socialAccountId }) },
-        );
-      expect((await route()).status).toBe(401);
-      expect((await route(other)).status).toBe(404);
-      expect(send).not.toHaveBeenCalled();
       send.mockResolvedValueOnce(creator("PUBLIC_TO_EVERYONE"));
-      const response = await route(owner);
-      expect(response.status).toBe(200);
-      expect((await response.json()).data).toMatchObject({
+      expect(await creatorFor(owner, socialAccountId)).toMatchObject({
         nickname: "Creator",
         visibility: ["public"],
         commentDisabled: false,

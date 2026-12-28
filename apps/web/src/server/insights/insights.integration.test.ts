@@ -260,7 +260,6 @@ describe.runIf(Boolean(databaseUrl && origin))(
           -((new Date(recent).getUTCDay() + 6) % 7),
         );
         for (const path of [
-          "/api/accounts?scope=all",
           "/api/overview?scope=all",
           "/api/overview/videos?scope=all&scope=other",
         ]) {
@@ -323,16 +322,6 @@ describe.runIf(Boolean(databaseUrl && origin))(
           expect(personal.status).toBe(200);
           expect(await personal.text()).not.toContain(id);
         }
-        const listing = await (
-          await api(
-            "/api/accounts?search=" +
-              encodeURIComponent(`${ids.visitor}@example.test`),
-            ids.admin,
-          )
-        ).json();
-        expect(listing.data).toMatchObject([
-          { id, owner: { id: ids.visitor } },
-        ]);
         const overview = await (await api("/api/overview", ids.admin)).json();
         expect(overview.data.dashboard.services[platform].active).toBe(1);
         expect(overview.data.dashboard.services[tt].active).toBe(1);
@@ -340,38 +329,6 @@ describe.runIf(Boolean(databaseUrl && origin))(
         const personal = await (await api("/api/overview", ids.owner)).json();
         expect(personal.data.dashboard.services[tt].active).toBe(0);
         expect(overview.data).not.toHaveProperty("recentPublications");
-        const path = `/api/accounts/${id}`;
-        expect((await api(`${path}/details`, ids.admin)).status).toBe(200);
-        expect((await api(`${path}/details`, ids.owner)).status).toBe(404);
-        for (const [suffix, method, body] of [
-          ["/profile", "PATCH", { alias: "New alias" }],
-          ["", "PATCH", { paused: true }],
-          ["", "PATCH", { paused: false }],
-          ["/sync", "POST", undefined],
-          ["", "DELETE", undefined],
-        ] as const) {
-          expect(
-            (await api(path + suffix, ids.owner, method, body)).status,
-          ).toBe(404);
-          const response = await api(path + suffix, ids.admin, method, body);
-          expect(response.status, await response.text()).toBe(200);
-        }
-        const audits = await db
-          .select()
-          .from(adminAuditLogs)
-          .where(eq(adminAuditLogs.targetId, id));
-        expect(audits.map((a) => a.actionType).sort()).toEqual([
-          "pause_account",
-          "resume_account",
-          "sync_account",
-          "unlink_account",
-          "update_account",
-        ]);
-        for (const a of audits)
-          expect(a).toMatchObject({
-            actorUserId: ids.admin,
-            changeSummary: { ownerId: ids.visitor },
-          });
       } finally {
         await db.delete(socialAccounts).where(eq(socialAccounts.id, id));
       }

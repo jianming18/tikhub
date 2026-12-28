@@ -1,10 +1,10 @@
 import {
-  jobState,
+  assertCollection,
   jobs,
-  jobType,
   mediaFiles,
   mediaFileTags,
   publishRecords,
+  queuedPublishJob,
   socialAccounts,
 } from "@tikhub/db";
 import {
@@ -23,22 +23,14 @@ import {
   ne,
   not,
   type SQL,
-  sql,
 } from "drizzle-orm";
 import { escapeLike, webDb } from "./database";
-import { assertCollection } from "./governance-collections";
 
 type Filters = Pick<
   MediaQuery,
   "folderId" | "tagId" | "status" | "search" | "quick"
 >;
 const quick = mediaQuickFilterSchema.enum;
-
-export const queuedPublishJob = and(
-  eq(jobs.dedupeKey, sql`'publish:' || ${publishRecords.id}`),
-  eq(jobs.type, jobType.publish_video),
-  eq(jobs.status, jobState.queued),
-);
 
 export function scheduledMedia(owner: string | null, condition: SQL) {
   return webDb()

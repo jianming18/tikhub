@@ -1,4 +1,3 @@
-import { platformRequests as r, socialAccounts } from "@tikhub/db";
 import {
   insightWindow,
   platformEndpointSchema,
@@ -6,7 +5,8 @@ import {
   shiftDay,
 } from "@tikhub/shared";
 import { and, eq, gte, inArray, lt, ne, sql } from "drizzle-orm";
-import { webDb } from "./database";
+import { type Db, getDb } from "./client.js";
+import { platformRequests as r, socialAccounts } from "./schema/index.js";
 
 const chunk = platformEndpointSchema.enum.video_chunk;
 const { success, limited } = platformOutcomeSchema.enum;
@@ -49,9 +49,9 @@ export const missingTraffic = {
   lastSuccessAt: null,
 };
 
-export async function siteTraffic() {
+export async function siteTraffic(db: Db = getDb()) {
   const window = insightWindow({}, 1, true);
-  const rows = await webDb()
+  const rows = await db
     .select({ platform: r.platform, requests: fields(window).requests })
     .from(r)
     .where(period(window))
@@ -59,10 +59,14 @@ export async function siteTraffic() {
   return new Map(rows.map(({ platform, ...traffic }) => [platform, traffic]));
 }
 
-export async function accountTraffic(owner: string | null, ids: string[]) {
+export async function accountTraffic(
+  owner: string | null,
+  ids: string[],
+  db: Db = getDb(),
+) {
   const window = insightWindow({}, 7, true);
   if (!ids.length) return new Map<string, typeof missingTraffic>();
-  const rows = await webDb()
+  const rows = await db
     .select({ id: socialAccounts.id, ...fields(window) })
     .from(r)
     .innerJoin(

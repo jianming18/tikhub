@@ -12,14 +12,12 @@ import {
   sessions,
   socialAccounts,
   storageNodes,
-  systemSettings,
   users,
 } from "@tikhub/db";
 import { r2Fixture } from "@tikhub/db/r2-fixture";
 import {
   type ApiResponse,
   apiResponseSchema,
-  disconnectResultSchema,
   ERROR_CODES,
   jobStatusSchema,
   mediaFileSchema,
@@ -41,7 +39,7 @@ import {
   userRoleSchema,
   utcDay,
 } from "@tikhub/shared";
-import { encryptJson, encryptSecret } from "@tikhub/shared/server";
+import { encryptSecret } from "@tikhub/shared/server";
 import { hashPassword } from "better-auth/crypto";
 import { eq } from "drizzle-orm";
 import { NextRequest } from "next/server";
@@ -726,100 +724,6 @@ describe.runIf(Boolean(origin && databaseUrl && key))(
       );
       await data(await update(password), z.null());
       expect(await testAuth.signIn(member.email, newPassword)).toBeTruthy();
-    }, 30_000);
-
-    it("deduplicates manual sync and unlinks only owned accounts and unreferenced media", async () => {
-      const member = await actor();
-      const other = await actor();
-      const media = await ready(member.id);
-      const account = await target(member.id);
-      const unrelated = await target(other.id);
-      const record = await create(member.cookie, media, account, atDay(1));
-      const syncPath = `/api/accounts/${account}/sync`;
-      const sync = await api(syncPath, "POST", member.cookie);
-      expect(sync.status, await sync.text()).toBe(200);
-      await expectError(
-        await api(syncPath, "POST", member.cookie),
-        429,
-        ERROR_CODES.SYNC_COOLDOWN_ACTIVE,
-      );
-      await expectError(
-        await api(`/api/accounts/${unrelated}`, "DELETE", member.cookie),
-        404,
-        ERROR_CODES.NOT_FOUND,
-      );
-      await data(
-        await api(`/api/accounts/${account}`, "DELETE", member.cookie),
-        disconnectResultSchema,
-      );
-      expect(
-        await db
-          .select()
-          .from(socialAccounts)
-          .where(eq(socialAccounts.id, unrelated)),
-      ).toHaveLength(1);
-      expect(
-        await db
-          .select()
-          .from(publishRecords)
-          .where(eq(publishRecords.id, record.id)),
-      ).toHaveLength(0);
-      expect(
-        await db
-          .select()
-          .from(jobs)
-          .where(eq(jobs.dedupeKey, `sync:account:${account}`)),
-      ).toMatchObject([{ status: jobStatusSchema.enum.cancelled }]);
-      expect(
-        await db
-          .select()
-          .from(jobs)
-          .where(eq(jobs.dedupeKey, `cleanup:${media}`)),
-      ).toHaveLength(1);
-    }, 30_000);
-
-    it("binds OAuth state to the signed-in user and callback cookie", async () => {
-      if (!key) throw new Error("Missing test encryption key");
-      const clientId = "test-client";
-      await db.insert(systemSettings).values({
-        key: "platform_tiktok",
-        valueJson: { clientId },
-        secretsEncrypted: encryptJson({ clientSecret: "test-secret" }, key),
-      });
-      try {
-        const member = await actor();
-        const other = await actor();
-        const start = await api(
-          "/api/accounts/oauth/tiktok/start",
-          "GET",
-          member.cookie,
-        );
-        expect(start.status, await start.text()).toBe(303);
-        const target = new URL(start.headers.get("location") ?? "");
-        expect(target.searchParams.get("client_key")).toBe(clientId);
-        const csrfCookie = start.headers
-          .getSetCookie()
-          .find((part) => part.startsWith("tikhub_oauth_tiktok="))
-          ?.split(";")[0];
-        expect(csrfCookie).toBeDefined();
-        const callback = `/api/accounts/oauth/tiktok/callback?${new URLSearchParams({ state: target.searchParams.get("state") ?? "", code: "unused" })}`;
-        for (const cookie of [
-          member.cookie,
-          `${other.cookie}; ${csrfCookie}`,
-        ]) {
-          const response = await api(callback, "GET", cookie);
-          expect(response.status).toBe(303);
-          expect(
-            new URL(response.headers.get("location") ?? "").searchParams.get(
-              "oauthError",
-            ),
-          ).toBe(ERROR_CODES.OAUTH_FAILED);
-        }
-      } finally {
-        await db
-          .delete(systemSettings)
-          .where(eq(systemSettings.key, "platform_tiktok"));
-      }
     }, 30_000);
 
     it("protects the admin and deletes a member with observable durable cleanup", async () => {

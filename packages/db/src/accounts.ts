@@ -1,30 +1,135 @@
+import { randomUUID } from "node:crypto";
 import {
-  attemptYoutubeRevocation,
-  detachAccounts,
-  jobState,
-  jobs,
-  jobType,
-  mediaFiles,
-  platformRecorder,
-  publishRecords,
-  queueMediaCleanup,
-  socialAccounts,
-  syncKey,
-} from "@tikhub/db";
-import { observePlatformRequests, revokeYoutubeToken } from "@tikhub/platforms";
-import {
+  ApiFailure,
+  type auditActionSchema,
   ERROR_CODES,
   mediaFileStatusSchema,
-  platformSchema,
   publishStatusSchema,
+  socialAccountStatusSchema,
+  userRoleSchema,
 } from "@tikhub/shared";
-import { and, eq, inArray, ne, sql } from "drizzle-orm";
-import { webDb } from "./database";
-import { getWebEnv } from "./env";
-import { ApiFailure } from "./http";
-import { webLogger } from "./log";
-import { webPlatformGate } from "./platform-gate";
-import type { Transaction } from "./quota";
+import { and, eq, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
+import { writeAdminAudit } from "./admin-audit.js";
+import { type Db, getDb } from "./client.js";
+import {
+  enqueue,
+  jobState,
+  jobType,
+  queueMediaCleanup,
+  syncKey,
+  type Transaction,
+} from "./queue.js";
+import { lockUser } from "./quota.js";
+import {
+  jobs,
+  mediaFiles,
+  publishRecords,
+  socialAccounts,
+} from "./schema/index.js";
+import { detachAccounts } from "./youtube-revocation.js";
+
+const state = socialAccountStatusSchema.enum;
+
+type Account = typeof socialAccounts.$inferSelect;
+
+export function queueSync(
+  tx: Transaction,
+  account: Account,
+  now: Date,
+  cooldownHours: number,
+) {
+  if (
+    account.paused ||
+    account.status !== state.active ||
+    (account.lastSyncedAt &&
+      now.getTime() - account.lastSyncedAt.getTime() <
+        cooldownHours * 3_600_000)
+  )
+    return [];
+  return enqueue(tx, {
+    type: jobType.sync_account,
+    dedupeKey: syncKey(account.id),
+    payload: { socialAccountId: account.id, userId: account.userId },
+    runAt: now,
+  });
+}
+
+export function queueDueSync(
+  owner: string,
+  activeWindowDays: number,
+  syncCooldownHours: number,
+  db: Db = getDb(),
+) {
+  return db.transaction(async (tx) => {
+    const user = await lockUser(tx, owner);
+    const now = new Date();
+    // A recent session lookup may have advanced last_active_at. Restrict on-demand
+    // refresh to overdue accounts and let the job key arbitrate concurrent triggers.
+    const cutoff = now.getTime() - activeWindowDays * 86_400_000;
+    const inactive =
+      !user.lastActiveAt || user.lastActiveAt.getTime() <= cutoff;
+    const dueBefore = new Date(
+      Math.min(
+        now.getTime() - syncCooldownHours * 3_600_000,
+        inactive ? now.getTime() : cutoff,
+      ),
+    );
+    const accounts = await tx
+      .select({ id: socialAccounts.id })
+      .from(socialAccounts)
+      .where(
+        and(
+          eq(socialAccounts.userId, owner),
+          eq(socialAccounts.paused, false),
+          eq(socialAccounts.status, state.active),
+          or(
+            isNull(socialAccounts.lastSyncedAt),
+            lte(socialAccounts.lastSyncedAt, dueBefore),
+          ),
+        ),
+      );
+    if (accounts.length)
+      await tx
+        .insert(jobs)
+        .values(
+          accounts.map(({ id }) => ({
+            id: randomUUID(),
+            type: jobType.sync_account,
+            dedupeKey: syncKey(id),
+            payload: { socialAccountId: id, userId: owner },
+            runAt: now,
+          })),
+        )
+        .onConflictDoNothing();
+  });
+}
+
+export async function lockAccountOwner(
+  tx: Transaction,
+  actorId: string,
+  id: string,
+  action: Extract<
+    (typeof auditActionSchema.options)[number],
+    `${string}_account`
+  >,
+) {
+  const actor = await lockUser(tx, actorId);
+  if (actor.role !== userRoleSchema.enum.admin) return actorId;
+  const [target] = await tx
+    .select({ owner: socialAccounts.userId })
+    .from(socialAccounts)
+    .where(eq(socialAccounts.id, id));
+  if (!target)
+    throw new ApiFailure(
+      ERROR_CODES.NOT_FOUND,
+      "Platform account was not found",
+    );
+  if (target.owner !== actorId) await lockUser(tx, target.owner);
+  await writeAdminAudit(tx, actorId, action, "social_account", id, {
+    ownerId: target.owner,
+  });
+  return target.owner;
+}
 
 export async function removeAccountData(
   tx: Transaction,
@@ -142,29 +247,4 @@ export async function removeAccountData(
     .for("update");
   for (const file of files) await queueMediaCleanup(tx, file);
   return revocations;
-}
-
-export async function requestRevocations(ids: string[]) {
-  const platform = platformSchema.enum.youtube;
-  const attempts = await Promise.allSettled(
-    ids.map(async (id) => {
-      await attemptYoutubeRevocation(
-        webDb(),
-        id,
-        getWebEnv().ENCRYPTION_MASTER_KEY,
-        (token) =>
-          observePlatformRequests(
-            platformRecorder(webDb(), platform, null),
-            () => revokeYoutubeToken(token),
-            webPlatformGate(platform),
-          ),
-      );
-    }),
-  );
-  const googleRevocationPending = attempts.some(
-    (result) => result.status === "rejected",
-  );
-  if (googleRevocationPending)
-    webLogger.warn("YouTube revocation pending worker retry");
-  return { googleRevocationPending };
 }
