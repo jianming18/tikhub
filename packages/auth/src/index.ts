@@ -1,4 +1,5 @@
 export { readSetupEnv, removeSetupTokenFile } from "./env.js";
+export { hashPassword, verifyPassword } from "./password.js";
 export {
   currentPolicyRecord,
   needsPolicyConsent,
