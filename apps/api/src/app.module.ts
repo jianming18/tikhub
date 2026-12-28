@@ -6,6 +6,7 @@ import { CommonModule } from "./common/common.module.js";
 import { AccountsModule } from "./modules/accounts/accounts.module.js";
 import { AuthModule } from "./modules/auth/auth.module.js";
 import { MediaModule } from "./modules/media/media.module.js";
+import { OverviewModule } from "./modules/overview/overview.module.js";
 import { PublishModule } from "./modules/publish/publish.module.js";
 
 @Module({
@@ -15,6 +16,7 @@ import { PublishModule } from "./modules/publish/publish.module.js";
     AccountsModule,
     MediaModule,
     PublishModule,
+    OverviewModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: ApiExceptionFilter },

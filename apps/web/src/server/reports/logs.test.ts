@@ -9,7 +9,7 @@ const { requireAdmin, listAdminLogs } = vi.hoisted(() => ({
 }));
 vi.mock("../auth-guard", () => ({ requireAdmin }));
 vi.mock("../admin/logs", () => ({ listAdminLogs }));
-vi.mock("./limit", () => ({ consumeExportBudget: async () => 0 }));
+vi.mock("../rate-limit", () => ({ consumeExportBudget: async () => 0 }));
 
 const row = {
   id: "log-1",

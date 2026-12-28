@@ -92,7 +92,16 @@ pnpm --filter @tikhub/api typecheck
 - **浏览器实测**：1920×1080 简体中文真实模式，7 步通过：登录 → `/publish` 提交排期（2026-12-29 14:30 Asia/Shanghai，POST 200 `queued`）→ `/media?file=batch4-media-publish` 发布历史显示新记录 → `/media?file=batch4-media-history` 发布历史分页 3→1 → `/calendar` 分页 page=1/page=2（109 条可见）与账号 B 筛选（2 条）→ 取消排期（POST cancel 200，剩 1 条）→ 账号 A 筛选（107 条）改期 18:00→19:30（PATCH 200 version 2，`scheduledAt` 2026-12-30T11:30:00.000Z）。0 控制台错误、0 页面错误、0 真实失败请求、0 非预期 4xx/5xx；26 个 Next 预取/导航 `ERR_ABORTED` 单独记录。基线 UI 无重试入口，重试由 API 集成与代理验证覆盖。
 - **已知差异/未验边界**：JSON `Content-Type` 字符集差异（旧 `application/json` vs API `application/json; charset=utf-8`，批次 1–3 已如此，未全局修改）；方法不匹配仍为 404 而非 405；真实 R2 与平台发布联调未做（使用本地 S3 fixture 与平台 fetch 替身）；`/publish` 编辑已有记录 UI 基线无入口（仅日历改期/取消与媒体历史），重试 UI 基线无入口；`deploy/`、`.cnb.yml`、`.cnb/` 未修改。
 
-## 8. 验收边界
+## 8. 批次 5 验收记录（OverviewModule：8 个 live 方法）
+
+- **迁移范围**：`/api/overview`、`/accounts`、`/trends`、`/videos`、`/videos/export`、`/weekly-report`、`/weekly-report/export`、`/videos/:socialAccountId/:platformVideoId`；`accounts` 管理员专属，其余保持 `scope=all` 管理员升级；缓存键/TTL（180s/60s）/owner 失效与导出 5 次/60 秒限流、`Retry-After`、CSV BOM/CRLF 不变。
+- **测试**：API `overview.integration.test.ts` 21 个场景 + 单元测试 10 个；`reports/csv.test.ts` 5 个迁至 `packages/shared/src/server/reports/csv.test.ts`。Web `insights` 保留管理端 5 个用例；`business` 移除总览断言；`site-availability` 移除 `/api/overview` 调用与同步断言；`admin/ops/logs/export` 改用共享 CSV 限制。
+- **契约对照**：删除旧 route 前对比旧 Web route（3104）与 API（3001）37 个用例全部一致；证据 `contract-comparison.json`。
+- **代理验证**：Web 3101 → API 3001 共 36 个用例 + 限流全部通过（`proxy-verify.json`）；JSON 按语义比较，缓存未命中/命中对象键顺序不同。
+- **浏览器实测**：1920×1080 简体中文真实模式，成员与管理员经 `/login` 登录，覆盖 `/overview` 与 `/overview?view=analytics`；管理员验证「全站账号」与 `scope=all`。0 非预期控制台/页面错误、0 失败请求、0 非预期 4xx/5xx；Next 预取 `ERR_ABORTED` 成员 12/管理员 14 单独记录；证据 `browser-test.json`。
+- **已知差异/未验边界**：JSON `Content-Type` 字符集差异；方法不匹配仍为 404；缓存未命中/命中 JSON 键顺序不同；真实 R2 与平台同步/发布未联调（本地 fixture）；`deploy/`、`.cnb.yml`、`.cnb/` 未修改。
+
+## 9. 验收边界
 
 - 单元测试与集成测试中的故障模拟不等价于生产验收。
 - **真实外部服务必须单独验收**：TikTok / YouTube OAuth 与发布权限、公网 Webhook 回调、Cloudflare R2 真实配额与分片上传、OpenAI 兼容接口、SMTP 发信、ffprobe/FFmpeg 生产镜像与大视频峰值内存。

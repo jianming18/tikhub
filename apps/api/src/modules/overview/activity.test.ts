@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { publicationHours } from "./activity";
+import { publicationHours } from "./activity.js";
 
 it("merges repeated local hours and leaves uncovered weekdays empty", () => {
   const window = { from: "2026-11-01", to: "2026-11-02" };

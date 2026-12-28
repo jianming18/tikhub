@@ -1,37 +1,34 @@
 import { trendQuerySchema, trendResultSchema } from "@tikhub/shared";
 import { expect, it, vi } from "vitest";
-import { getTrends } from "./trends";
+import type { CacheService } from "./cache.service.js";
+import { getTrends } from "./trends.js";
 
 const publications = vi.fn();
-vi.mock("../redis", () => ({ webRedis: () => ({}) }));
-vi.mock("@tikhub/redis", () => ({
-  cached: (
-    _redis: unknown,
-    _owner: string,
-    _key: unknown,
-    _ttl: number,
-    _schema: unknown,
-    read: () => unknown,
-  ) => read(),
-}));
 vi.mock("./scope", () => ({
   insightAccounts: () => [{ id: "account-a", platform: "tiktok" }],
 }));
-vi.mock("../database", () => ({
-  webDb: () => ({
-    execute: () => ({ rows: [] }),
-    select: () => ({
-      from: () => ({
-        where: () => [],
-        innerJoin: () => ({
-          where: () => ({
-            groupBy: () => ({ having: () => ({ orderBy: publications }) }),
-          }),
+const db = {
+  execute: () => ({ rows: [] }),
+  select: () => ({
+    from: () => ({
+      where: () => [],
+      innerJoin: () => ({
+        where: () => ({
+          groupBy: () => ({ having: () => ({ orderBy: publications }) }),
         }),
       }),
     }),
   }),
-}));
+};
+const cache = {
+  cached: (
+    _scope: string,
+    _query: unknown,
+    _ttl: number,
+    _schema: unknown,
+    load: () => unknown,
+  ) => load(),
+} as unknown as CacheService;
 
 it("combines account endpoints with local activity and skips publication reads for comparison", async () => {
   const query = trendQuerySchema.parse({
@@ -49,7 +46,9 @@ it("combines account endpoints with local activity and skips publication reads f
       })),
     )
     .mockResolvedValueOnce([]);
-  const result = trendResultSchema.parse(await getTrends("owner", query));
+  const result = trendResultSchema.parse(
+    await getTrends(cache, db as never, "owner", query),
+  );
   expect(result.accountEnds?.[0]?.socialAccountId).toBe("account-a");
   const activity = result.analytics?.activity;
   expect(activity?.sampleCount).toBe(9);
@@ -63,9 +62,13 @@ it("combines account endpoints with local activity and skips publication reads f
     { day: 0, hour: 9, count: 1, titles: ["video 8"] },
   ]);
   expect(activity?.days[0].slice(8, 10)).toEqual([88.89, 11.11]);
-  expect((await getTrends("owner", query)).analytics).toBeUndefined();
+  expect(
+    (await getTrends(cache, db as never, "owner", query)).analytics,
+  ).toBeUndefined();
   expect(publications).toHaveBeenCalledTimes(2);
   const prior = await getTrends(
+    cache,
+    db as never,
     "owner",
     trendQuerySchema.parse({
       from: "2026-03-01",

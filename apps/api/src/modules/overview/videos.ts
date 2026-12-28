@@ -1,9 +1,10 @@
 import {
+  type Db,
   mediaFiles,
+  paginate,
   publishRecords,
   videoPerformanceSnapshots as snapshots,
 } from "@tikhub/db";
-import { cached } from "@tikhub/redis";
 import {
   type InsightMetric,
   type InsightScope,
@@ -12,6 +13,7 @@ import {
   platformSchema,
   publicationTimes,
   publishStatusSchema,
+  safePlatformUrl,
   utcDay,
   utcDays,
   type VideoSummary,
@@ -31,18 +33,19 @@ import {
   type SQL,
   sql,
 } from "drizzle-orm";
-import { safePlatformUrl } from "@/lib/platform-url";
-import { webDb } from "../database";
-import { webRedis } from "../redis";
-import { paginate } from "../serialization";
+import type { CacheService } from "./cache.service.js";
 import {
   coverage,
   endPointDelta,
   metricStatus,
   snapshotMetric,
   unavailable,
-} from "./metrics";
-import { type InsightAccount, insightAccounts, insightNotFound } from "./scope";
+} from "./metrics.js";
+import {
+  type InsightAccount,
+  insightAccounts,
+  insightNotFound,
+} from "./scope.js";
 
 type Window = { from?: string; to?: string };
 type VideoMetric = (typeof videoMetricSchema.options)[number];
@@ -113,6 +116,7 @@ function sampleRange(scope: SQL | undefined, query: Window, baseline: boolean) {
 }
 
 export async function readWorks(
+  db: Db,
   owner: string | null,
   accounts: InsightAccount[],
   query: Window,
@@ -120,7 +124,6 @@ export async function readWorks(
   baseline = false,
   keys?: WorkKey[],
 ) {
-  const db = webDb();
   const ids = accounts.map(({ id }) => id);
   const t = publishRecords;
   const scope = and(
@@ -318,15 +321,19 @@ export function workDeltas(work: Work, window: { from: string; to: string }) {
   });
 }
 
-export async function getVideos(owner: string, query: InsightScope) {
-  const accounts = await insightAccounts(owner, query);
-  return cached(
-    webRedis(),
+export async function getVideos(
+  cache: CacheService,
+  db: Db,
+  owner: string,
+  query: InsightScope,
+) {
+  const accounts = await insightAccounts(db, owner, query);
+  return cache.cached(
     owner,
     ["videos", accounts, query, utcDay()],
     60,
     videosResultSchema,
-    () => videoPage(query.scope === "all" ? null : owner, accounts, query),
+    () => videoPage(db, query.scope === "all" ? null : owner, accounts, query),
   );
 }
 
@@ -388,6 +395,7 @@ function rankCandidates(
 }
 
 async function videoPage(
+  db: Db,
   owner: string | null,
   accounts: InsightAccount[],
   query: InsightScope,
@@ -410,7 +418,7 @@ async function videoPage(
     from ${t} where ${and(owner === null ? undefined : eq(t.userId, owner), inArray(t.socialAccountId, ids), eq(t.status, publishStatusSchema.enum.published), eq(t.platformUnavailable, false), isNotNull(t.platformPostId))}`;
   const offset = (query.page - 1) * query.pageSize;
   const candidates = rankCandidates(owner, accounts, query, filter, pending);
-  const { rows } = await webDb().execute<{
+  const { rows } = await db.execute<{
     account: string;
     video: string;
     total: number;
@@ -429,6 +437,7 @@ async function videoPage(
   for (let start = 0; start < keys.length; start += 200) {
     const batch = keys.slice(start, start + 200);
     const works = await readWorks(
+      db,
       owner,
       accounts,
       query,
@@ -456,6 +465,7 @@ async function videoPage(
 }
 
 export async function listVideoSummaries(
+  db: Db,
   owner: string,
   accounts: InsightAccount[],
   query: Omit<InsightScope, "page" | "pageSize">,
@@ -463,6 +473,7 @@ export async function listVideoSummaries(
   maxRows: number,
 ) {
   const page = await videoPage(
+    db,
     query.scope === "all" ? null : owner,
     accounts,
     { ...query, page: 1, pageSize: maxRows },
@@ -472,17 +483,19 @@ export async function listVideoSummaries(
 }
 
 export async function getVideo(
+  db: Db,
   owner: string,
   socialAccountId: string,
   platformVideoId: string,
   query: Window & { scope?: "all" },
 ) {
   const window = insightWindow(query);
-  const accounts = await insightAccounts(owner, {
+  const accounts = await insightAccounts(db, owner, {
     socialAccountId,
     scope: query.scope,
   });
   const [work] = await readWorks(
+    db,
     query.scope === "all" ? null : owner,
     accounts,
     window,

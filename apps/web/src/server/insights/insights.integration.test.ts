@@ -1,45 +1,26 @@
 import { randomUUID } from "node:crypto";
 import {
   adminAlertEvents,
+  adminAlertSubscriptions,
   adminAuditLogs,
+  adminMetricEvents,
   authAccounts,
   createDb,
-  jobState,
-  jobs,
-  jobType,
-  mediaFiles,
-  publishKey,
-  publishRecords,
   quotaTiers,
-  saveAccountSnapshot,
-  saveVideoSnapshots,
-  snapshotStates,
-  socialAccounts,
-  storageNodes,
+  systemSettings,
   users,
-  videoPerformanceSnapshots,
 } from "@tikhub/db";
-import { r2Fixture } from "@tikhub/db/r2-fixture";
 import {
   adminAlertTypeSchema,
   auditActionSchema,
   ERROR_CODES,
-  kpiStatusSchema,
-  mediaFileStatusSchema,
   platformSchema,
-  publicationTimeSourceSchema,
-  publishStatusSchema,
-  shiftDay,
   userRoleSchema,
   utcDay,
-  videoDetailSchema,
-  videoMetricSchema,
-  videosResultSchema,
   webhookOutcomeSchema,
-  weeklyResultSchema,
 } from "@tikhub/shared";
 import { hashPassword } from "better-auth/crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, gte, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { reconcileAlerts, scanAdminAlerts } from "../admin/alert-detector";
 import {
@@ -51,13 +32,16 @@ import {
 } from "../admin/request-samples";
 import { currentPolicyRecord } from "../policy-record";
 import { createTestAuth } from "../test-auth";
-import { overviewCases } from "./overview-cases";
+import {
+  insightsTestLockKey,
+  lockTestDatabase,
+  platformSettingsLockKey,
+} from "../test-db-lock";
 
 const databaseUrl = process.env.TIKHUB_INSIGHTS_TEST_DATABASE_URL;
 const origin = process.env.TIKHUB_INSIGHTS_TEST_ORIGIN;
 const fixturePassword = "Insights-fixture-only!2026";
-const platform = platformSchema.enum.youtube;
-const status = kpiStatusSchema.enum;
+const sharedAdminEmail = "insights-admin@example.test";
 const alertType = adminAlertTypeSchema.enum.queue_backlog;
 
 describe.runIf(Boolean(databaseUrl && origin))(
@@ -68,17 +52,9 @@ describe.runIf(Boolean(databaseUrl && origin))(
     const stamp = randomUUID();
     const ids = {
       owner: `owner-${stamp}`,
-      visitor: `visitor-${stamp}`,
-      admin: `admin-${stamp}`,
-      node: `node-${stamp}`,
-      account: `account-${stamp}`,
-      media: `media-${stamp}`,
-      record: `record-${stamp}`,
+      admin: "",
     };
     const cookies = new Map<string, string>();
-    const to = utcDay();
-    const from = shiftDay(to, -7);
-    const recent = shiftDay(to, -1);
     function api(path: string, actor?: string, method = "GET", data?: object) {
       return fetch(new URL(path, origin), {
         method,
@@ -97,252 +73,97 @@ describe.runIf(Boolean(databaseUrl && origin))(
         origin: origin ?? "",
         keyPrefix: "tikhub_it_insights",
       });
+      const releaseLock = await lockTestDatabase(db, insightsTestLockKey);
+      try {
+        const [existingAdmin] = await db
+          .select({ id: users.id, email: users.email })
+          .from(users)
+          .where(eq(users.role, userRoleSchema.enum.admin));
+        if (existingAdmin) {
+          expect(existingAdmin.email).toBe(sharedAdminEmail);
+          ids.admin = existingAdmin.id;
+        } else {
+          ids.admin = `admin-${stamp}`;
+          await db.insert(users).values({
+            ...currentPolicyRecord(),
+            id: ids.admin,
+            email: sharedAdminEmail,
+            name: "Insights admin",
+            tierId: null,
+            emailVerified: true,
+            role: userRoleSchema.enum.admin,
+          });
+          await db.insert(authAccounts).values({
+            id: ids.admin,
+            userId: ids.admin,
+            accountId: ids.admin,
+            providerId: "credential",
+            password: await hashPassword(fixturePassword),
+          });
+        }
+      } finally {
+        await releaseLock();
+      }
       const [tier] = await db
         .select()
         .from(quotaTiers)
         .where(eq(quotaTiers.isDefault, true));
       const hash = await hashPassword(fixturePassword);
-      for (const id of [ids.owner, ids.visitor, ids.admin]) {
-        const email = `${id}@example.test`;
-        await db.insert(users).values({
-          ...currentPolicyRecord(),
-          id,
-          email,
-          name: id,
-          tierId: id === ids.admin ? null : tier.id,
-          emailVerified: true,
-          role:
-            id === ids.admin
-              ? userRoleSchema.enum.admin
-              : userRoleSchema.enum.user,
-        });
-        await db.insert(authAccounts).values({
-          id,
-          userId: id,
-          accountId: id,
-          providerId: "credential",
-          password: hash,
-        });
-        const cookie = await testAuth.signIn(email, fixturePassword);
-        expect(cookie).toContain("session_token=");
-        cookies.set(id, cookie);
-      }
-      await db.insert(storageNodes).values({
-        id: ids.node,
-        name: ids.node,
-        ...r2Fixture("http://127.0.0.1:1", "fixture"),
-        accessKeyEncrypted: "fixture",
-        secretKeyEncrypted: "fixture",
+      const email = `${ids.owner}@example.test`;
+      await db.insert(users).values({
+        ...currentPolicyRecord(),
+        id: ids.owner,
+        email,
+        name: ids.owner,
+        tierId: tier.id,
+        emailVerified: true,
+        role: userRoleSchema.enum.user,
       });
-      await db.insert(socialAccounts).values({
-        id: ids.account,
+      await db.insert(authAccounts).values({
+        id: ids.owner,
         userId: ids.owner,
-        platform,
-        platformAccountId: ids.account,
-        username: "fixture",
-        displayName: "Fixture",
-        accessTokenEncrypted: "fixture",
-        lastSyncedAt: new Date(recent),
-        lastSyncFailedAt: new Date(`${recent}T15:00:00Z`),
+        accountId: ids.owner,
+        providerId: "credential",
+        password: hash,
       });
-      await db.insert(mediaFiles).values({
-        id: ids.media,
-        userId: ids.owner,
-        storageNodeId: ids.node,
-        objectKey: ids.media,
-        originalFilename: "fixture.mp4",
-        sizeBytes: 12n,
-        mimeType: "video/mp4",
-        status: mediaFileStatusSchema.enum.ready,
-      });
-      await db.insert(publishRecords).values({
-        id: ids.record,
-        userId: ids.owner,
-        socialAccountId: ids.account,
-        mediaFileId: ids.media,
-        platform,
-        status: publishStatusSchema.enum.published,
-        title: "Fixture",
-        scheduledAt: new Date(from),
-        quotaDate: from,
-        publishedAt: new Date(from),
-        platformPostId: "video-a",
-        platformPostUrl: "https://www.youtube.com/watch?v=video-a",
-      });
-      await saveAccountSnapshot(db, ids.account, new Date(from), {
-        followerCount: 2n,
-        totalViews: null,
-        totalLikes: null,
-        videoCount: 1n,
-      });
-      for (const [videoId, date, views, failed] of [
-        ["video-a", shiftDay(from, -2), 7n, false],
-        ["video-a", shiftDay(from, -1), null, true],
-        ["video-a", recent, 7n, false],
-        ["video-a", recent, null, true],
-        ["video-b", recent, null, true],
-        ["video-c", recent, 12n, false],
-        ["video-d", recent, 0n, false],
-      ] as const) {
-        await saveVideoSnapshots(db, [
-          {
-            userId: ids.owner,
-            platform,
-            socialAccountId: ids.account,
-            platformVideoId: videoId,
-            platformPublishedAt:
-              videoId === "video-c" ? new Date("2020-03-08T11:00:00Z") : null,
-            platformDetails:
-              videoId === "video-c"
-                ? {
-                    description: "external",
-                    durationSeconds: 61,
-                    shareUrl: "https://www.youtube.com/watch?v=video-c",
-                    coverUrl: null,
-                    width: null,
-                    height: null,
-                    isAigc: null,
-                  }
-                : null,
-            metricDate: date,
-            collectedAt: new Date(
-              `${date}T${videoId === "video-d" ? "16" : failed ? "14" : "12"}:00:00Z`,
-            ),
-            mediaFileId: videoId === "video-a" ? ids.media : null,
-            publishRecordId: videoId === "video-a" ? ids.record : null,
-            viewCount: views,
-            ...snapshotStates({ views, likes: null, comments: null }, failed),
-          },
-        ]);
-      }
+      const ownerCookie = await testAuth.signIn(email, fixturePassword);
+      expect(ownerCookie).toContain("session_token=");
+      cookies.set(ids.owner, ownerCookie);
+      const adminCookie = await testAuth.signIn(
+        sharedAdminEmail,
+        fixturePassword,
+      );
+      expect(adminCookie).toContain("session_token=");
+      cookies.set(ids.admin, adminCookie);
     }, 35_000);
-    afterAll(async () => {
-      await testAuth?.close();
-      await db.$client.end();
-    });
-    overviewCases(db, ids, api);
 
-    it("limits site-wide analytics and both exports to admins", async () => {
-      const id = `tt-${stamp}`;
-      const tt = platformSchema.enum.tiktok;
-      await db.insert(socialAccounts).values({
-        id,
-        userId: ids.visitor,
-        platform: tt,
-        platformAccountId: id,
-        username: "second",
-        displayName: "Second",
-        accessTokenEncrypted: "hidden",
-      });
+    afterAll(async () => {
       try {
-        await saveVideoSnapshots(db, [
-          {
-            userId: ids.visitor,
-            platform: tt,
-            socialAccountId: id,
-            platformVideoId: "other",
-            platformPublishedAt: new Date(recent),
-            platformDetails: null,
-            metricDate: recent,
-            collectedAt: new Date(recent),
-            mediaFileId: null,
-            publishRecordId: null,
-            viewCount: 42n,
-            ...snapshotStates(
-              { views: 42n, likes: null, comments: null },
-              false,
-            ),
-          },
-        ]);
-        const monday = shiftDay(
-          recent,
-          -((new Date(recent).getUTCDay() + 6) % 7),
-        );
-        for (const path of [
-          "/api/overview?scope=all",
-          "/api/overview/videos?scope=all&scope=other",
-        ]) {
-          expect((await api(path, ids.owner)).status).toBe(403);
-        }
-        expect(
-          (
-            await api(
-              `/api/overview/trends?scope=all&platform=youtube&socialAccountId=${id}`,
-              ids.admin,
-            )
-          ).status,
-        ).toBe(400);
-        const base = "/api/overview/";
-        const paths = [
-          "accounts",
-          "trends?scope=all&accounts=end&activity=1",
-          "videos?scope=all",
-          `videos/${id}/other?scope=all`,
-          `weekly-report?scope=all&weekStart=${monday}`,
-          "videos/export?scope=all",
-          `weekly-report/export?scope=all&weekStart=${monday}`,
-        ];
-        for (const path of paths) {
-          const denied = await api(base + path, ids.owner);
-          expect(denied.status, path).toBe(403);
-          expect((await denied.json()).error.code).toBe(ERROR_CODES.FORBIDDEN);
-          const response = await api(base + path, ids.admin);
-          const body = await response.text();
-          expect(response.status, path + body.slice(0, 120)).toBe(200);
-          expect(body, path).toContain(id);
-          if (path !== `videos/${id}/other?scope=all`)
-            expect(body, path).toContain(ids.account);
-          if (path === "accounts") {
-            expect(JSON.parse(body).data).toContainEqual(
-              expect.objectContaining({
-                id,
-                owner: {
-                  id: ids.visitor,
-                  name: ids.visitor,
-                  email: `${ids.visitor}@example.test`,
-                },
-              }),
-            );
-            expect(body).not.toContain("accessToken");
-          }
-          if (path.startsWith("trends"))
-            expect(JSON.parse(body).data.accountEnds).toContainEqual(
-              expect.objectContaining({
-                socialAccountId: id,
-                summary: expect.objectContaining({ total: 42 }),
-              }),
-            );
-        }
-        expect((await api(`${base}videos/${id}/other`, ids.owner)).status).toBe(
-          404,
-        );
-        for (const path of ["videos", "trends?accounts=end"]) {
-          const personal = await api(base + path, ids.owner);
-          expect(personal.status).toBe(200);
-          expect(await personal.text()).not.toContain(id);
-        }
-        const overview = await (await api("/api/overview", ids.admin)).json();
-        expect(overview.data.dashboard.services[platform].active).toBe(1);
-        expect(overview.data.dashboard.services[tt].active).toBe(1);
-        expect(overview.data).not.toHaveProperty("summary");
-        const personal = await (await api("/api/overview", ids.owner)).json();
-        expect(personal.data.dashboard.services[tt].active).toBe(0);
-        expect(overview.data).not.toHaveProperty("recentPublications");
+        await testAuth?.close();
+        await db
+          .delete(adminAuditLogs)
+          .where(eq(adminAuditLogs.actorUserId, ids.admin));
+        await db
+          .delete(adminAlertSubscriptions)
+          .where(eq(adminAlertSubscriptions.adminUserId, ids.admin));
+        await db
+          .delete(adminAlertEvents)
+          .where(eq(adminAlertEvents.adminUserId, ids.admin));
+        await db
+          .delete(adminMetricEvents)
+          .where(
+            gte(adminMetricEvents.occurredAt, new Date(Date.now() - 7_200_000)),
+          );
+        await db.delete(users).where(inArray(users.id, [ids.owner]));
       } finally {
-        await db.delete(socialAccounts).where(eq(socialAccounts.id, id));
+        await db.$client.end();
       }
-    }, 60000);
+    });
+
     it("returns 401/403/404 at the corresponding auth and ownership boundaries", async () => {
-      for (const path of [
-        "/api/overview/trends",
-        "/api/overview/videos",
-        "/api/overview/weekly-report",
-      ])
-        expect((await api(path)).status).toBe(401);
       for (const path of [
         "/api/admin/ops/logs",
         "/api/admin/ops/logs/export",
-
         "/api/admin/ops/metrics/platforms",
         "/api/admin/ops/metrics/storage",
         "/api/admin/ops/alerts/subscriptions",
@@ -352,301 +173,99 @@ describe.runIf(Boolean(databaseUrl && origin))(
         expect(denied.status).toBe(403);
         expect((await denied.json()).error.code).toBe(ERROR_CODES.FORBIDDEN);
       }
-      for (const path of [
-        `/api/overview/videos/${ids.account}/video-a`,
-        `/api/overview/trends?socialAccountId=${ids.account}`,
-      ])
-        expect((await api(path, ids.visitor)).status).toBe(404);
-    });
-
-    it("limits the local heatmap to owned submissions inside the UTC window", async ({
-      onTestFinished,
-    }) => {
-      const jobId = randomUUID();
-      await db.insert(jobs).values({
-        id: jobId,
-        dedupeKey: publishKey(ids.record),
-        type: jobType.publish_video,
-        status: jobState.succeeded,
-        payload: { publishRecordId: ids.record, userId: ids.owner },
-        createdAt: new Date(from),
-      });
-      onTestFinished(async () => {
-        await db.delete(jobs).where(eq(jobs.id, jobId));
-      });
-      const base = `/api/overview/trends?from=${from}&to=${to}`;
-      expect(
-        (await (await api(base, ids.owner)).json()).data,
-      ).not.toHaveProperty("analytics");
-      expect((await api(`${base}&activity=invalid`, ids.owner)).status).toBe(
-        400,
-      );
-      const read = async (actor: string, start: string, zone = "") => {
-        const response = await api(
-          `/api/overview/trends?from=${start}&to=${to}&activity=1${zone}`,
-          actor,
-        );
-        expect(response.status).toBe(200);
-        return (await response.json()).data.analytics?.activity;
-      };
-      expect(await read(ids.owner, from)).toMatchObject({
-        sampleCount: 1,
-        timeZone: "UTC",
-      });
-      expect(
-        await read(ids.owner, from, "&timeZone=Asia/Shanghai"),
-      ).toMatchObject({ timeZone: "Asia/Shanghai" });
-      expect(
-        await read(
-          ids.owner,
-          from,
-          `&timeZone=Asia/Kathmandu&socialAccountId=${ids.account}`,
-        ),
-      ).toMatchObject({ sampleCount: 1, timeZone: "Asia/Kathmandu" });
-      expect(await read(ids.visitor, from)).toBeUndefined();
-      expect(await read(ids.owner, shiftDay(from, 1))).toBeUndefined();
-    });
-
-    it("reads four scoped video details concurrently", async () => {
-      const responses = await Promise.all(
-        ["a", "b", "c", "d"].map((id) =>
-          api(
-            `/api/overview/videos/${ids.account}/video-${id}?from=${from}&to=${to}`,
-            ids.owner,
-          ),
-        ),
-      );
-      expect(responses.map((r) => r.status)).toEqual([200, 200, 200, 200]);
-    });
-    it("paginates scoped works before loading metrics and keeps total on empty pages", async () => {
-      for (const [page, expected] of [
-        [1, ["video-d", "video-b"]],
-        [2, ["video-c", "video-a"]],
-        [3, []],
-      ] as const) {
-        const result = await api(
-          `/api/overview/videos?page=${page}&pageSize=2`,
-          ids.owner,
-        );
-        expect(result.status).toBe(200);
-        const { data } = await result.json();
-        expect(data.pagination.total).toBe(4);
-        expect(
-          data.items.map(
-            (row: { platformVideoId: string }) => row.platformVideoId,
-          ),
-        ).toEqual(expected);
-      }
-      for (const path of ["/api/overview", "/api/overview/trends"]) {
-        const response = await api(path, ids.owner);
-        expect(response.status, await response.text()).toBe(200);
-      }
-    });
-
-    it("ranks the latest available values before pagination, including zero and excluding missing metrics", async () => {
-      const path = `/api/overview/videos?rankBy=${videoMetricSchema.enum.views}&pageSize=2`;
-      for (const [page, expected] of [
-        [1, ["video-c", "video-a"]],
-        [2, ["video-d"]],
-        [3, []],
-      ] as const) {
-        const response = await api(`${path}&page=${page}`, ids.owner);
-        const data = videosResultSchema.parse((await response.json()).data);
-        expect(data.pagination.total).toBe(3);
-        expect(data.items.map((item) => item.platformVideoId)).toEqual(
-          expected,
-        );
-      }
-      const dated = await api(
-        `${path}&from=${shiftDay(from, -2)}&to=${from}`,
-        ids.owner,
-      );
-      const snapshot = videosResultSchema.parse((await dated.json()).data);
-      expect(snapshot.pagination.total).toBe(1);
-      expect(snapshot.items[0].metrics.views.value).toBe(7);
-      const foreign = await api(
-        `${path}&socialAccountId=${ids.account}`,
-        ids.visitor,
-      );
-      expect(foreign.status).toBe(404);
-      expect(
-        (await api("/api/overview/videos?rankBy=unknown", ids.owner)).status,
-      ).toBe(400);
-    });
-
-    it("ranks only paired samples and scopes end snapshots to the owner", async () => {
-      const path = `/api/overview/videos?rankBy=growth&from=${from}&to=${to}`;
-      const read = async (url: string, actor = ids.owner) =>
-        (await (await api(url, actor)).json()).data;
-      expect((await read(path)).items).toMatchObject([
-        { platformVideoId: "video-a", viewChange: 0 },
-      ]);
-      expect((await read(path, ids.visitor)).items).toEqual([]);
-      for (const rankBy of ["shares", "rate"])
-        expect(
-          (await read(`/api/overview/videos?rankBy=${rankBy}`)).items,
-        ).toEqual([]);
-      const trends = `/api/overview/trends?accounts=end&metrics=followers&from=${from}&to=${shiftDay(from, 1)}`;
-      expect((await read(trends)).accountEnds).toMatchObject([
-        { socialAccountId: ids.account, value: { value: 2 } },
-      ]);
-      expect((await read(trends, ids.visitor)).accountEnds).toEqual([]);
-    });
-
-    it("preserves a real zero change and keeps unavailable data null through JSON", async () => {
-      const read = async (id: string) => {
-        const response = await api(
-          `/api/overview/videos/${ids.account}/${id}?from=${from}&to=${to}`,
-          ids.owner,
-        );
-        expect(response.status).toBe(200);
-        return videoDetailSchema.parse((await response.json()).data);
-      };
-      const historical = await api(
-        `/api/overview/videos/${ids.account}/video-a?from=${shiftDay(from, -90)}&to=${shiftDay(from, -80)}`,
-        ids.owner,
-      );
-      expect(historical.status).toBe(200);
-      const oldWindow = videoDetailSchema.parse((await historical.json()).data);
-      expect(oldWindow.video.publishRecordId).toBe(ids.record);
-      expect(oldWindow.video.metrics.views.value).toBeNull();
-      const kept = await read("video-a");
-      expect(kept.video).toMatchObject({
-        publishedAtSource: publicationTimeSourceSchema.enum.site,
-        confirmedAt: new Date(from).toISOString(),
-        platformPublishedAt: null,
-        dataStatus: status.sync_failed,
-        mediaFileId: ids.media,
-        publishRecordId: ids.record,
-      });
-      expect(kept.video.metrics.views).toMatchObject({
-        value: 7,
-        status: status.available,
-      });
-      expect(kept.deltas.views).toMatchObject({
-        value: 0,
-        status: status.available,
-      });
-      expect(kept.deltas.likes).toMatchObject({
-        value: null,
-        status: status.sync_failed,
-      });
-      expect((await read("video-b")).video).toMatchObject({
-        publishedAt: null,
-        publishedAtSource: null,
-        confirmedAt: null,
-        shares: null,
-        sharesStatus: status.sync_failed,
-      });
-      expect((await read("video-b")).deltas.views).toMatchObject({
-        value: null,
-        status: status.sync_failed,
-      });
-      expect((await read("video-c")).video).toMatchObject({
-        platformDetails: { description: "external", durationSeconds: 61 },
-        publishedAt: "2020-03-08T11:00:00.000Z",
-        publishedAtSource: publicationTimeSourceSchema.enum.platform,
-        confirmedAt: null,
-        platformUrl: "https://www.youtube.com/watch?v=video-c",
-      });
-      expect((await read("video-c")).deltas.views).toMatchObject({
-        value: null,
-        status: status.insufficient_snapshots,
-      });
-      const monday = shiftDay(
-        recent,
-        -((new Date(recent).getUTCDay() + 6) % 7),
-      );
-      const weekly = await api(
-        `/api/overview/weekly-report?weekStart=${monday}&socialAccountId=${ids.account}`,
-        ids.owner,
-      );
-      expect(weekly.status).toBe(200);
-      expect(
-        weeklyResultSchema.parse((await weekly.json()).data).groups[0]
-          .videoDeltas.comments.value,
-      ).toBeNull();
     });
 
     it("writes audit summaries transactionally without persisting secret input to the log", async () => {
-      const fixtures = [
-        [
-          "ai",
-          {
-            enabled: false,
-            baseUrl: "",
-            model: "fixture",
-            protocol: "chat_completions",
-            apiKey: "audit-api-key-sensitive",
-          },
-        ],
-        [
-          "smtp",
-          {
-            enabled: false,
-            host: "",
-            port: 587,
-            from: "",
-            username: "",
-            password: "audit-password-sensitive",
-          },
-        ],
-        [
-          "platform_youtube",
-          { clientId: "fixture", clientSecret: "audit-oauth-sensitive" },
-        ],
-      ] as const;
-      for (const [domain, body] of fixtures) {
-        const response = await api(
-          `/api/admin/settings/${domain}`,
-          ids.admin,
-          "PUT",
-          body,
-        );
-        expect(response.status, await response.text()).toBe(200);
-      }
-      const rows = await db
-        .select()
-        .from(adminAuditLogs)
-        .where(
-          and(
-            eq(adminAuditLogs.actorUserId, ids.admin),
-            eq(
-              adminAuditLogs.actionType,
-              auditActionSchema.enum.update_site_settings,
+      const release = await lockTestDatabase(db, platformSettingsLockKey);
+      try {
+        const fixtures = [
+          [
+            "ai",
+            {
+              enabled: false,
+              baseUrl: "",
+              model: "fixture",
+              protocol: "chat_completions",
+              apiKey: "audit-api-key-sensitive",
+            },
+          ],
+          [
+            "smtp",
+            {
+              enabled: false,
+              host: "",
+              port: 587,
+              from: "",
+              username: "",
+              password: "audit-password-sensitive",
+            },
+          ],
+          [
+            "platform_youtube",
+            { clientId: "fixture", clientSecret: "audit-oauth-sensitive" },
+          ],
+        ] as const;
+        for (const [domain, body] of fixtures) {
+          const response = await api(
+            `/api/admin/settings/${domain}`,
+            ids.admin,
+            "PUT",
+            body,
+          );
+          expect(response.status, await response.text()).toBe(200);
+        }
+        const rows = await db
+          .select()
+          .from(adminAuditLogs)
+          .where(
+            and(
+              eq(adminAuditLogs.actorUserId, ids.admin),
+              eq(
+                adminAuditLogs.actionType,
+                auditActionSchema.enum.update_site_settings,
+              ),
             ),
-          ),
+          );
+        expect(rows).toHaveLength(3);
+        expect(rows.every((row) => row.changeSummary.credentialsUpdated)).toBe(
+          true,
         );
-      expect(rows).toHaveLength(3);
-      expect(rows.every((row) => row.changeSummary.credentialsUpdated)).toBe(
-        true,
-      );
-      expect(JSON.stringify(rows)).not.toMatch(
-        /audit-(api-key|password|oauth)-sensitive|v1:/,
-      );
-      const result = await api(
-        "/api/admin/ops/logs?level=info&q=update_site_settings&pageSize=2",
-        ids.admin,
-      );
-      expect((await result.json()).data.pagination).toMatchObject({
-        total: 3,
-        totalPages: 2,
-      });
-      const path = "/api/admin/ops/logs/export";
-      const query = new URLSearchParams({
-        level: "info",
-        q: "update_site_settings",
-      });
-      const csv = await api(`${path}?${query}`, ids.admin);
-      expect(csv.status).toBe(200);
-      expect(csv.headers.get("content-type")).toContain("text/csv");
-      const body = await csv.text();
-      expect(body.trim().split("\r\n")).toHaveLength(4);
-      expect(body).toContain("credentialsUpdated");
-      expect(body).not.toMatch(/audit-(api-key|password|oauth)-sensitive|v1:/);
-      expect((await api(`${path}?from=${utcDay()}`, ids.admin)).status).toBe(
-        400,
-      );
+        expect(JSON.stringify(rows)).not.toMatch(
+          /audit-(api-key|password|oauth)-sensitive|v1:/,
+        );
+        const result = await api(
+          "/api/admin/ops/logs?level=info&q=update_site_settings&pageSize=2",
+          ids.admin,
+        );
+        expect((await result.json()).data.pagination).toMatchObject({
+          total: 3,
+          totalPages: 2,
+        });
+        const path = "/api/admin/ops/logs/export";
+        const query = new URLSearchParams({
+          level: "info",
+          q: "update_site_settings",
+        });
+        const csv = await api(`${path}?${query}`, ids.admin);
+        expect(csv.status).toBe(200);
+        expect(csv.headers.get("content-type")).toContain("text/csv");
+        const body = await csv.text();
+        expect(body.trim().split("\r\n")).toHaveLength(4);
+        expect(body).toContain("credentialsUpdated");
+        expect(body).not.toMatch(
+          /audit-(api-key|password|oauth)-sensitive|v1:/,
+        );
+        expect((await api(`${path}?from=${utcDay()}`, ids.admin)).status).toBe(
+          400,
+        );
+      } finally {
+        await db
+          .delete(systemSettings)
+          .where(
+            inArray(systemSettings.key, ["ai", "smtp", "platform_youtube"]),
+          );
+        await release();
+      }
     });
 
     it("serializes concurrent alerts and suppresses recurrences within the cooldown", async () => {
@@ -782,121 +401,6 @@ describe.runIf(Boolean(databaseUrl && origin))(
       expect(await rows()).toMatchObject([{ resolvedAt: null }]);
       await scan(7);
       expect(await rows()).toMatchObject([{ resolvedAt: at(7) }]);
-    });
-
-    it("exports both reports with one atomic budget and restricts account filters", async () => {
-      const weekStart = shiftDay(to, -((new Date(to).getUTCDay() + 6) % 7));
-      const paths = [
-        `/api/overview/videos/export?socialAccountId=${ids.account}&from=${from}&to=${to}`,
-        `/api/overview/weekly-report/export?socialAccountId=${ids.account}&weekStart=${weekStart}`,
-      ];
-      for (const path of paths) {
-        expect((await api(path)).status).toBe(401);
-        expect((await api(path, ids.visitor)).status).toBe(404);
-        expect((await api(path, ids.admin)).status).toBe(404);
-      }
-
-      const responses = await Promise.all(
-        [...paths, ...paths, ...paths].map((path) => api(path, ids.owner)),
-      );
-      expect(responses.filter((response) => response.ok)).toHaveLength(5);
-      const refused = responses.find(({ status }) => status === 429);
-      if (!refused) throw new Error("Missing shared rate-limit response");
-      expect(Number(refused.headers.get("Retry-After"))).toBeGreaterThan(0);
-      expect((await refused.json()).error.code).toBe(ERROR_CODES.RATE_LIMITED);
-      const filenames = ["video-performance.csv", "weekly-report.csv"];
-      for (const [index, response] of responses.entries()) {
-        if (!response.ok) continue;
-        expect(response.headers.get("Content-Type")).toBe(
-          "text/csv; charset=utf-8",
-        );
-        expect(response.headers.get("Content-Disposition")).toContain(
-          filenames[index % paths.length],
-        );
-        const csv = Buffer.from(await response.arrayBuffer());
-        expect(csv.subarray(0, 3)).toEqual(Buffer.from([0xef, 0xbb, 0xbf]));
-        if (index % paths.length === 1) {
-          const [header, row] = csv.toString().slice(1).split("\r\n");
-          expect(header).toMatch(/^平台,账号编号,周开始日期/);
-          expect(header).toContain("账号公开作品数变化采集时间 (UTC)");
-          expect(row?.split(",")).toHaveLength(46);
-        }
-        if (index % paths.length === 0) {
-          expect(csv.toString()).toMatch(/video-b.*,,sync_failed,/);
-          expect(csv.toString()).toMatch(
-            /video-d.*?,0,available,.*?,,platform_unavailable,/,
-          );
-        }
-      }
-      await new Promise((resolve) => setTimeout(resolve, 61000));
-      expect((await api(paths[0], ids.owner)).status).toBe(200);
-      const ranked = await api(
-        `/api/overview/videos/export?rankBy=${videoMetricSchema.enum.views}`,
-        ids.owner,
-      );
-      expect(ranked.status).toBe(200);
-      const body = await ranked.text();
-      expect(body).toMatch(/video-c[\s\S]*video-a[\s\S]*video-d/);
-      expect(body).not.toContain("video-b");
-      expect(body).toContain(
-        "累计分享,累计分享状态,累计分享采集时间 (UTC),平台发布时间 (UTC),本站确认公开时间 (UTC),发布时间来源",
-      );
-      expect(body).toContain("2020-03-08T11:00:00.000Z,,platform");
-      expect(body).toContain(`,,${new Date(from).toISOString()},site`);
-    }, 90000);
-
-    it("excludes inaccessible publications from pending works and detail lookup", async () => {
-      const recordId = `${stamp}-hidden`;
-      await db.insert(publishRecords).values({
-        id: recordId,
-        userId: ids.owner,
-        socialAccountId: ids.account,
-        mediaFileId: ids.media,
-        platform,
-        status: publishStatusSchema.enum.published,
-        platformPostId: "hidden",
-        platformUnavailable: true,
-        scheduledAt: new Date(from),
-        publishedAt: new Date(from),
-        quotaDate: from,
-      });
-      try {
-        const list = await api("/api/overview/videos", ids.owner);
-        expect(
-          videosResultSchema.parse((await list.json()).data).pagination.total,
-        ).toBe(4);
-        expect(
-          (await api(`/api/overview/videos/${ids.account}/hidden`, ids.owner))
-            .status,
-        ).toBe(404);
-      } finally {
-        await db.delete(publishRecords).where(eq(publishRecords.id, recordId));
-      }
-    });
-
-    it("preserves owned snapshots when a linked publication is removed and cascades on account removal", async () => {
-      const owned = eq(videoPerformanceSnapshots.socialAccountId, ids.account);
-      await db.delete(publishRecords).where(eq(publishRecords.id, ids.record));
-      const snapshots = await db
-        .select()
-        .from(videoPerformanceSnapshots)
-        .where(owned);
-      expect(
-        snapshots.some(
-          (sample) =>
-            sample.mediaFileId === ids.media && sample.publishRecordId === null,
-        ),
-      ).toBe(true);
-      await db.delete(mediaFiles).where(eq(mediaFiles.id, ids.media));
-      expect(
-        (await db.select().from(videoPerformanceSnapshots).where(owned)).every(
-          ({ mediaFileId }) => mediaFileId === null,
-        ),
-      ).toBe(true);
-      await db.delete(socialAccounts).where(eq(socialAccounts.id, ids.account));
-      expect(
-        await db.select().from(videoPerformanceSnapshots).where(owned),
-      ).toHaveLength(0);
     });
   },
 );

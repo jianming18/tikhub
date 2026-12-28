@@ -1,17 +1,16 @@
-import { socialAccounts, users } from "@tikhub/db";
+import { type Db, socialAccounts, users } from "@tikhub/db";
 import {
+  ApiFailure,
   analyticsAccountListSchema,
   ERROR_CODES,
   type Platform,
   socialAccountStatusSchema,
 } from "@tikhub/shared";
 import { and, eq, ne } from "drizzle-orm";
-import { webDb } from "../database";
-import { ApiFailure } from "../http";
 
-export async function getAnalyticsAccounts() {
+export async function getAnalyticsAccounts(db: Db) {
   const t = socialAccounts;
-  const rows = await webDb()
+  const rows = await db
     .select({
       id: t.id,
       platform: t.platform,
@@ -40,11 +39,12 @@ export function insightNotFound() {
 }
 
 export async function insightAccounts(
+  db: Db,
   owner: string,
   query: { platform?: Platform; socialAccountId?: string; scope?: "all" },
 ) {
   const t = socialAccounts;
-  const rows = await webDb()
+  const rows = await db
     .select({
       id: t.id,
       platform: t.platform,

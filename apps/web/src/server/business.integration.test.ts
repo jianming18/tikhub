@@ -21,7 +21,6 @@ import {
   ERROR_CODES,
   jobStatusSchema,
   mediaFileStatusSchema,
-  overviewSchema,
   platformSchema,
   profileSchema,
   publishStatusSchema,
@@ -172,17 +171,6 @@ describe.runIf(Boolean(origin && databaseUrl && key))(
       });
       return id;
     }
-    it("reports active accounts in overview", async () => {
-      const { cookie, id } = await actor();
-      await target(id);
-      await target(id);
-      const overview = await data(
-        await api("/api/overview", "GET", cookie),
-        overviewSchema,
-      );
-      expect(overview.dashboard.services[platform].active).toBe(2);
-    }, 30_000);
-
     it("enforces owner isolation, profile field restrictions and password verification", async () => {
       const member = await actor();
       await expectError(

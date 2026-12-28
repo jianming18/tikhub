@@ -1,4 +1,5 @@
 import {
+  type Db,
   videoPerformanceSnapshots as v,
   youtubeDailyReports as y,
 } from "@tikhub/db";
@@ -9,13 +10,12 @@ import {
 } from "@tikhub/shared";
 import { and, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import type { z } from "zod";
-import { webDb } from "../database";
 import {
   aggregateMetrics,
   coverage,
   metricStatus,
   unavailable,
-} from "./metrics";
+} from "./metrics.js";
 
 type Summary = NonNullable<
   z.output<typeof trendResultSchema>["series"][number]["summary"]
@@ -31,11 +31,12 @@ const observed = (
 ): InsightMetric => ({ status: metricStatus.available, value, collectedAt });
 
 export async function dailyLikes(
+  db: Db,
   ids: string[],
   window: { from: string; to: string },
   dates: string[],
 ) {
-  const rows = await webDb()
+  const rows = await db
     .select({
       id: y.socialAccountId,
       date: y.reportDate,
@@ -64,6 +65,7 @@ export async function dailyLikes(
 }
 
 export async function syncedViews(
+  db: Db,
   owner: string | null,
   ids: string[],
   window: { from: string; to: string },
@@ -71,7 +73,7 @@ export async function syncedViews(
 ) {
   // Telescoping differences retain one closing observation per video. Collapse all
   // pre-window history into the opening balance before returning rows to Node.
-  const { rows } = await webDb().execute<{
+  const { rows } = await db.execute<{
     id: string;
     day: string;
     at: string;

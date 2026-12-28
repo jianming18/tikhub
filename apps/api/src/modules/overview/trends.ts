@@ -1,5 +1,4 @@
-import { socialAccountMetricsDaily as snapshots } from "@tikhub/db";
-import { cached } from "@tikhub/redis";
+import { type Db, socialAccountMetricsDaily as snapshots } from "@tikhub/db";
 import {
   accountMetricSchema,
   type InsightMetric,
@@ -11,18 +10,17 @@ import {
 } from "@tikhub/shared";
 import { and, gte, inArray, lt, or, sql } from "drizzle-orm";
 import type { z } from "zod";
-import { webDb } from "../database";
-import { webRedis } from "../redis";
-import { localActivity } from "./activity";
+import { localActivity } from "./activity.js";
+import type { CacheService } from "./cache.service.js";
 import {
   aggregateMetrics,
   endPointDelta,
   metricStatus,
   snapshotMetric,
   unavailable,
-} from "./metrics";
-import { insightAccounts } from "./scope";
-import { dailyLikes, summarize, syncedViews } from "./supplemental-trends";
+} from "./metrics.js";
+import { insightAccounts } from "./scope.js";
+import { dailyLikes, summarize, syncedViews } from "./supplemental-trends.js";
 
 export const accountColumns = {
   followers: "followerCount",
@@ -31,7 +29,12 @@ export const accountColumns = {
   video_count: "videoCount",
 } as const;
 
-export function accountSnapshots(ids: string[], to: string, from: string) {
+export function accountSnapshots(
+  db: Db,
+  ids: string[],
+  to: string,
+  from: string,
+) {
   const t = snapshots;
   const scope = inArray(t.socialAccountId, ids);
   // The latest pre-window sample carries the failure reason. Valid baselines can be older and differ by metric.
@@ -42,7 +45,7 @@ export function accountSnapshots(ids: string[], to: string, from: string) {
   const baseline = sql`(${t.socialAccountId},${t.metricDate}) in (
   select ${t.socialAccountId},unnest(array[max(${t.metricDate}),${sql.join(dates, sql`,`)}])
   from ${t} where ${scope} and ${t.metricDate}<${from} group by ${t.socialAccountId})`;
-  return webDb()
+  return db
     .select()
     .from(t)
     .where(
@@ -51,13 +54,14 @@ export function accountSnapshots(ids: string[], to: string, from: string) {
 }
 
 export async function getTrends(
+  cache: CacheService,
+  db: Db,
   owner: string,
   query: z.output<typeof trendQuerySchema>,
 ) {
   const window = insightWindow(query, Number.parseInt(query.range ?? "7d", 10));
-  const accounts = await insightAccounts(owner, query);
-  const { accountEnds, series, deltas } = await cached(
-    webRedis(),
+  const accounts = await insightAccounts(db, owner, query);
+  const { accountEnds, series, deltas } = await cache.cached(
     owner,
     ["trends-v2", accounts, window, query],
     180,
@@ -68,6 +72,7 @@ export async function getTrends(
     }),
     async () => {
       const snapshots = await accountSnapshots(
+        db,
         accounts.map(({ id }) => id),
         window.to,
         window.from,
@@ -85,6 +90,7 @@ export async function getTrends(
       const [likes, views] = await Promise.all([
         groups.has("youtube") && metrics.includes("likes")
           ? dailyLikes(
+              db,
               groups.get("youtube")?.map((a) => a.id) ?? [],
               window,
               dates,
@@ -92,6 +98,7 @@ export async function getTrends(
           : undefined,
         groups.has("tiktok") && metrics.includes("views")
           ? syncedViews(
+              db,
               query.scope === "all" ? null : owner,
               groups.get("tiktok")?.map((a) => a.id) ?? [],
               window,
@@ -216,7 +223,7 @@ export async function getTrends(
   );
   const activity = query.activity
     ? await localActivity(
-        webDb(),
+        db,
         query.scope === "all" ? null : owner,
         accounts.map((a) => a.id),
         window,

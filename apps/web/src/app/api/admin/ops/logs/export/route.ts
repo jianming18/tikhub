@@ -2,8 +2,8 @@ import {
   type AdminLogsResult,
   adminLogsExportQuerySchema,
 } from "@tikhub/shared";
+import { assertExportSize, exportMaxRows } from "@tikhub/shared/server";
 import { listAdminLogs } from "@/server/admin/logs";
-import { assertExportSize, exportMaxRows } from "@/server/reports/csv";
 import { reportRoute } from "@/server/reports/route";
 
 function logsCsv({ items, pagination }: AdminLogsResult) {

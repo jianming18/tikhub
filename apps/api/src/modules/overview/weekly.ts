@@ -1,4 +1,4 @@
-import { mediaFiles, publishRecords } from "@tikhub/db";
+import { type Db, mediaFiles, publishRecords } from "@tikhub/db";
 import {
   accountMetricSchema,
   kpiStatusSchema,
@@ -22,31 +22,37 @@ import {
   sql,
 } from "drizzle-orm";
 import type { z } from "zod";
-import { webDb } from "../database";
-
 import {
   aggregateMetrics,
   coverage,
   endPointDelta,
   metricStatus,
   snapshotMetric,
-} from "./metrics";
-import { type InsightAccount, insightAccounts } from "./scope";
-import { accountColumns, accountSnapshots } from "./trends";
-import { readWorks, summarizeWork, videoMetricMap, workDeltas } from "./videos";
+} from "./metrics.js";
+import { type InsightAccount, insightAccounts } from "./scope.js";
+import { accountColumns, accountSnapshots } from "./trends.js";
+import {
+  readWorks,
+  summarizeWork,
+  videoMetricMap,
+  workDeltas,
+} from "./videos.js";
 
 export async function getWeeklyReport(
+  db: Db,
   owner: string,
   query: z.output<typeof weeklyQuerySchema>,
 ) {
   return readWeeklyReport(
+    db,
     query.scope === "all" ? null : owner,
     query.weekStart,
-    await insightAccounts(owner, query),
+    await insightAccounts(db, owner, query),
   );
 }
 
 export async function readWeeklyReport(
+  db: Db,
   owner: string | null,
   from: string,
   accounts: InsightAccount[],
@@ -54,7 +60,6 @@ export async function readWeeklyReport(
   const to = shiftDay(from, 7);
   const end = shiftDay(to, 7);
   const window = { from, to };
-  const db = webDb();
   const ids = accounts.map(({ id }) => id);
   const t = publishRecords;
   const m = mediaFiles;
@@ -62,8 +67,8 @@ export async function readWeeklyReport(
   const start = new Date(from);
   const next = new Date(to);
   const [snapshots, works, rows, unusedMedia] = await Promise.all([
-    accountSnapshots(ids, to, from),
-    readWorks(owner, accounts, window, undefined, true),
+    accountSnapshots(db, ids, to, from),
+    readWorks(db, owner, accounts, window, undefined, true),
     db
       .select()
       .from(t)

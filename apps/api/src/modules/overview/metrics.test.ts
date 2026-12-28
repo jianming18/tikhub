@@ -9,7 +9,7 @@ import {
   endPointDelta,
   snapshotMetric,
   unavailable,
-} from "./metrics";
+} from "./metrics.js";
 
 const status = kpiStatusSchema.enum;
 function snapshot(
