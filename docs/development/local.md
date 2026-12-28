@@ -1,6 +1,6 @@
 # 本地开发指南
 
-> 真实 Web 和 Worker 需两个独立的 Redis 实例，连接配置见[环境变量](environment.md)。迁移和种子命令只需要 PostgreSQL。
+> 真实 Web、API 和 Worker 需两个独立的 Redis 实例，连接配置见[环境变量](environment.md)。迁移和种子命令只需要 PostgreSQL。
 
 相关文档　[系统架构总览](../architecture/overview.md) · [AGENTS.md](../../AGENTS.md)
 
@@ -21,18 +21,20 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-根目录的 `pnpm dev` 只启动 Web，等价于 `pnpm --filter @tikhub/web dev`。该命令先构建内部依赖，再运行 `next dev`，默认监听 `http://localhost:3000`。以下命令构建 Web、Worker 和共享包，并运行两种生产入口。
+根目录的 `pnpm dev` 只启动 Web，等价于 `pnpm --filter @tikhub/web dev`。该命令先构建内部依赖，再运行 `next dev`，默认监听 `http://localhost:3000`。以下命令构建 Web、API、Worker 和共享包，并运行三种生产入口。
 
 ```bash
 pnpm build
 pnpm --filter @tikhub/web start
+# 在另一个终端运行编译后的 API
+pnpm --filter @tikhub/api start
 # 在另一个终端运行编译后的 Worker
 pnpm --filter @tikhub/worker start
 ```
 
 `pnpm --filter @tikhub/worker dev` 以 `tsx` 监听源码。Worker 从 PostgreSQL 投递 Outbox，经 Temporal 执行，所需配置见[环境变量](environment.md)。开发入口读取仓库根目录的 `.env` 并先构建内部依赖。生产入口直接运行 `node dist/index.js`，需通过进程环境提供配置。
 
-### API 开发与本地代理（批次 0–8）
+### API 开发与本地代理（批次 0–9）
 
 `apps/api` 是 NestJS 11 业务接口服务。批次 1–9 已承接 AuthModule（`/api/auth/*` 9 个显式子路由、`/api/setup/status|preflight|admin`、`/api/site/status`、`/api/tour/:id`、`/api/client-errors`）、AccountsModule（`/api/accounts`、`/api/accounts/groups*`、`/api/accounts/:id/{details,profile,creator-info,sync}`、`PATCH/DELETE /api/accounts/:id`、`GET /api/accounts/oauth/:platform/{start,callback}`）、MediaModule（`/api/media*` 与 `/api/publish/covers/*` 27 个 live 方法）、PublishModule（`/api/publish`、`/api/publish/:id`、`/api/publish/:id/{cancel,retry}`、`/api/publish/calendar`、`/api/publish/export` 8 个 live 方法）、OverviewModule（`/api/overview`、`/api/overview/accounts`、`/api/overview/trends`、`/api/overview/videos`、`/api/overview/videos/export`、`/api/overview/weekly-report`、`/api/overview/weekly-report/export`、`/api/overview/videos/:socialAccountId/:platformVideoId` 8 个 live 方法）、SettingsModule（`/api/settings/profile`、`/api/settings/password`、`/api/settings/account`、`/api/settings/policies` 5 个 live 方法）、AiModule（`/api/ai/availability`、`/api/ai/generate`、`/api/ai/candidates`、`/api/ai/drafts/candidates` 4 个 live 方法）、AdminModule（`/api/admin/health`、`/api/admin/overview`、`/api/admin/ops/*`、`/api/admin/settings*`、`/api/admin/storage-nodes*`、`/api/admin/users*`、`/api/admin/quota-tiers*`、`/api/admin/tour*` 34 个 live 方法）与 WebhooksModule（`/api/webhooks/tiktok`、`/api/webhooks/youtube/:callbackId` 3 个 live 方法）；Web 不再承载 API route。构建与启动：
 
@@ -71,7 +73,7 @@ TIKHUB_TEMPORAL_ADDRESS=127.0.0.1:7233 pnpm exec vitest run apps/worker/src/temp
 
 ### 构建与测试依赖
 
-真实 Worker 通过 PATH 查找 `ffprobe` 和 `ffmpeg`，本地可用 `ffprobe -version` 与 `ffmpeg -version` 检查。Worker 的素材探测、缺失缩略图生成和 YouTube 选帧依赖本机工具。只运行 Web 无需安装这两个程序。缺少任一程序时相关媒体测试会跳过，不能据此确认媒体处理可用。真实平台联调按[部署配置](../deployment/install.md#4-初装向导与部署后后台配置)准备应用及授权。
+真实 Worker 通过 PATH 查找 `ffprobe` 和 `ffmpeg`，本地可用 `ffprobe -version` 与 `ffmpeg -version` 检查。Worker 的素材探测、缺失缩略图生成和 YouTube 选帧依赖本机工具。只运行 Web 或 API 无需安装这两个程序。缺少任一程序时相关媒体测试会跳过，不能据此确认媒体处理可用。真实平台联调按[部署配置](../deployment/install.md#4-初装向导与部署后后台配置)准备应用及授权。
 
 安装依赖后，若尚未构建内部包、清理过 `dist` 或修改了平台适配器及其共享依赖，从仓库根目录执行以下命令。
 
@@ -86,17 +88,17 @@ pnpm test
 
 ## 3. 选择配置
 
-按[环境变量与配置分层](environment.md)核对 Web 和 Worker 的共享配置。本地开发与生产入口使用同一套真实认证与服务配置，不提供内存 Mock 模式。
+按[环境变量与配置分层](environment.md)核对 Web、API 和 Worker 的共享配置。本地开发与生产入口使用同一套真实认证与服务配置，不提供内存 Mock 模式。
 
 ## 4. 本地真实服务联调
 
-Web 与 Worker 连接真实 PostgreSQL、双 Redis 与对象存储，页面通过真实 API 读写数据。先按[环境变量样例](../../.env.example)准备 `.env`，再启动服务。
+Web、API 与 Worker 连接真实 PostgreSQL、双 Redis 与对象存储，页面通过真实 API 读写数据。先按[环境变量样例](../../.env.example)准备 `.env`，再启动服务。
 
 ### 启动步骤
 
-将仓库根目录的 [环境变量样例](../../.env.example) 复制为 `.env`，设置 PostgreSQL URL、与浏览器访问地址一致的 `BETTER_AUTH_URL`，以及独立的 `ENCRYPTION_MASTER_KEY`、`BETTER_AUTH_SECRET` 和 `SETUP_TOKEN`。启动两个 Redis 实例，执行[迁移和种子](#drizzle-迁移规范)，再运行 `pnpm dev`。浏览器打开 `/setup`，手动输入本机配置的 `SETUP_TOKEN` 进行自检和创建管理员。本地可留空 `CADDY_ADMIN_URL`。
+将仓库根目录的 [环境变量样例](../../.env.example) 复制为 `.env`，设置 PostgreSQL URL、与浏览器访问地址一致的 `BETTER_AUTH_URL`，以及独立的 `ENCRYPTION_MASTER_KEY`、`BETTER_AUTH_SECRET` 和 `SETUP_TOKEN`。启动两个 Redis 实例，执行[迁移和种子](#drizzle-迁移规范)，再运行 `pnpm dev`，并在另一终端运行 `pnpm dev:api`。浏览器打开 `/setup`，手动输入本机配置的 `SETUP_TOKEN` 进行自检和创建管理员。本地可留空 `CADDY_ADMIN_URL`。
 
-平台回调与发布联调使用测试签名和模拟 Hub。API 的 `YouTubeSubscriptionService` 订阅循环只向 Hub 提交 HTTPS 回调地址，使用 HTTP 本地站点时不会申请订阅；Web 不再启动后台循环（`instrumentation.ts` 已删除）。
+平台回调与发布联调使用测试签名和模拟 Hub。API 的 `YouTubeSubscriptionService` 订阅循环只向 Hub 提交 HTTPS 回调地址，使用 HTTP 本地站点时不会申请订阅；API 同时启动 `AdminMonitorService` 告警扫描，Web 不再启动后台循环（`instrumentation.ts` 已删除）。
 
 SMTP 配置从 `system_settings` 的 `smtp` 域读取。`value_json` 存放 `enabled`、`host`、`port`、`from`、`username`，密码以 `{ "password": "…" }` 加密后存入 `secrets_encrypted`。配置完整时允许邮箱验证与找回密码。可在管理端写入 SMTP 配置，测试可使用 [隔离数据库和本地 SMTP 收件器](../verification/overview.md)。
 

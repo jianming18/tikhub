@@ -28,6 +28,9 @@ for unattended in true false; do
   for fixture in plain tty; do
     result=$(pull_image example/web 1)
     [[ "$result" == "example/web@$digest_fixture" ]] || fail "Wrong reference for $fixture"
+    result=$(pull_image example/api 3 2>"$stage/progress.log")
+    [[ "$result" == "example/api@$digest_fixture" ]] || fail "Wrong reference for $fixture"
+    grep -q '拉取完成 (3/3) example/api' "$stage/progress.log" || fail "Missing 3/3 progress for $fixture"
   done
   for fixture in missing malformed multiple failed; do
     if (pull_image example/web 1) >/dev/null 2>&1; then

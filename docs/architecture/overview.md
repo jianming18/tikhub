@@ -41,18 +41,18 @@
 - **批次 9（WebhooksModule）**：API 新增 WebhooksModule（`WebhooksController` 3 个 live 方法：`POST /api/webhooks/tiktok`、`GET/POST /api/webhooks/youtube/:callbackId`）及 `TikTokWebhookService`、`YouTubeCallbackService`、`YouTubeSubscriptionService`、`WebhookMonitorService`、`YouTubeAtomService`；复用 `RequestSamplesService`。保持原始 body 验签（TikTok 64KiB/±300s、YouTube 128KiB/Atom/高水位/recheck）、200 空体/204/`Cache-Control: no-store`、错误 envelope 与 `TIKTOK_WEBHOOK_MODE`/`YOUTUBE_WEBHOOK_MODE`；`YouTubeSubscriptionService` 由 API 启动（禁用/测试或模式 `off` 跳过，2s 后 60s 循环，行锁 reserve、PubSubHubbub、platform gate、4 并发）。`AdminMonitorService` 与 `YouTubeSubscriptionService` 均在读取 env 前检查禁用/测试守卫。Web 删除 `app/api` 最后 2 个 route、`instrumentation.ts`、`tiktok-webhook.ts`、`youtube/**`、`webhook-monitor.ts`、`platform-oauth.ts`、`platform-gate.ts`、`mailer.ts`、`policy-record.ts`、`http.ts`、`web-errors.ts` 及旧测试；`apps/web/src/server` 仅保留页面适配与 Web 集成测试辅助；`next.config.ts` 仅保留页面 headers 与 `/api` rewrite；`apps/web/package.json` 移除 `@tikhub/accounts`、`saxes`（`saxes` 移至 API）。
 - 代理配置：`experimental.proxyTimeout` 设为 `90_000` 毫秒；`experimental.proxyClientMaxBodySize` 设为 `20mb`，使 API 的 16mb 上限成为权威校验并返回 JSON 错误 envelope。
 - 工具链：Node 26.15.0、pnpm 12.29.0、TypeScript 6.0.3、NestJS 11.2.7、Express 5.2.1；Vitest 5.1.2 通过 `unplugin-swc` 仅对 `apps/api/**` 产出装饰器元数据。`biome.json` 对 `apps/api/**` 关闭 `useImportType`，避免构造注入元数据丢失。
-- 批次 0–9 不修改 `deploy/`、`.cnb.yml`、`.cnb/`；API 镜像、compose 服务与 CNB 构建在后续按确认方案接入。接入前生产 Compose 尚无 `api` 服务，批次 1–9 迁移的 `/api/*` 路由需要 API 服务运行。
+- 部署接入（最小变更路径）：`deploy/Dockerfile` 新增 `api` 目标，`deploy/production-layers.sh` 按 Web/Worker/API 三方分层，`deploy/docker-compose.yml` 新增 `api` 服务（共享 `setup_data` 卷，Web `depends_on` API healthy，Caddy 仍代理 `web:3000`），`deploy/install.sh` 拉取/校验三个镜像并记录 `apiImage`，`.cnb.yml` 发布 `web`/`worker`/`api` 镜像并在检查流水线构建 API；migrate/seed/令牌/状态检查仍使用 Web 容器。
 
 ### Temporal 执行层
 
 Worker 仅通过 Temporal 执行任务与周期维护，不保留其他执行引擎或回滚开关。
 
-- **唯一账本**：`task_outbox` 是任务状态机与唯一事实来源，Web 只写业务事务与 Outbox，不直接调用 Temporal；Temporal 负责投递、执行、超时、心跳、并发与可观测。
+- **唯一账本**：`task_outbox` 是任务状态机与唯一事实来源，API 写业务事务与 Outbox，不直接调用 Temporal；Web 仅页面 SSR 读取；Temporal 负责投递、执行、超时、心跳、并发与可观测。
 - **复用业务逻辑**：9 种 job handler 与 `claim` / `withLease` / `settle` / `failJob` / `recoverLeases` / `maintain` 原样复用；业务重试、退避、耗尽与 `manual_review` 规则仍由 `failJob` 单点决定。
 - **dispatcher-gated 定时发布**：Temporal dispatcher 只对 `status=queued AND dispatchAfter<=now() AND runAt<=now()` 的行启动 workflow（`workflowId = job:<jobId>:<deliveryId>`，`USE_EXISTING` + `ALLOW_DUPLICATE_FAILED_ONLY`）；改期/取消继续走现有数据库事务与 `deliveryId` 代次隔离，不引入 Web→Temporal 双写。
 - **周期维护**：Temporal Schedule `tikhub-maintenance` 每 15 秒触发 `maintenanceWorkflow`（overlap `SKIP`），执行 `maintain` 与 `sweepTourAssets`。
 - **结果不明不重发**：发布 mutation activity `maximumAttempts: 1`；超时、心跳失败、worker 崩溃或取消由 workflow 的 `reconcileJobActivity` 在租约到期后调用 `failJob(LEASE_EXPIRED)`，结果不明复用 `stopAmbiguousPublication` 转 `manual_review`。
-- **构建与部署**：`apps/worker` 构建生成 `dist/workflows.bundle.js`；`deploy/docker-compose.yml` 内置 `temporal`（`temporalio/server`）与一次性 `temporal-admin-tools` 服务，复用现有 PostgreSQL 的 `temporal` / `temporal_visibility` 数据库，仅内网访问、不启用 Elasticsearch、默认不启动 UI；`deploy/install.sh` 在启动 Temporal 前初始化 schema、健康后创建 namespace；`.cnb.yml` 不变。
+- **构建与部署**：`apps/worker` 构建生成 `dist/workflows.bundle.js`；`deploy/docker-compose.yml` 内置 `temporal`（`temporalio/server`）与一次性 `temporal-admin-tools` 服务，复用现有 PostgreSQL 的 `temporal` / `temporal_visibility` 数据库，仅内网访问、不启用 Elasticsearch、默认不启动 UI；`deploy/install.sh` 在启动 Temporal 前初始化 schema、健康后创建 namespace；`.cnb.yml` 发布 `web`/`worker`/`api` 三个镜像并在检查流水线构建 API。
 
 ## 2. 安全、限额与发布底线
 

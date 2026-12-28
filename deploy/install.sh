@@ -136,7 +136,7 @@ pull_image() {
   local image_repository="$1" step="$2" digest start=$SECONDS
   local image="$image_repository:$version"
   # Resolve the reference from the pull itself in case the tag moves during installation.
-  progress "正在拉取 ($step/2) $image"
+  progress "正在拉取 ($step/3) $image"
   if [[ "$unattended" == false ]] && script --version 2>/dev/null | grep -q 'util-linux'; then
     # Give Docker a terminal while recording the same pull. Keep curl | bash input isolated.
     SHELL=/bin/sh TIKHUB_PULL_IMAGE="$image" script -qec 'docker pull "$TIKHUB_PULL_IMAGE"' \
@@ -161,7 +161,7 @@ pull_image() {
     END { if (matches == 1) print digest }
   ' "$stage/pull.log") || return
   [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || fail "Image digest could not be resolved for $image."
-  progress "拉取完成 ($step/2) $image，耗时 $((SECONDS - start)) 秒"
+  progress "拉取完成 ($step/3) $image，耗时 $((SECONDS - start)) 秒"
   printf '%s@%s\n' "$image_repository" "$digest"
 }
 
@@ -220,6 +220,7 @@ main() {
   address=
   local_web_image=
   local_worker_image=
+  local_api_image=
   unattended=false
   stage=
   container=
@@ -232,9 +233,10 @@ main() {
       --address) address=${2:?Missing HTTP host or IP}; shift ;;
       --local-web-image) local_web_image=${2:?Missing Web image}; shift ;;
       --local-worker-image) local_worker_image=${2:?Missing Worker image}; shift ;;
+      --local-api-image) local_api_image=${2:?Missing API image}; shift ;;
       --non-interactive) unattended=true ;;
       --help)
-        printf '%s\n' 'Usage: install.sh [--version TAG] [--directory PATH] [--address HOST] [--non-interactive] [--local-web-image IMAGE --local-worker-image IMAGE]'
+        printf '%s\n' 'Usage: install.sh [--version TAG] [--directory PATH] [--address HOST] [--non-interactive] [--local-web-image IMAGE --local-worker-image IMAGE --local-api-image IMAGE]'
         exit ;;
       *) fail "Unknown option: $1" ;;
     esac
@@ -243,8 +245,8 @@ main() {
   tag_pattern='^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$'
   export LC_ALL=C
   [[ "$version" =~ $tag_pattern ]] || fail "Version must be a valid Docker tag."
-  if [[ -n "$local_web_image" || -n "$local_worker_image" ]]; then
-    [[ -n "$local_web_image" && -n "$local_worker_image" ]] || fail "Provide both local images."
+  if [[ -n "$local_web_image" || -n "$local_worker_image" || -n "$local_api_image" ]]; then
+    [[ -n "$local_web_image" && -n "$local_worker_image" && -n "$local_api_image" ]] || fail "Provide all three local images."
     [[ "$version" == latest ]] || fail "Use --version only when installing from the registry."
   fi
   [[ "$unattended" == true || -t 2 ]] || unattended=true
@@ -261,8 +263,9 @@ main() {
     configure_downloads
     web_image=$(pull_image "$repository/web" 1)
     worker_image=$(pull_image "$repository/worker" 2)
+    api_image=$(pull_image "$repository/api" 3)
     progress "正在校验镜像来源和版本"
-    for image in "$web_image" "$worker_image"; do
+    for image in "$web_image" "$worker_image" "$api_image"; do
       image_source=$(docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.source"}}' "$image")
       [[ "$image_source" == "$source_url" ]] || fail "Unexpected image source for $image."
     done
@@ -274,11 +277,13 @@ main() {
   else
     web_image=$(docker image inspect -f '{{.Id}}' "$local_web_image")
     worker_image=$(docker image inspect -f '{{.Id}}' "$local_worker_image")
+    api_image=$(docker image inspect -f '{{.Id}}' "$local_api_image")
     revision=$(image_revision "$web_image")
     image_source=local
   fi
   worker_revision=$(image_revision "$worker_image")
-  [[ "$worker_revision" == "$revision" ]] || fail "Web and Worker image revisions differ."
+  api_revision=$(image_revision "$api_image")
+  [[ "$worker_revision" == "$revision" && "$api_revision" == "$revision" ]] || fail "Web, Worker and API image revisions differ."
   [[ "$revision" =~ ^[0-9a-f]{40}$ ]] || revision=local
 
   progress "正在提取部署文件"
@@ -308,6 +313,7 @@ main() {
     cat > "$stage/env" <<ENV
 TIKHUB_WEB_IMAGE=$web_image
 TIKHUB_WORKER_IMAGE=$worker_image
+TIKHUB_API_IMAGE=$api_image
 REDIS_CORE_PASSWORD=$(openssl rand -hex 32)
 REDIS_CACHE_PASSWORD=$(openssl rand -hex 32)
 POSTGRES_USER=tikhub
@@ -326,9 +332,9 @@ WORKER_CLEANUP_CONCURRENCY=3
 WORKER_MEDIA_CONCURRENCY=1
 ENV
   else
-    awk -v web="$web_image" -v worker="$worker_image" '
-      !/^(TIKHUB_(WEB|WORKER)_IMAGE|SETUP_TOKEN)=/ {print}
-      END {print "TIKHUB_WEB_IMAGE=" web; print "TIKHUB_WORKER_IMAGE=" worker}
+    awk -v web="$web_image" -v worker="$worker_image" -v api="$api_image" '
+      !/^(TIKHUB_(WEB|WORKER|API)_IMAGE|SETUP_TOKEN)=/ {print}
+      END {print "TIKHUB_WEB_IMAGE=" web; print "TIKHUB_WORKER_IMAGE=" worker; print "TIKHUB_API_IMAGE=" api}
     ' "$env_file" > "$stage/env"
   fi
 
@@ -342,8 +348,8 @@ ENV
   compose=(docker compose --env-file "$env_file" -f docker-compose.yml)
   progress "正在等待 PostgreSQL 和 Redis 就绪"
   "${compose[@]}" up -d --wait postgres redis-core redis-cache
-  progress "正在停止 Web 和 Worker 并执行数据库迁移"
-  "${compose[@]}" stop web worker
+  progress "正在停止 Web、Worker 和 API 并执行数据库迁移"
+  "${compose[@]}" stop web worker api
   "${compose[@]}" run --rm -T --no-deps web node /app/packages/db/dist/migrate.js </dev/null
   progress "正在写入基础数据"
   "${compose[@]}" run --rm -T --no-deps web node /app/packages/db/dist/seed.js </dev/null
@@ -355,8 +361,8 @@ ENV
   ensure_temporal_namespace
   progress "正在启动全部服务并等待健康检查通过"
   "${compose[@]}" up -d --wait
-  printf '{"revision":"%s","webImage":"%s","workerImage":"%s","source":"%s"}\n' \
-    "$revision" "$web_image" "$worker_image" "$image_source" > deployment.json
+  printf '{"revision":"%s","webImage":"%s","workerImage":"%s","apiImage":"%s","source":"%s"}\n' \
+    "$revision" "$web_image" "$worker_image" "$api_image" "$image_source" > deployment.json
 
   progress "正在检查网站初始化状态"
   state=$("${compose[@]}" exec -T web node -e 'fetch("http://127.0.0.1:3000/api/setup/status").then(r=>r.json()).then(r=>{if(!r.ok)process.exit(1);console.log(String(r.data.initialized))})' </dev/null)

@@ -22,6 +22,8 @@ main:
           script: pnpm --filter "./packages/*" run build
         - name: 构建 Web 应用
           script: pnpm --filter @tikhub/web build
+        - name: 构建 API 应用
+          script: pnpm --filter @tikhub/api build
         - name: 单元测试
           script: pnpm test
         - name: 未使用代码
@@ -34,7 +36,7 @@ main:
       lock:
         wait: true
       stages:
-        - name: 构建并推送 Web 和 Worker
+        - name: 构建并推送 Web、Worker 和 API
           script: |
             set -eu
             export LC_ALL=C
@@ -63,7 +65,7 @@ main:
               exit 1
             fi
 
-            for target in web worker; do
+            for target in web worker api; do
               docker build -f deploy/Dockerfile --target "$target" \
                 --build-arg "REVISION=$CNB_COMMIT" -t "$repository/$target:$CNB_COMMIT" .
             done
@@ -78,7 +80,7 @@ main:
             fi
 
             for tag in "$@"; do
-              for target in web worker; do
+              for target in web worker api; do
                 image="$repository/$target"
                 if [ "$tag" != "$CNB_COMMIT" ]; then
                   docker tag "$image:$CNB_COMMIT" "$image:$tag"

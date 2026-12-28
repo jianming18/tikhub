@@ -2,7 +2,7 @@ branch:
   - reg: ^main$
     buttons:
       - name: 构建并发布生产镜像
-        description: "手动构建并推送 Tikhub Web 与 Worker 镜像（标签：${RELEASE_TAG}）"
+        description: "手动构建并推送 Tikhub Web、Worker 与 API 镜像（标签：${RELEASE_TAG}）"
         event: web_trigger_release
         isDefault: true
         inputs:
