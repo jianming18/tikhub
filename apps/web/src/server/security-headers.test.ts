@@ -1,5 +1,5 @@
+import { domainConfig } from "@tikhub/shared/server";
 import { describe, expect, it } from "vitest";
-import { domainConfig } from "./caddy";
 import { pagePolicies, securityHeaders } from "./security-headers.mjs";
 
 describe("response security policies", () => {

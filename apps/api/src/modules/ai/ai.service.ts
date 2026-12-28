@@ -44,4 +44,18 @@ export class AiService {
   ) {
     return this.runtime.requestText(config, systemPrompt, userPrompt);
   }
+
+  fetchAiModels(
+    config: Parameters<ReturnType<typeof createAiRuntime>["fetchAiModels"]>[0],
+  ) {
+    return this.runtime.fetchAiModels(config);
+  }
+
+  testAiConnection(
+    config: Parameters<
+      ReturnType<typeof createAiRuntime>["testAiConnection"]
+    >[0],
+  ) {
+    return this.runtime.testAiConnection(config);
+  }
 }

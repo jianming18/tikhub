@@ -8,6 +8,7 @@ import {
   readSiteAvailability,
   systemSettings,
   users,
+  writeSiteAvailability,
 } from "@tikhub/db";
 import { activeSiteStatus, ERROR_CODES, userRoleSchema } from "@tikhub/shared";
 import { hashPassword } from "better-auth/crypto";
@@ -19,9 +20,8 @@ import { data, error } from "./test-responses";
 
 const origin = process.env.TIKHUB_SITE_TEST_ORIGIN;
 const databaseUrl = process.env.TIKHUB_SITE_TEST_DATABASE_URL;
-const settingsPath = "/api/admin/settings/site_availability";
 const message = { zh: "数据库升级" };
-const announcement = { enabled: true, level: "notice", message };
+const announcement = { enabled: true, level: "notice" as const, message };
 
 describe.runIf(Boolean(origin && databaseUrl))(
   "site availability and Better Auth sessions against PostgreSQL",
@@ -32,31 +32,8 @@ describe.runIf(Boolean(origin && databaseUrl))(
     const ids = {
       admin: randomUUID(),
       member: randomUUID(),
-      other: randomUUID(),
     };
-    const cookie = { admin: "", member: "", other: "" };
-
-    function request(
-      path: string,
-      method = "GET",
-      session = "",
-      payload?: unknown,
-      agent?: string,
-    ) {
-      return fetch(new URL(path, origin), {
-        method,
-        redirect: "manual",
-        headers: {
-          origin: origin ?? "",
-          cookie: session,
-          ...(agent ? { "user-agent": agent } : {}),
-          ...(payload === undefined
-            ? {}
-            : { "content-type": "application/json" }),
-        },
-        body: payload === undefined ? undefined : JSON.stringify(payload),
-      });
-    }
+    const cookie = { admin: "", member: "" };
 
     async function signIn(id: string, agent?: string) {
       return testAuth.signIn(`${id}@example.test`, password, agent);
@@ -72,8 +49,9 @@ describe.runIf(Boolean(origin && databaseUrl))(
         .select()
         .from(quotaTiers)
         .where(eq(quotaTiers.isDefault, true));
+      if (!tier) throw new Error("Missing default quota tier");
       const hash = await hashPassword(password);
-      for (const key of ["admin", "member", "other"] as const) {
+      for (const key of ["admin", "member"] as const) {
         const id = ids[key];
         await db.insert(users).values({
           ...currentPolicyRecord(),
@@ -113,85 +91,19 @@ describe.runIf(Boolean(origin && databaseUrl))(
       await db.$client.end();
     });
 
-    it("enforces roles, calculates announcement windows and audits only actual changes", async () => {
-      const payload = {
-        announcement,
-        expectedUpdatedAt: null as string | null,
-      };
-      expect(activeSiteStatus(await readSiteAvailability(db))).toEqual({
-        announcement: null,
-      });
-      await error(
-        await request(settingsPath, "PUT", "", payload),
-        401,
-        ERROR_CODES.UNAUTHORIZED,
-      );
-      await error(
-        await request(settingsPath, "PUT", cookie.member, payload),
-        403,
-        ERROR_CODES.FORBIDDEN,
-      );
-      await error(
-        await request(settingsPath, "PUT", cookie.admin, {
-          ...payload,
-          announcement: { ...announcement, message: { zh: " " } },
-        }),
-        400,
-        ERROR_CODES.VALIDATION_ERROR,
-      );
-      const future = new Date(Date.now() + 60_000).toISOString();
-      const first = await data(
-        await request(settingsPath, "PUT", cookie.admin, {
-          ...payload,
-          announcement: { ...announcement, startsAt: future },
-        }),
-      );
-      expect(first.site_availability.announcement.version).toBe(1);
-      expect(
-        activeSiteStatus(await readSiteAvailability(db)).announcement,
-      ).toBeNull();
-      await error(
-        await request(settingsPath, "PUT", cookie.admin, payload),
-        409,
-        ERROR_CODES.SITE_SETTINGS_CONFLICT,
-      );
-      payload.expectedUpdatedAt = first.site_availability.updatedAt;
-      const second = await data(
-        await request(settingsPath, "PUT", cookie.admin, payload),
-      );
-      expect(
-        activeSiteStatus(await readSiteAvailability(db)).announcement,
-      ).toMatchObject({ version: 2, message });
-      payload.expectedUpdatedAt = second.site_availability.updatedAt;
-      const repeat = await data(
-        await request(settingsPath, "PUT", cookie.admin, payload),
-      );
-      expect(repeat.site_availability).toEqual(second.site_availability);
-      const audits = await db
-        .select()
-        .from(adminAuditLogs)
-        .where(eq(adminAuditLogs.targetId, "site_availability"));
-      expect(audits).toHaveLength(2);
-      expect(audits).toContainEqual(
-        expect.objectContaining({
-          actionType: "update_site_settings",
-          targetType: "setting",
-          actorUserId: ids.admin,
-          changeSummary: {
-            changedFields: ["announcement.startsAt"],
-            announcementEnabled: true,
-            level: "notice",
-            version: 2,
-          },
-        }),
-      );
-      expect(JSON.stringify(audits)).not.toContain(message.zh);
-      expect(JSON.stringify(audits)).not.toContain(future);
-    });
-
     it("allows session lifecycle with an active announcement", async () => {
+      await writeSiteAvailability(
+        {
+          announcement: { ...announcement, startsAt: null, endsAt: null },
+          expectedUpdatedAt: null,
+        },
+        ids.admin,
+        db,
+      );
+      expect(
+        activeSiteStatus(await readSiteAvailability(db)).announcement,
+      ).toMatchObject({ version: 1, message });
       const ordinary = await signIn(ids.member);
-      await data(await request("/api/admin/health", "GET", cookie.admin));
       expect(await isInitialized(db)).toBe(true);
       await data(await testAuth.getSession(ordinary));
       await data(await testAuth.signOut(ordinary));

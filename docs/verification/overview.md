@@ -56,19 +56,19 @@ pnpm --filter @tikhub/api typecheck
 ## 4. 批次 1 验收记录（AuthModule：8 个 live 方法）
 
 - **迁移范围**：`GET/POST /api/auth/[...all]`（展开为 `config`、`get-session`、`reset-password/:token`、`verify-email`、`sign-up/email`、`sign-in/email`、`request-password-reset`、`reset-password`、`sign-out` 9 个显式子路由）、`GET /api/setup/status`、`GET /api/setup/preflight`、`POST /api/setup/admin`、`GET /api/site/status`、`GET /api/tour/:id`、`POST /api/client-errors`；`POST /api/setup/mock-state` 不移植（404）。
-- **API 集成测试**：`apps/api/src/modules/auth/auth.integration.test.ts` 在进程内启动 Nest 应用，覆盖初装令牌/事务/并发/清理、注册/登录/退出/验证/重置密码、SMTP 收件器、限流 429、站点公告 `no-store`、client-errors 204/400/403/415、tour 200/206/416/HEAD/CSP、cookie 属性、`Referrer-Policy: no-referrer`、`Cache-Control`，以及 `/`、`/privacy`、`/terms`、`/setup`、`/overview`、`/admin` 页面重定向与登录态。
+- **API 集成测试**：`apps/api/src/modules/auth/auth.integration.test.ts` 在进程内启动 Nest 应用，覆盖初装令牌/事务/并发/清理、注册/登录/退出/验证/重置密码、SMTP 收件器、限流 429、站点公告 `no-store`、client-errors、tour 200/206/416/HEAD/CSP、cookie 属性、`Referrer-Policy`、`Cache-Control`，以及 `/`、`/privacy`、`/terms`、`/setup`、`/overview`、`/admin` 页面重定向与登录态。
 - **单元测试**：`AccessGuard`（user/admin/scope=all/待同意/Origin 顺序）、`RateLimitService`、`ClientErrorsService`（含 503）、`WebResponseAdapter`/`ApiExceptionFilter`/`ApiResponseInterceptor`（`apps/api/src/app.test.ts`）、`packages/auth` 的 setup/setup-token、`packages/storage` 的 `tourRange`/`deliverTourFile`。
-- **Web 集成测试**：`auth.integration.test.ts` 迁入 `apps/api`；`site-availability`、`business`、`insights`、`personal-settings`、`admin` 通过 `apps/web/src/server/test-auth.ts` 直接调用共享 `@tikhub/auth` 运行时完成登录/会话操作，避免多套件共用单一 API 进程时串库；`admin/logs.integration.test.ts` 改为直接写入 `web_errors`。
+- **Web 集成测试**：`auth.integration.test.ts` 迁入 `apps/api`；`site-availability`、`business`、`insights`、`personal-settings`、`admin` 通过 `test-auth.ts` 直接调用共享 `@tikhub/auth` 运行时完成登录/会话操作，避免多套件共用单一 API 进程时串库。
 - **Temporal 集成**：25 个用例通过；修正测试夹具 `publish_records.quota_utc_date` 与 `scheduled_at` 的 UTC 日期一致性（跨 UTC 午夜时未来排期会触发 `publish_records_quota_utc_date_check`）。
 - **代理验证**：以 `API_INTERNAL_URL=http://127.0.0.1:3001` 构建 Web，API 3001 + Web 3101 验证 `/api/setup/status`、`/api/auth/config`、`/api/site/status`、`/api/client-errors`、`/api/tour/:id`（Range/HEAD/CSP）、`Set-Cookie`、`Referrer-Policy` 与 `Cache-Control` 经 Next `fallback` rewrite 原样透传。
 - **浏览器实测**：1920×1080 简体中文真实模式，`/setup` 创建管理员 → 登录 → 退出 → 忘记密码页 → 公开页 `/`、`/privacy`、`/terms` → 六个业务页（`/overview`、`/accounts`、`/publish`、`/media`、`/calendar`、`/settings`）与 `/admin` 控制台；控制台无新增错误（仅保留基线已知的 `Overview.unlimited` 缺失 key）。
-- **已知差异/未验边界**：方法不匹配仍为 404；`deploy/`、`.cnb.yml`、`.cnb/` 未修改，生产 Compose 尚无 `api` 服务；真实 R2/SMTP/TikTok/YouTube/OpenAI 未联调，tour 使用本地 S3 替身，client-errors 503 由单元测试覆盖。
+- **已知差异/未验边界**：方法不匹配仍为 404；`deploy/`、`.cnb.yml`、`.cnb/` 未修改，生产 Compose 无 `api` 服务；真实 R2/SMTP/TikTok/YouTube/OpenAI 未联调，tour 使用本地 S3 替身。
 
 ## 5. 批次 2 验收记录（AccountsModule：14 个 live 方法）
 
 - **迁移范围**：`GET /api/accounts`、`GET /api/accounts/groups`、`POST /api/accounts/groups`、`GET/PATCH/DELETE /api/accounts/groups/:id`、`GET /api/accounts/:id/details`、`PATCH /api/accounts/:id/profile`、`PATCH/DELETE /api/accounts/:id`、`POST /api/accounts/:id/sync`、`GET /api/accounts/:id/creator-info`、`GET /api/accounts/oauth/:platform/start`、`GET /api/accounts/oauth/:platform/callback`；`POST /api/accounts/oauth/:platform/start` 不移植（404）。
-- **API 集成测试**：`apps/api/src/modules/accounts/accounts.integration.test.ts` 在进程内启动 Nest 应用并使用 `TIKHUB_OAUTH_TEST_DATABASE_URL`，覆盖鉴权/管理员 `scope=all`/待同意政策/Origin 校验、账号列表与流量/搜索/分组过滤、分组分页与重名、资料编辑与暂停/恢复及管理员审计、详情与发布摘要、同步冷却与状态校验、解绑清理/YouTube 撤权/管理员审计、creator-info 刷新与错误映射、OAuth start 303/JSON/名额/配置缺失、YouTube 与 TikTok 回调成功/失败/撤权待处理/名额上限/重连；平台端点使用本地 fetch 替身，断言响应 schema、`Cache-Control`、`Referrer-Policy`、`Set-Cookie` 属性、303 Location 与错误 envelope。
-- **Web 集成测试**：`business`、`governance`、`insights`、`youtube-revocation` 与 `auth` 集成测试移除对旧 Web 账号/OAuth 路由的依赖，账号与 OAuth 断言迁入 API 集成测试；`auth.integration.test.ts` 的账号相关请求改为直连 API。
+- **API 集成测试**：`apps/api/src/modules/accounts/accounts.integration.test.ts` 在进程内启动 Nest 应用并使用 `TIKHUB_OAUTH_TEST_DATABASE_URL`，覆盖鉴权/管理员 `scope=all`/待同意政策/Origin、账号列表与流量/搜索/分组过滤、分组分页与重名、资料编辑与暂停/恢复及审计、详情与发布摘要、同步冷却与状态校验、解绑清理/YouTube 撤权、creator-info 刷新与错误映射、OAuth start 303/JSON/名额/配置缺失、YouTube 与 TikTok 回调成功/失败/撤权待处理/名额上限/重连；平台端点使用本地 fetch 替身，断言 schema、`Cache-Control`、`Referrer-Policy`、`Set-Cookie`、303 Location 与错误 envelope。
+- **Web 集成测试**：`business`、`governance`、`insights`、`youtube-revocation` 与 `auth` 移除对旧 Web 账号/OAuth 路由的依赖，账号与 OAuth 断言迁入 API 集成测试。
 - **代理验证**：以 `API_INTERNAL_URL=http://127.0.0.1:3001` 构建 Web，Web 3101 + API 3001 对比代理与直连的状态码、响应头、`Set-Cookie`、303 Location、错误 envelope 与同步冷却 429；Next 代理仅额外追加 `Vary: Accept-Encoding`，`Set-Cookie` 与安全头原样透传。
 - **浏览器实测**：1920×1080 简体中文真实模式，`/setup` 创建管理员 → `/accounts` 卡片/列表视图、详情抽屉、资料编辑、暂停/恢复、同步、分组 CRUD、OAuth YouTube 跳转、OAuth TikTok 配置缺失 400、解绑临时账号；0 控制台错误、0 页面错误、0 失败请求、0 非预期 4xx/5xx（OAuth 配置缺失的预期 400 单独记录；Next 预取 RSC 的 `ERR_ABORTED` 单独计数）。
 - **已知差异/未验边界**：mock-only `POST` 返回 404；方法不匹配仍为 404 而非 405；OAuth start 失败时账号页不显示可见错误文案（基线 `BusinessError` 对无 `title`/`retry` 的非 `UNAUTHORIZED` 错误返回空，本次未改前端交互，仅验证 400 响应与不跳转）；真实 R2 与真实 TikTok/YouTube OAuth 未联调（使用本地 fetch 替身）；`deploy/`、`.cnb.yml`、`.cnb/` 未修改。
@@ -78,27 +78,27 @@ pnpm --filter @tikhub/api typecheck
 - **迁移范围**：`GET/POST /api/media*` 与 `/api/publish/covers/*` 共 27 个 live 方法（素材列表/详情/检查、直传与 multipart 上传、重试/完成/取消/预览、缩略图批量签名、文件夹与标签 CRUD、组织/批量移动/批量标签/批量删除、封面预签名/完成）；mock-only 的 `PUT /api/media/:id/thumbnail` 不移植（404）。
 - **API 集成测试**：`apps/api/src/modules/media/media.integration.test.ts` 使用 `TIKHUB_UPLOAD_TEST_DATABASE_URL`（11 个场景，覆盖 27 方法、mock-only 404、契约/审计/配额/封面/清理）；`storage.integration.test.ts` 使用 `TIKHUB_STORAGE_TEST_DATABASE_URL`（19 个场景，覆盖存储池与 multipart 故障）；单元测试 `media-thumbnail.test.ts`、`video-container.test.ts`、`media-bulk-delete.test.ts`。
 - **Web 集成测试**：`business`、`governance`、`publish-targets`、`site-availability`、`web-errors` 移除已迁移媒体 route 的断言/调用，媒体断言迁入 API 集成测试；`governance.integration.test.ts` 保留 publication history 的 `blocked` 媒体行与 owner 范围断言。
-- **代理验证**：Web 3101 → API 3001 共 25 项通过（`proxy-verify.json`），覆盖错误 envelope、文件夹/标签 CRUD、presign/complete、缩略图签名、17MB/21MB body 边界与登录限流。
-- **浏览器实测**：1920×1080 简体中文真实模式，`/media` 空态、上传、搜索、网格/列表、详情、删除、批量删除与 `/publish` 上传/选择已有素材共 9 步通过；0 非预期控制台错误、0 页面错误、0 失败请求（Next 预取 `ERR_ABORTED` 单独计数）。
+- **代理验证**：Web 3101 → API 3001 共 25 项通过（`proxy-verify.json`），覆盖错误 envelope、文件夹/标签 CRUD、presign/complete、缩略图签名、body 边界与登录限流。
+- **浏览器实测**：1920×1080 简体中文真实模式，`/media` 空态、上传、搜索、网格/列表、详情、删除、批量删除与 `/publish` 上传/选择已有素材共 9 步通过；0 非预期控制台/页面错误、0 失败请求（Next 预取 `ERR_ABORTED` 单独计数）。
 - **已知差异/未验边界**：mock-only `PUT /api/media/:id/thumbnail` 返回 404；方法不匹配仍为 404 而非 405；≥16MiB multipart 续传、重试上传、文件夹/标签/组织/批量移动/批量标签、自定义封面独立端点无前端入口或未在浏览器触发，由 API 集成与代理验证覆盖；真实 R2 未联调（使用本地 S3 fixture）；`deploy/`、`.cnb.yml`、`.cnb/` 未修改。
 
 ## 7. 批次 4 验收记录（PublishModule：8 个 live 方法）
 
 - **迁移范围**：`GET/POST /api/publish`、`GET/PATCH /api/publish/:id`、`POST /api/publish/:id/cancel`、`POST /api/publish/:id/retry`、`GET /api/publish/calendar`、`GET /api/publish/export` 共 8 个 live 方法；`GET /api/publish/export` 保持管理员 `scope=all` 升级、CSV BOM/CRLF、5 次/60 秒限流与 `Retry-After`，`scope=all` 参数仍按旧 `publishExportQuerySchema` strict 校验返回 400（与旧 route 一致）。
-- **API 集成测试**：`apps/api/src/modules/publish/publish.integration.test.ts` 使用 `TIKHUB_PUBLISH_TEST_DATABASE_URL`（24 个场景，含 `history-cases.ts`、`publish-creator-cases.ts`），覆盖鉴权/管理员 `scope=all`/待同意政策/Origin 校验、列表/详情/提交/改期/编辑/取消/重试、日历筛选与分页、导出 CSV 与限流、配额/状态机/错误 envelope；单元测试 `publish-scheduling.test.ts`、`publish-target-validation.test.ts`。
+- **API 集成测试**：`apps/api/src/modules/publish/publish.integration.test.ts` 使用 `TIKHUB_PUBLISH_TEST_DATABASE_URL`（24 个场景，含 `history-cases.ts`、`publish-creator-cases.ts`），覆盖鉴权/管理员 `scope=all`/待同意政策/Origin、列表/详情/提交/改期/编辑/取消/重试、日历筛选与分页、导出 CSV 与限流、配额/状态机/错误 envelope；单元测试 `publish-scheduling.test.ts`、`publish-target-validation.test.ts`。
 - **Web 集成测试**：`business`、`governance`、`insights` 移除已迁移发布 route 的断言/调用，发布断言迁入 API 集成测试；`insights.integration.test.ts` 导出测试改为 `videos` + `weekly` 两报告（6 请求 5 成功 + 1 次 429，61 秒后重试 200）。
-- **契约对照**：删除旧 route 前以临时契约测试逐项对比旧 Web route 与 API 的 8 个方法、错误 envelope（401/403/400/404/409）与导出限流（5×200 + 429），证据 `~/.capy/artifacts/captain-captain/logs/batch4-browser/contract-comparison.json`；JSON `Content-Type` 归一化（旧 `application/json` vs API `application/json; charset=utf-8`），CSV 头/BOM/字节完全一致。
+- **契约对照**：删除旧 route 前对比旧 Web route 与 API 的 8 个方法、错误 envelope 与导出限流（5×200 + 429），证据 `~/.capy/artifacts/captain-captain/logs/batch4-browser/contract-comparison.json`；JSON `Content-Type` 归一化，CSV 头/BOM/字节一致。
 - **代理验证**：Web 3101 → API 3001 共 13 项通过（`proxy-verify.json`），覆盖 401/400/403/404 错误 envelope、list/get/calendar、导出 CSV（200，BOM/头/字节一致）、导出限流（代理/直连均 5×200 + 429，429 头/体一致）与 submit/reschedule/cancel/retry 写操作（独立资源或归一化 batchId/id/时间戳，全部 200 且直连 GET 校验）。
-- **浏览器实测**：1920×1080 简体中文真实模式，7 步通过：登录 → `/publish` 提交排期（2026-12-29 14:30 Asia/Shanghai，POST 200 `queued`）→ `/media?file=batch4-media-publish` 发布历史显示新记录 → `/media?file=batch4-media-history` 发布历史分页 3→1 → `/calendar` 分页 page=1/page=2（109 条可见）与账号 B 筛选（2 条）→ 取消排期（POST cancel 200，剩 1 条）→ 账号 A 筛选（107 条）改期 18:00→19:30（PATCH 200 version 2，`scheduledAt` 2026-12-30T11:30:00.000Z）。0 控制台错误、0 页面错误、0 真实失败请求、0 非预期 4xx/5xx；26 个 Next 预取/导航 `ERR_ABORTED` 单独记录。基线 UI 无重试入口，重试由 API 集成与代理验证覆盖。
+- **浏览器实测**：1920×1080 简体中文真实模式，7 步通过：登录 → `/publish` 提交排期 → `/media` 发布历史显示新记录与分页 3→1 → `/calendar` 分页与账号筛选 → 取消排期 → 改期（PATCH 200 version 2）。0 控制台/页面错误、0 真实失败请求、0 非预期 4xx/5xx；26 个 Next 预取/导航 `ERR_ABORTED` 单独记录。基线 UI 无重试入口，重试由 API 集成与代理验证覆盖。
 - **已知差异/未验边界**：JSON `Content-Type` 字符集差异；方法不匹配仍为 404；真实 R2 与平台发布联调未做（本地 S3 fixture 与平台 fetch 替身）；`/publish` 编辑已有记录与重试 UI 基线无入口；`deploy/`、`.cnb.yml`、`.cnb/` 未修改。
 
 ## 8. 批次 5 验收记录（OverviewModule：8 个 live 方法）
 
 - **迁移范围**：`/api/overview`、`/accounts`、`/trends`、`/videos`、`/videos/export`、`/weekly-report`、`/weekly-report/export`、`/videos/:socialAccountId/:platformVideoId`；`accounts` 管理员专属，其余保持 `scope=all` 管理员升级；缓存键/TTL（180s/60s）/owner 失效与导出 5 次/60 秒限流、`Retry-After`、CSV BOM/CRLF 不变。
-- **测试**：API `overview.integration.test.ts` 21 个场景 + 单元测试 10 个；`reports/csv.test.ts` 5 个迁至 `packages/shared/src/server/reports/csv.test.ts`。Web `insights` 保留管理端 5 个用例；`business` 移除总览断言；`site-availability` 移除 `/api/overview` 调用与同步断言；`admin/ops/logs/export` 改用共享 CSV 限制。
+- **测试**：API `overview.integration.test.ts` 21 个场景 + 单元测试 10 个；`reports/csv.test.ts` 5 个迁至 `packages/shared/src/server/reports/csv.test.ts`。Web `insights` 保留管理端 5 个用例；`business`/`site-availability` 移除总览断言。
 - **契约对照**：删除旧 route 前对比旧 Web route（3104）与 API（3001）37 个用例全部一致；证据 `contract-comparison.json`。
 - **代理验证**：Web 3101 → API 3001 共 36 个用例 + 限流全部通过（`proxy-verify.json`）；JSON 按语义比较，缓存未命中/命中对象键顺序不同。
-- **浏览器实测**：1920×1080 简体中文真实模式，成员与管理员经 `/login` 登录，覆盖 `/overview` 与 `/overview?view=analytics`；管理员验证「全站账号」与 `scope=all`。0 非预期控制台/页面错误、0 失败请求、0 非预期 4xx/5xx；Next 预取 `ERR_ABORTED` 成员 12/管理员 14 单独记录；证据 `browser-test.json`。
+- **浏览器实测**：1920×1080 简体中文真实模式，成员与管理员经 `/login` 登录，覆盖 `/overview` 与 `/overview?view=analytics`；管理员验证「全站账号」与 `scope=all`。0 非预期控制台/页面错误、0 失败请求、0 非预期 4xx/5xx；Next 预取 `ERR_ABORTED` 单独记录；证据 `browser-test.json`。
 - **已知差异/未验边界**：JSON `Content-Type` 字符集差异；方法不匹配仍为 404；缓存未命中/命中 JSON 键顺序不同；真实 R2 与平台同步/发布未联调（本地 fixture）；`deploy/`、`.cnb.yml`、`.cnb/` 未修改。
 
 ## 9. 批次 6 验收记录（SettingsModule：5 个 live 方法）
@@ -109,7 +109,13 @@ pnpm --filter @tikhub/api typecheck
 
 - 验收见[批次 7 验收记录](batch7.md)。
 
-## 11. 验收边界
+## 11. 批次 8 验收记录（AdminModule：34 个 live 方法）
+
+- 迁移范围：`/api/admin/health`、`overview`、`ops/*`、`settings*`、`storage-nodes*`、`users*`、`quota-tiers*`、`tour*` 共 34 个 live 方法；mock-only `PUT /api/admin/tour/:id` 不移植（404）；旧 route 无 `GET /api/admin/ops/alerts/subscriptions/:alertType`。
+- 测试：API 单测 13 文件/44 用例；API 集成 `admin.integration.test.ts` 37 + `admin-logs.integration.test.ts` 3；Web `governance`/`site-availability`/`webhook` 各 1；全量集成 133 文件/705 用例通过。
+- 代理验证 42/42（34 方法、tour 200/206/416/HEAD/404、401/403/400、CSV、429 + `Retry-After`）；浏览器实测 10/10（1920×1080 简体中文，6 张截图）；证据 `~/.capy/artifacts/captain-captain/logs/batch8-browser/`。见[批次 8 验收记录](batch8.md)。
+
+## 12. 验收边界
 
 - 单元测试与集成测试中的故障模拟不等价于生产验收。
 - **真实外部服务必须单独验收**：TikTok / YouTube OAuth 与发布权限、公网 Webhook 回调、Cloudflare R2 真实配额与分片上传、OpenAI 兼容接口、SMTP 发信、ffprobe/FFmpeg 生产镜像与大视频峰值内存。

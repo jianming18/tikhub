@@ -1,4 +1,8 @@
 export {
+  compatibleCors,
+  inspectBucket,
+} from "./preflight.js";
+export {
   createStorageRuntime,
   downloadUrlSeconds,
   invalidUpload,

@@ -279,9 +279,6 @@ importers:
 
   apps/web:
     dependencies:
-      '@aws-sdk/client-s3':
-        specifier: 3.1189.0
-        version: 3.1189.0
       '@hookform/resolvers':
         specifier: 7.0.25
         version: 7.0.25(@standard-schema/spec@1.1.0)(ajv-formats@3.0.1(ajv@8.21.0))(ajv@8.21.0)(react-hook-form@7.94.0(@types/react@19.3.3)(react@19.3.1))(zod@4.6.7)
@@ -327,9 +324,6 @@ importers:
       '@tikhub/accounts':
         specifier: workspace:0.0.0
         version: link:../../packages/accounts
-      '@tikhub/ai':
-        specifier: workspace:0.0.0
-        version: link:../../packages/ai
       '@tikhub/auth':
         specifier: workspace:0.0.0
         version: link:../../packages/auth
@@ -342,9 +336,6 @@ importers:
       '@tikhub/shared':
         specifier: workspace:0.0.0
         version: link:../../packages/shared
-      '@tikhub/storage':
-        specifier: workspace:0.0.0
-        version: link:../../packages/storage
       better-auth:
         specifier: 1.7.30
         version: 1.7.30(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@types/pg@8.23.1)(kysely@0.29.9)(pg@8.23.1))(next@16.5.1(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2(@types/node@26.6.12)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1)))

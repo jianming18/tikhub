@@ -19,7 +19,7 @@ export async function getSessionUser(
   return session?.user ?? null;
 }
 
-export async function requireUser(
+async function requireUser(
   requestHeaders?: Headers,
   options?: { authorize: Authorize },
 ) {

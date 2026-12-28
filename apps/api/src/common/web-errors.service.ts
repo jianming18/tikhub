@@ -35,5 +35,18 @@ export class WebErrorsService {
     }
   }
 
+  async recordInvalidSettings(code: ErrorCode, status: number) {
+    try {
+      await recordWebError({
+        page: "api",
+        operation: "invalid-settings",
+        code,
+        status,
+      });
+    } catch {
+      this.logger.error({}, "Web log unavailable");
+    }
+  }
+
   webErrorView = webErrorView;
 }

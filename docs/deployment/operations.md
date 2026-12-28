@@ -24,7 +24,7 @@
 - **进程资源与近期活跃**　查看健康接口中的进程平均 CPU 核数、常驻内存和近 15 分钟活跃人数。排查 Worker 时同时核对心跳时间。
 - **磁盘与存储空间**：
   - **PostgreSQL 数据库体积**：通过 `pg_database_size(current_database())` 读取当前库占用。
-  - **Cloudflare R2 用量**　[健康接口](../../apps/web/src/server/admin/ops.ts)读取各节点的 `used_bytes` 账面用量，页面汇总全站用量。账目偏差按节点账目校准排查。
+  - **Cloudflare R2 用量**　[健康接口](../../apps/api/src/modules/admin/admin-ops.service.ts)读取各节点的 `used_bytes` 账面用量，页面汇总全站用量。账目偏差按节点账目校准排查。
   - **Web 容器根分区参考余量**：由 `web` 进程调用 `fs.statfs('/')` 读取所在分区的可用字节数（若 `postgres_data` 挂载在独立数据盘，完整磁盘占用仍以宿主机 `df -h` 为准）。
 - **队列与异常积压**：
   - 健康接口返回排队、运行和失败任务数，以及结果未确认和 S3 清理失败数。在日志中心筛选 `ERROR` 查看失败任务和未恢复告警。
