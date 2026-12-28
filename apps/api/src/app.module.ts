@@ -8,6 +8,7 @@ import { AuthModule } from "./modules/auth/auth.module.js";
 import { MediaModule } from "./modules/media/media.module.js";
 import { OverviewModule } from "./modules/overview/overview.module.js";
 import { PublishModule } from "./modules/publish/publish.module.js";
+import { SettingsModule } from "./modules/settings/settings.module.js";
 
 @Module({
   imports: [
@@ -17,6 +18,7 @@ import { PublishModule } from "./modules/publish/publish.module.js";
     MediaModule,
     PublishModule,
     OverviewModule,
+    SettingsModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: ApiExceptionFilter },
