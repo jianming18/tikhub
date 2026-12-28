@@ -19,19 +19,11 @@ const config: NextConfig = {
     "@tikhub/redis",
     "@tikhub/shared",
     "@tikhub/db",
-    "@tikhub/accounts",
-    "@tikhub/platforms",
     "@tikhub/auth",
   ],
   logging: {
     incomingRequests: {
-      ignore: [
-        /^\/api\/accounts\/oauth(?:\/|\?|$)/,
-        /^\/(?:setup|forgot-password)(?:\?|$)/,
-        /^\/api\/setup(?:\/|\?|$)/,
-        /^\/api\/auth(?:\/|\?|$)/,
-        /^\/api\/admin\/storage\/files\/[^/]+\/preview(?:\?|$)/,
-      ],
+      ignore: [/^\/(?:setup|forgot-password)(?:\?|$)/],
     },
   },
   poweredByHeader: false,

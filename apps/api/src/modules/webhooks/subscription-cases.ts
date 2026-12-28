@@ -18,8 +18,16 @@ import {
 } from "@tikhub/shared";
 import { eq } from "drizzle-orm";
 import { expect, vi } from "vitest";
-import { acceptNotification, verifySubscription } from "./callback";
-import { maintainSubscriptions, topicFor } from "./subscriptions";
+import { LoggerService } from "../../common/logger.service.js";
+import { PlatformGateService } from "../../common/platform-gate.service.js";
+import { RedisService } from "../../common/redis.service.js";
+import { WebhookMonitorService } from "./webhook-monitor.service.js";
+import { YouTubeAtomService } from "./youtube-atom.service.js";
+import { YouTubeCallbackService } from "./youtube-callback.service.js";
+import {
+  topicFor,
+  YouTubeSubscriptionService,
+} from "./youtube-subscription.service.js";
 
 const channel = "UCabcdefghijklmnopqrstuv";
 const origin = "https://push.example.test";
@@ -29,11 +37,28 @@ const forbidden = { code: ERROR_CODES.FORBIDDEN };
 export async function subscriptionCases(db: Db, userId: string) {
   const id = randomUUID();
   const master = "ac".repeat(32);
+  const redis = new RedisService(new LoggerService());
+  const gate = new PlatformGateService(redis);
+  const subscription = new YouTubeSubscriptionService(
+    { getDb: () => db } as never,
+    { siteOrigin: async () => origin } as never,
+    gate,
+    new LoggerService(),
+  );
+  const monitor = new WebhookMonitorService({
+    recordWebhook: vi.fn(),
+  } as never);
+  const callback = new YouTubeCallbackService(
+    { getDb: () => db } as never,
+    { siteOrigin: async () => origin } as never,
+    monitor,
+    new YouTubeAtomService(),
+  );
   const hub = vi.fn(
     async (_url: string, _options: RequestInit) =>
       new Response(null, { status: 202 }),
   );
-  const scan = () => maintainSubscriptions(db, origin, master, 14);
+  const scan = () => subscription.maintainSubscriptions(db, origin, master, 14);
   const read = async () =>
     (await db.select().from(subs).where(eq(subs.socialAccountId, id)))[0];
   const tasks = () =>
@@ -77,7 +102,7 @@ export async function subscriptionCases(db: Db, userId: string) {
     );
     expect((await metrics()).pending).toBe(1);
     const verify = (topic = topicFor(channel)) =>
-      verifySubscription(
+      callback.verifySubscription(
         db,
         sub.callbackId,
         origin,
@@ -106,7 +131,7 @@ export async function subscriptionCases(db: Db, userId: string) {
     expect(hub).toHaveBeenCalledTimes(2);
     expect((await read()).callbackId).toBe(sub.callbackId);
     expect(await verify()).toBe("challenge");
-    await checkDeliveries(db, id, sub.callbackId, secret, tasks);
+    await checkDeliveries(db, id, sub.callbackId, secret, tasks, callback);
     expect((await metrics()).receiving).toBe(1);
     await db
       .update(subs)
@@ -114,7 +139,7 @@ export async function subscriptionCases(db: Db, userId: string) {
       .where(eq(subs.socialAccountId, id));
     expect((await metrics()).expired).toBe(1);
     await expect(
-      acceptNotification(
+      callback.acceptNotification(
         db,
         sub.callbackId,
         origin,
@@ -137,6 +162,7 @@ export async function subscriptionCases(db: Db, userId: string) {
     expect((await read()).callbackId).not.toBe(sub.callbackId);
   } finally {
     vi.unstubAllGlobals();
+    await redis.onApplicationShutdown();
     await db.delete(jobs).where(eq(jobs.dedupeKey, syncKey(id)));
     await db.delete(socialAccounts).where(eq(socialAccounts.id, id));
   }
@@ -146,9 +172,10 @@ export async function subscriptionCases(db: Db, userId: string) {
 async function checkDeliveries(
   db: Db,
   id: string,
-  callback: string,
+  callbackId: string,
   secret: string,
   tasks: () => Promise<(typeof jobs.$inferSelect)[]>,
+  callback: YouTubeCallbackService,
 ) {
   const send = (
     day: number,
@@ -158,9 +185,9 @@ async function checkDeliveries(
   ) => {
     const body = `<feed xmlns="http://www.w3.org/2005/Atom" xmlns:yt="http://www.youtube.com/xml/schemas/2015"><entry><yt:channelId>${source}</yt:channelId><yt:videoId>a123456789b</yt:videoId><updated>2025-01-0${day}T01:00:00Z</updated></entry></feed>`;
     const sig = createHmac("sha1", key).update(body).digest("hex");
-    return acceptNotification(
+    return callback.acceptNotification(
       db,
-      callback,
+      callbackId,
       origin,
       new Request(origin, {
         method: "POST",

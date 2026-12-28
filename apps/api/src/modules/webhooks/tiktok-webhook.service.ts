@@ -1,4 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { Injectable } from "@nestjs/common";
+import { platformClientFor } from "@tikhub/accounts";
 import {
   socialAccounts as accounts,
   type Db,
@@ -10,6 +12,7 @@ import {
   publishRecords as records,
 } from "@tikhub/db";
 import {
+  ApiFailure,
   ERROR_CODES,
   platformSchema,
   publishStatusSchema,
@@ -21,13 +24,15 @@ import {
   tiktokWebhookSchema,
   webhookOutcomeSchema,
 } from "@tikhub/shared";
+import { readBoundedBody } from "@tikhub/shared/server";
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
-import { webDb } from "./database";
-import { getTikTokWebhookMode } from "./env";
-import { ApiFailure, readBoundedBody } from "./http";
-import { clientFor } from "./platform-oauth";
-
-import { InvalidWebhookSignature, trackWebhook } from "./webhook-monitor";
+import { DatabaseService } from "../../common/database.service.js";
+import { getApiEnv, getTikTokWebhookMode } from "../../config/env.js";
+import { SessionService } from "../auth/session.service.js";
+import {
+  InvalidWebhookSignature,
+  WebhookMonitorService,
+} from "./webhook-monitor.service.js";
 
 const outcome = webhookOutcomeSchema.enum;
 const platform = platformSchema.enum.tiktok;
@@ -43,50 +48,6 @@ function decode(text: string): unknown {
   } catch {
     throw invalid();
   }
-}
-
-export function receiveTikTokWebhook(request: Request) {
-  return trackWebhook(platform, () => processTikTokWebhook(request));
-}
-
-async function processTikTokWebhook(request: Request) {
-  const header = request.headers.get("TikTok-Signature") ?? "";
-  const parts = /^t=(\d{10}),\s*s=([a-fA-F0-9]{64})$/.exec(header);
-  if (!parts) throw new InvalidWebhookSignature("Webhook verification failed");
-  const [, timestamp, signature] = parts;
-  const raw = await readBoundedBody(request, limit, invalid);
-  if (Math.abs(Math.floor(Date.now() / 1000) - Number(timestamp)) > 300)
-    throw new InvalidWebhookSignature("Webhook verification failed");
-  const client = await clientFor(platform);
-  // TikTok signs the exact bytes, including whitespace and JSON escape sequences.
-  const expected = createHmac("sha256", client.clientSecret)
-    .update(`${timestamp}.`)
-    .update(raw)
-    .digest();
-  if (!timingSafeEqual(expected, Buffer.from(signature, "hex")))
-    throw new InvalidWebhookSignature("Webhook verification failed");
-  const payload = decode(raw.toString("utf8"));
-  const envelope = tiktokWebhookSchema.safeParse(payload);
-  if (!envelope.success) throw invalid();
-  if (envelope.data.client_key !== client.clientId) throw denied();
-  if (!tiktokPublishEventSchema.safeParse(envelope.data.event).success)
-    return outcome.ignored;
-  const parsed = tiktokPublishWebhookSchema.safeParse(payload);
-  if (!parsed.success) throw invalid();
-  const content = tiktokPublishContentSchema.safeParse(
-    decode(parsed.data.content),
-  );
-  if (!content.success) throw invalid();
-  return recordPublishEvent(
-    webDb(),
-    {
-      openId: parsed.data.user_openid,
-      publishId: content.data.publish_id,
-      event: parsed.data.event,
-      occurredAt: new Date(parsed.data.create_time * 1000),
-    },
-    getTikTokWebhookMode() === tiktokWebhookModeSchema.enum.recheck,
-  );
 }
 
 type Receipt = {
@@ -171,4 +132,64 @@ export async function recordPublishEvent(
         );
     return outcome.processed;
   });
+}
+
+@Injectable()
+export class TikTokWebhookService {
+  constructor(
+    private readonly database: DatabaseService,
+    private readonly sessions: SessionService,
+    private readonly monitor: WebhookMonitorService,
+  ) {}
+
+  receiveTikTokWebhook(request: Request) {
+    return this.monitor.trackWebhook(platform, () =>
+      this.processTikTokWebhook(request),
+    );
+  }
+
+  private async processTikTokWebhook(request: Request) {
+    const header = request.headers.get("TikTok-Signature") ?? "";
+    const parts = /^t=(\d{10}),\s*s=([a-fA-F0-9]{64})$/.exec(header);
+    if (!parts)
+      throw new InvalidWebhookSignature("Webhook verification failed");
+    const [, timestamp, signature] = parts;
+    const raw = await readBoundedBody(request, limit, invalid);
+    if (Math.abs(Math.floor(Date.now() / 1000) - Number(timestamp)) > 300)
+      throw new InvalidWebhookSignature("Webhook verification failed");
+    const client = await platformClientFor(platform, {
+      db: this.database.getDb(),
+      master: getApiEnv().ENCRYPTION_MASTER_KEY,
+      siteOrigin: () => this.sessions.siteOrigin(),
+    });
+    // TikTok signs the exact bytes, including whitespace and JSON escape sequences.
+    const expected = createHmac("sha256", client.clientSecret)
+      .update(`${timestamp}.`)
+      .update(raw)
+      .digest();
+    if (!timingSafeEqual(expected, Buffer.from(signature, "hex")))
+      throw new InvalidWebhookSignature("Webhook verification failed");
+    const payload = decode(raw.toString("utf8"));
+    const envelope = tiktokWebhookSchema.safeParse(payload);
+    if (!envelope.success) throw invalid();
+    if (envelope.data.client_key !== client.clientId) throw denied();
+    if (!tiktokPublishEventSchema.safeParse(envelope.data.event).success)
+      return outcome.ignored;
+    const parsed = tiktokPublishWebhookSchema.safeParse(payload);
+    if (!parsed.success) throw invalid();
+    const content = tiktokPublishContentSchema.safeParse(
+      decode(parsed.data.content),
+    );
+    if (!content.success) throw invalid();
+    return recordPublishEvent(
+      this.database.getDb(),
+      {
+        openId: parsed.data.user_openid,
+        publishId: content.data.publish_id,
+        event: parsed.data.event,
+        occurredAt: new Date(parsed.data.create_time * 1000),
+      },
+      getTikTokWebhookMode() === tiktokWebhookModeSchema.enum.recheck,
+    );
+  }
 }

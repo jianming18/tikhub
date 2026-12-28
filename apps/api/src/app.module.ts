@@ -11,6 +11,7 @@ import { MediaModule } from "./modules/media/media.module.js";
 import { OverviewModule } from "./modules/overview/overview.module.js";
 import { PublishModule } from "./modules/publish/publish.module.js";
 import { SettingsModule } from "./modules/settings/settings.module.js";
+import { WebhooksModule } from "./modules/webhooks/webhooks.module.js";
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { SettingsModule } from "./modules/settings/settings.module.js";
     SettingsModule,
     AiModule,
     AdminModule,
+    WebhooksModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: ApiExceptionFilter },

@@ -1,10 +1,13 @@
-import { ERROR_CODES, notificationLoginTarget } from "@tikhub/shared";
+import {
+  ApiFailure,
+  ERROR_CODES,
+  notificationLoginTarget,
+} from "@tikhub/shared";
 import { redirect } from "next/navigation";
 import { AuthAccessPage } from "@/components/auth/access-pages";
 import { safeWorkspaceNext } from "@/lib/login-next";
 import { authMetadata } from "@/lib/page-metadata";
 import { getSessionUser } from "@/server/auth-guard";
-import { ApiFailure } from "@/server/http";
 
 export const generateMetadata = () => authMetadata("login");
 

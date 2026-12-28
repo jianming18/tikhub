@@ -1,4 +1,4 @@
-import { ERROR_CODES } from "@tikhub/shared";
+import { ApiFailure, ERROR_CODES } from "@tikhub/shared";
 import { forbidden, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { getTranslations } from "next-intl/server";
@@ -7,7 +7,6 @@ import { AdminWorkspace } from "@/components/admin/admin-workspace";
 import { workspaceMetadata } from "@/lib/page-metadata";
 import { requireAdmin } from "@/server/auth-guard";
 import { isInitialized } from "@/server/database";
-import { ApiFailure } from "@/server/http";
 export async function generateMetadata({
   searchParams,
 }: {

@@ -1,19 +1,21 @@
 import {
+  ApiFailure,
   ERROR_CODES,
   platformSchema,
   webhookOutcomeSchema,
 } from "@tikhub/shared";
 import { expect, it, vi } from "vitest";
-import { ApiFailure } from "./http";
-import { recordWebhook } from "./request-samples";
-import { InvalidWebhookSignature, trackWebhook } from "./webhook-monitor";
-
-vi.mock("./request-samples", () => ({ recordWebhook: vi.fn() }));
+import {
+  InvalidWebhookSignature,
+  WebhookMonitorService,
+} from "./webhook-monitor.service.js";
 
 it("counts each POST once and preserves the original handler error", async () => {
+  const recordWebhook = vi.fn();
+  const monitor = new WebhookMonitorService({ recordWebhook } as never);
   const { youtube } = platformSchema.enum;
   const o = webhookOutcomeSchema.enum;
-  await trackWebhook(youtube, async () => o.duplicate);
+  await monitor.trackWebhook(youtube, async () => o.duplicate);
   expect(recordWebhook).toHaveBeenCalledWith(youtube, o.duplicate);
   const cases = [
     [new InvalidWebhookSignature("signature"), o.invalidSignature],
@@ -30,7 +32,7 @@ it("counts each POST once and preserves the original handler error", async () =>
   ] as const;
   for (const [error, outcome] of cases) {
     await expect(
-      trackWebhook(youtube, async () => {
+      monitor.trackWebhook(youtube, async () => {
         throw error;
       }),
     ).rejects.toBe(error);

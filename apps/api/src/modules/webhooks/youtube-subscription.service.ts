@@ -1,7 +1,13 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import {
+  Injectable,
+  type OnApplicationBootstrap,
+  type OnApplicationShutdown,
+} from "@nestjs/common";
+import {
   socialAccounts as accounts,
   type Db,
+  readSchedulingPolicy,
   youtubeSubscriptions as subs,
   users,
 } from "@tikhub/db";
@@ -13,14 +19,19 @@ import {
 } from "@tikhub/shared";
 import { decryptSecret, encryptSecret } from "@tikhub/shared/server";
 import { and, eq, isNull, lte, ne, or, sql } from "drizzle-orm";
-import { authRuntime } from "../auth";
-import { readSchedulingPolicy, webDb } from "../database";
-import { getWebEnv, getYouTubeWebhookMode } from "../env";
-import { webLogger } from "../log";
-import { webPlatformGate } from "../platform-gate";
+import { DatabaseService } from "../../common/database.service.js";
+import { LoggerService } from "../../common/logger.service.js";
+import { PlatformGateService } from "../../common/platform-gate.service.js";
+import {
+  backgroundJobsDisabled,
+  getApiEnv,
+  getYouTubeWebhookMode,
+} from "../../config/env.js";
+import { SessionService } from "../auth/session.service.js";
 
 export const topicFor = (channel: string) =>
   `https://www.youtube.com/xml/feeds/videos.xml?channel_id=${encodeURIComponent(channel)}`;
+
 export function eligible(activeWindowDays: number) {
   return and(
     eq(accounts.platform, platformSchema.enum.youtube),
@@ -122,68 +133,95 @@ async function reserve(
   });
 }
 
-async function subscribe(row: typeof subs.$inferSelect, master: string) {
-  await webPlatformGate(platformSchema.enum.youtube)("hub_subscribe");
-  const response = await fetch("https://pubsubhubbub.appspot.com/subscribe", {
-    method: "POST",
-    redirect: "error",
-    signal: AbortSignal.timeout(5000),
-    body: new URLSearchParams({
-      "hub.mode": "subscribe",
-      "hub.topic": topicFor(row.channelId),
-      "hub.callback": new URL(
-        `/api/webhooks/youtube/${row.callbackId}`,
-        row.origin,
-      ).href,
-      "hub.verify": "async",
-      "hub.lease_seconds": "432000",
-      "hub.secret": decryptSecret(row.secretEncrypted, master),
-    }),
-  });
-  await response.body?.cancel();
-  if (!response.ok) throw new Error("Hub rejected subscription");
-}
+@Injectable()
+export class YouTubeSubscriptionService
+  implements OnApplicationBootstrap, OnApplicationShutdown
+{
+  private timer?: NodeJS.Timeout;
+  private started = false;
+  private stopped = false;
 
-export async function maintainSubscriptions(
-  db: Db,
-  origin: string,
-  master: string,
-  activeDays: number,
-) {
-  if (new URL(origin).protocol !== "https:") return;
-  const rows = await reserve(db, origin, master, activeDays);
-  for (let i = 0; i < rows.length; i += 4) {
-    await Promise.all(
-      rows
-        .slice(i, i + 4)
-        .map((row) =>
-          subscribe(row, master).catch(() =>
-            webLogger.warn("YouTube subscription request failed"),
-          ),
-        ),
-    );
+  constructor(
+    private readonly database: DatabaseService,
+    private readonly sessions: SessionService,
+    private readonly gate: PlatformGateService,
+    private readonly logger: LoggerService,
+  ) {}
+
+  onApplicationBootstrap() {
+    if (backgroundJobsDisabled()) return;
+    const env = getApiEnv();
+    if (env.API_DISABLE_BACKGROUND_JOBS === "true" || env.NODE_ENV === "test")
+      return;
+    if (getYouTubeWebhookMode() === youtubeWebhookModeSchema.enum.off) return;
+    if (this.started) return;
+    this.started = true;
+    this.timer = setTimeout(() => void this.tick(), 2000).unref();
   }
-}
 
-let started = false;
-export function startYouTubeSubscriptions() {
-  if (started || getYouTubeWebhookMode() === youtubeWebhookModeSchema.enum.off)
-    return;
-  started = true;
-  async function tick() {
+  private async tick() {
     try {
-      const { activeWindowDays } = await readSchedulingPolicy();
-      await maintainSubscriptions(
-        webDb(),
-        await authRuntime.siteOrigin(),
-        getWebEnv().ENCRYPTION_MASTER_KEY,
+      const db = this.database.getDb();
+      const { activeWindowDays } = await readSchedulingPolicy(db);
+      await this.maintainSubscriptions(
+        db,
+        await this.sessions.siteOrigin(),
+        getApiEnv().ENCRYPTION_MASTER_KEY,
         activeWindowDays,
       );
     } catch {
-      webLogger.warn("YouTube subscription scan failed");
+      this.logger.warn({}, "YouTube subscription scan failed");
     } finally {
-      setTimeout(tick, 60000).unref();
+      if (!this.stopped)
+        this.timer = setTimeout(() => void this.tick(), 60_000).unref();
     }
   }
-  setTimeout(tick, 2000).unref();
+
+  private async subscribe(row: typeof subs.$inferSelect, master: string) {
+    await this.gate.forPlatform(platformSchema.enum.youtube)("hub_subscribe");
+    const response = await fetch("https://pubsubhubbub.appspot.com/subscribe", {
+      method: "POST",
+      redirect: "error",
+      signal: AbortSignal.timeout(5000),
+      body: new URLSearchParams({
+        "hub.mode": "subscribe",
+        "hub.topic": topicFor(row.channelId),
+        "hub.callback": new URL(
+          `/api/webhooks/youtube/${row.callbackId}`,
+          row.origin,
+        ).href,
+        "hub.verify": "async",
+        "hub.lease_seconds": "432000",
+        "hub.secret": decryptSecret(row.secretEncrypted, master),
+      }),
+    });
+    await response.body?.cancel();
+    if (!response.ok) throw new Error("Hub rejected subscription");
+  }
+
+  async maintainSubscriptions(
+    db: Db,
+    origin: string,
+    master: string,
+    activeDays: number,
+  ) {
+    if (new URL(origin).protocol !== "https:") return;
+    const rows = await reserve(db, origin, master, activeDays);
+    for (let i = 0; i < rows.length; i += 4) {
+      await Promise.all(
+        rows
+          .slice(i, i + 4)
+          .map((row) =>
+            this.subscribe(row, master).catch(() =>
+              this.logger.warn({}, "YouTube subscription request failed"),
+            ),
+          ),
+      );
+    }
+  }
+
+  onApplicationShutdown() {
+    this.stopped = true;
+    if (this.timer) clearTimeout(this.timer);
+  }
 }

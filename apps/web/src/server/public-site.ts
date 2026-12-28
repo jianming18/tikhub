@@ -1,4 +1,5 @@
 import {
+  ApiFailure,
   defaultSupportEmail,
   ERROR_CODES,
   storedPublicContactSchema,
@@ -9,7 +10,6 @@ import { headers } from "next/headers";
 import { connection } from "next/server";
 import { getSessionUser } from "./auth-guard";
 import { isInitialized, readSetting, registrationEnabled } from "./database";
-import { ApiFailure } from "./http";
 
 const logger = createLogger({ service: "web-public" });
 

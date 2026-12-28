@@ -4,8 +4,8 @@ import { pagePolicies, securityHeaders } from "./security-headers.mjs";
 
 describe("response security policies", () => {
   it("enforces embedding restrictions while observing script and storage sources", () => {
-    const [global, publicTour, adminTour, ...sensitive] = securityHeaders;
-    expect(global.source).toBe("/:path*");
+    const [global, ...sensitive] = securityHeaders;
+    expect(global.source).toBe("/((?!api(?:/|$)).*)");
     const headers = Object.fromEntries(
       global.headers.map(({ key, value }) => [key, value]),
     );
@@ -19,29 +19,17 @@ describe("response security policies", () => {
         "frame-ancestors 'none'; object-src 'none'; base-uri 'self'",
     });
     expect(headers).not.toHaveProperty("Strict-Transport-Security");
-    expect([publicTour.source, adminTour.source]).toEqual([
-      "/api/tour/:id",
-      "/api/admin/tour/:id",
-    ]);
-    for (const route of [publicTour, adminTour])
-      expect(route.headers).toEqual([
-        {
-          key: "Content-Security-Policy",
-          value:
-            "default-src 'none'; sandbox; frame-ancestors 'none'; base-uri 'none'",
-        },
-      ]);
     expect(sensitive.map(({ source }) => source)).toEqual([
       "/setup",
       "/forgot-password",
-      "/api/setup/:path*",
-      "/api/auth/:path*",
-      "/api/accounts/oauth/:path*",
     ]);
     for (const route of sensitive)
       expect(route.headers).toEqual([
         { key: "Referrer-Policy", value: "no-referrer" },
       ]);
+    expect(
+      securityHeaders.some(({ source }) => source.startsWith("/api")),
+    ).toBe(false);
   });
 
   it("uses a fresh nonce and keeps storage restrictions in observation", () => {

@@ -1,11 +1,7 @@
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import process from "node:process";
-import {
-  tiktokWebhookModeSchema,
-  youtubeWebhookModeSchema,
-} from "@tikhub/shared";
-import { parseWebEnv, webEnvSchema } from "@tikhub/shared/server";
+import { parseWebEnv } from "@tikhub/shared/server";
 
 let loaded = false;
 
@@ -19,22 +15,4 @@ export function loadServerEnv() {
 export function getWebEnv() {
   loadServerEnv();
   return parseWebEnv();
-}
-
-export function getTikTokWebhookMode() {
-  loadServerEnv();
-  return (
-    webEnvSchema.shape.TIKTOK_WEBHOOK_MODE.parse(
-      process.env.TIKTOK_WEBHOOK_MODE,
-    ) ?? tiktokWebhookModeSchema.enum.observe
-  );
-}
-
-export function getYouTubeWebhookMode() {
-  loadServerEnv();
-  return (
-    webEnvSchema.shape.YOUTUBE_WEBHOOK_MODE.parse(
-      process.env.YOUTUBE_WEBHOOK_MODE,
-    ) ?? youtubeWebhookModeSchema.enum.off
-  );
 }

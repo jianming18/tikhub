@@ -1,8 +1,7 @@
-import { ERROR_CODES } from "@tikhub/shared";
+import { ApiFailure, ERROR_CODES } from "@tikhub/shared";
 import { NextRequest } from "next/server";
 import { expect, it, vi } from "vitest";
 import { requireAdmin } from "@/server/auth-guard";
-import { ApiFailure } from "@/server/http";
 import { proxy } from "./proxy";
 
 vi.mock("@/lib/config", () => ({ production: true }));

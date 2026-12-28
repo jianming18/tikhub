@@ -10,6 +10,7 @@ import {
   systemSettings,
 } from "@tikhub/db";
 import {
+  ERROR_CODES,
   platformSchema,
   publishStatusSchema,
   socialAccountStatusSchema,
@@ -20,8 +21,22 @@ import {
 import { encryptJson } from "@tikhub/shared/server";
 import { eq } from "drizzle-orm";
 import { expect } from "vitest";
-import { getTikTokWebhookMode } from "./env";
-import { recordPublishEvent } from "./tiktok-webhook";
+import { getTikTokWebhookMode } from "../../config/env.js";
+import { recordPublishEvent } from "./tiktok-webhook.service.js";
+
+async function expectError(
+  response: Response,
+  status: number,
+  code: string,
+  message: string,
+) {
+  const body = await response.json();
+  expect(response.status, JSON.stringify(body)).toBe(status);
+  expect(body).toEqual({ ok: false, error: { code, message } });
+  expect(response.headers.get("cache-control")).toBe("private, no-store");
+  expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+  return body;
+}
 
 export async function webhookCases(
   db: Db,
@@ -94,21 +109,36 @@ export async function webhookCases(
       await send(body, now, `${body.trim()} `),
       await send(JSON.stringify({ ...payload, client_key: "other" })),
     ]) {
-      expect(response.status).toBe(403);
-      expect(await response.text()).not.toContain(secret);
+      const failure = await expectError(
+        response,
+        403,
+        ERROR_CODES.FORBIDDEN,
+        "Webhook verification failed",
+      );
+      expect(JSON.stringify(failure)).not.toContain(secret);
     }
-    expect((await send("x".repeat(65537))).status).toBe(400);
-    expect(
-      (await send(JSON.stringify({ ...payload, content: "{" }))).status,
-    ).toBe(400);
+    await expectError(
+      await send("x".repeat(65537)),
+      400,
+      ERROR_CODES.VALIDATION_ERROR,
+      "Invalid webhook payload",
+    );
+    await expectError(
+      await send(JSON.stringify({ ...payload, content: "{" })),
+      400,
+      ERROR_CODES.VALIDATION_ERROR,
+      "Invalid webhook payload",
+    );
     for (const change of [
       { event: "unsupported" },
       { user_openid: "unknown" },
       { content: JSON.stringify({ publish_id: "unknown" }) },
     ]) {
-      expect(
-        (await send(JSON.stringify({ ...payload, ...change }))).status,
-      ).toBe(200);
+      const response = await send(JSON.stringify({ ...payload, ...change }));
+      expect(response.status).toBe(200);
+      expect(await response.text()).toBe("");
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      expect(response.headers.get("x-content-type-options")).toBe("nosniff");
     }
     expect(await receipts()).toHaveLength(0);
     const setStatus = async (
@@ -168,5 +198,10 @@ export async function webhookCases(
       .where(eq(systemSettings.key, "platform_tiktok"));
   }
   expect(await receipts()).toHaveLength(0);
-  expect((await send()).status).toBe(400);
+  await expectError(
+    await send(),
+    400,
+    ERROR_CODES.SERVICE_CONFIGURATION_INCOMPLETE,
+    "Platform OAuth credentials are missing",
+  );
 }

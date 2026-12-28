@@ -1,5 +1,4 @@
 import { randomBytes } from "node:crypto";
-import { tourPolicy } from "@tikhub/shared";
 
 const enforced = "frame-ancestors 'none'; object-src 'none'; base-uri 'self'";
 
@@ -32,7 +31,7 @@ export function pagePolicies() {
 
 export const securityHeaders = [
   {
-    source: "/:path*",
+    source: "/((?!api(?:/|$)).*)",
     headers: [
       { key: "X-Frame-Options", value: "DENY" },
       { key: "X-Content-Type-Options", value: "nosniff" },
@@ -44,19 +43,8 @@ export const securityHeaders = [
       { key: "Content-Security-Policy", value: enforced },
     ],
   },
-  // Next.js config headers take precedence over Route Handler response headers.
-  ...["/api/tour/:id", "/api/admin/tour/:id"].map((source) => ({
-    source,
-    headers: [{ key: "Content-Security-Policy", value: tourPolicy }],
-  })),
   // Next.js applies later matches last, including on error responses.
-  ...[
-    "/setup",
-    "/forgot-password",
-    "/api/setup/:path*",
-    "/api/auth/:path*",
-    "/api/accounts/oauth/:path*",
-  ].map((source) => ({
+  ...["/setup", "/forgot-password"].map((source) => ({
     source,
     headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
   })),

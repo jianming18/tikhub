@@ -1,5 +1,5 @@
 import { socialAccounts } from "@tikhub/db";
-import { ERROR_CODES } from "@tikhub/shared";
+import { ApiFailure, ERROR_CODES } from "@tikhub/shared";
 import { eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -7,7 +7,6 @@ import { connection } from "next/server";
 import { loginHrefWithNext } from "@/lib/login-next";
 import { readCurrentSession } from "./auth-guard";
 import { isInitialized, webDb } from "./database";
-import { ApiFailure } from "./http";
 
 export async function getPageSession() {
   await connection();

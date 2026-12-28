@@ -95,11 +95,7 @@ pnpm --filter @tikhub/api typecheck
 ## 8. 批次 5 验收记录（OverviewModule：8 个 live 方法）
 
 - **迁移范围**：`/api/overview`、`/accounts`、`/trends`、`/videos`、`/videos/export`、`/weekly-report`、`/weekly-report/export`、`/videos/:socialAccountId/:platformVideoId`；`accounts` 管理员专属，其余保持 `scope=all` 管理员升级；缓存键/TTL（180s/60s）/owner 失效与导出 5 次/60 秒限流、`Retry-After`、CSV BOM/CRLF 不变。
-- **测试**：API `overview.integration.test.ts` 21 个场景 + 单元测试 10 个；`reports/csv.test.ts` 5 个迁至 `packages/shared/src/server/reports/csv.test.ts`。Web `insights` 保留管理端 5 个用例；`business`/`site-availability` 移除总览断言。
-- **契约对照**：删除旧 route 前对比旧 Web route（3104）与 API（3001）37 个用例全部一致；证据 `contract-comparison.json`。
-- **代理验证**：Web 3101 → API 3001 共 36 个用例 + 限流全部通过（`proxy-verify.json`）；JSON 按语义比较，缓存未命中/命中对象键顺序不同。
-- **浏览器实测**：1920×1080 简体中文真实模式，成员与管理员经 `/login` 登录，覆盖 `/overview` 与 `/overview?view=analytics`；管理员验证「全站账号」与 `scope=all`。0 非预期控制台/页面错误、0 失败请求、0 非预期 4xx/5xx；Next 预取 `ERR_ABORTED` 单独记录；证据 `browser-test.json`。
-- **已知差异/未验边界**：JSON `Content-Type` 字符集差异；方法不匹配仍为 404；缓存未命中/命中 JSON 键顺序不同；真实 R2 与平台同步/发布未联调（本地 fixture）；`deploy/`、`.cnb.yml`、`.cnb/` 未修改。
+- **测试与验证**：API `overview.integration.test.ts` 21 场景 + 单元 10；契约对照 37/37；代理验证 36 用例 + 限流；浏览器实测覆盖 `/overview` 与 `/overview?view=analytics`。已知差异：JSON `Content-Type` 字符集、方法不匹配 404、缓存键顺序；真实 R2/平台未联调。
 
 ## 9. 批次 6 验收记录（SettingsModule：5 个 live 方法）
 
@@ -115,7 +111,12 @@ pnpm --filter @tikhub/api typecheck
 - 测试：API 单测 13 文件/44 用例；API 集成 `admin.integration.test.ts` 37 + `admin-logs.integration.test.ts` 3；Web `governance`/`site-availability`/`webhook` 各 1；全量集成 133 文件/705 用例通过。
 - 代理验证 42/42（34 方法、tour 200/206/416/HEAD/404、401/403/400、CSV、429 + `Retry-After`）；浏览器实测 10/10（1920×1080 简体中文，6 张截图）；证据 `~/.capy/artifacts/captain-captain/logs/batch8-browser/`。见[批次 8 验收记录](batch8.md)。
 
-## 12. 验收边界
+## 12. 批次 9 验收记录（WebhooksModule：3 个 live 方法）
+
+- 迁移范围：`POST /api/webhooks/tiktok`、`GET/POST /api/webhooks/youtube/:callbackId`；原始 body 验签（TikTok 64KiB/±300s、YouTube 128KiB/Atom/高水位/recheck）、200 空体/204/`Cache-Control: no-store`、错误 envelope 与 `TIKTOK_WEBHOOK_MODE`/`YOUTUBE_WEBHOOK_MODE` 不变；`YouTubeSubscriptionService` 60s 循环迁入 API；修复批次 8 `AdminMonitorService` 守卫顺序。
+- 测试与验证：API 单测 6 文件/11 用例；API 集成 `webhooks.integration.test.ts` 2 + `subscriptions.integration.test.ts` 1；全量集成 136 文件/709 用例通过；契约对照 15/15、代理验证 15/15、浏览器回归 7/7；清理证明见[批次 9 验收记录](batch9.md)。
+
+## 13. 验收边界
 
 - 单元测试与集成测试中的故障模拟不等价于生产验收。
 - **真实外部服务必须单独验收**：TikTok / YouTube OAuth 与发布权限、公网 Webhook 回调、Cloudflare R2 真实配额与分片上传、OpenAI 兼容接口、SMTP 发信、ffprobe/FFmpeg 生产镜像与大视频峰值内存。

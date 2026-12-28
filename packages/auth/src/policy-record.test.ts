@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { currentPolicyRecord, needsPolicyConsent } from "./policy-record";
+import { currentPolicyRecord, needsPolicyConsent } from "./policy-record.js";
 
 describe("member policy acceptance", () => {
   it("recognizes the current registration record", () => {

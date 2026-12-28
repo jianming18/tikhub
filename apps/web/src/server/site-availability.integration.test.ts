@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { currentPolicyRecord } from "@tikhub/auth";
 import {
   adminAuditLogs,
   authAccounts,
@@ -14,7 +15,6 @@ import { activeSiteStatus, ERROR_CODES, userRoleSchema } from "@tikhub/shared";
 import { hashPassword } from "better-auth/crypto";
 import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { currentPolicyRecord } from "./policy-record";
 import { createTestAuth } from "./test-auth";
 import { data, error } from "./test-responses";
 

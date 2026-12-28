@@ -57,7 +57,6 @@
       "includes": [
         "**/env.ts",
         "apps/web/src/lib/config.ts",
-        "apps/web/src/instrumentation.ts",
         "**/*.test.*",
         "scripts/**",
         "**/*.config.*"

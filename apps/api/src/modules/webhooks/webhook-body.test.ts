@@ -1,17 +1,33 @@
 import { createHmac, randomBytes } from "node:crypto";
 import type { Db } from "@tikhub/db";
 import { ERROR_CODES } from "@tikhub/shared";
-import { encryptSecret } from "@tikhub/shared/server";
+import { encryptSecret, readBoundedBody } from "@tikhub/shared/server";
 import { expect, it, vi } from "vitest";
-import { readBoundedBody } from "./http";
-import { receiveTikTokWebhook } from "./tiktok-webhook";
-import { InvalidWebhookSignature } from "./webhook-monitor";
-import { acceptNotification } from "./youtube/callback";
+import { TikTokWebhookService } from "./tiktok-webhook.service.js";
+import {
+  InvalidWebhookSignature,
+  WebhookMonitorService,
+} from "./webhook-monitor.service.js";
+import { YouTubeAtomService } from "./youtube-atom.service.js";
+import { YouTubeCallbackService } from "./youtube-callback.service.js";
 
-vi.mock("./platform-oauth", () => ({
-  clientFor: async () => ({ clientSecret: "test" }),
+vi.mock("@tikhub/accounts", () => ({
+  platformClientFor: async () => ({
+    clientId: "fixture",
+    clientSecret: "test",
+    redirectUri: "https://example.test/api/accounts/oauth/tiktok/callback",
+  }),
 }));
-vi.mock("./request-samples", () => ({ recordWebhook: vi.fn() }));
+vi.mock("../../config/env.js", () => ({
+  backgroundJobsDisabled: () => true,
+  getApiEnv: () => ({
+    ENCRYPTION_MASTER_KEY: "master",
+    TIKTOK_WEBHOOK_MODE: "observe",
+    YOUTUBE_WEBHOOK_MODE: "observe",
+  }),
+  getTikTokWebhookMode: () => "observe",
+  getYouTubeWebhookMode: () => "observe",
+}));
 
 function request(chunks: Uint8Array[], headers: Record<string, string> = {}) {
   const body = new ReadableStream<Uint8Array>({
@@ -27,6 +43,7 @@ function request(chunks: Uint8Array[], headers: Record<string, string> = {}) {
     duplex: "half",
   } as RequestInit);
 }
+
 it("reads raw chunks without a declared length and rejects missing or oversized bodies", async () => {
   const invalid = () => new Error("invalid");
   const chunks = [Buffer.from([255]), Buffer.from([0, 128])];
@@ -41,10 +58,14 @@ it("reads raw chunks without a declared length and rejects missing or oversized 
     await expect(readBoundedBody(input, 3, invalid)).rejects.toThrow("invalid");
   }
 });
+
 it.each(["tiktok", "youtube"])(
   "checks %s signatures on exact raw bytes up to its limit",
   async (platform) => {
     const master = randomBytes(32).toString("hex");
+    const monitor = new WebhookMonitorService({
+      recordWebhook: vi.fn(),
+    } as never);
     const query = {
       from: () => query,
       innerJoin: () => query,
@@ -62,11 +83,23 @@ it.each(["tiktok", "youtube"])(
         .update(signatureValid ? bytes : Buffer.from("other"))
         .digest("hex");
       const chunks = [bytes.subarray(0, limit), bytes.subarray(limit)];
-      if (platform === "tiktok")
-        return receiveTikTokWebhook(
+      if (platform === "tiktok") {
+        const service = new TikTokWebhookService(
+          { getDb: () => db } as never,
+          { siteOrigin: async () => "https://example.test" } as never,
+          monitor,
+        );
+        return service.receiveTikTokWebhook(
           request(chunks, { "TikTok-Signature": `t=${timestamp},s=${digest}` }),
         );
-      return acceptNotification(
+      }
+      const service = new YouTubeCallbackService(
+        { getDb: () => db } as never,
+        { siteOrigin: async () => "https://example.test" } as never,
+        monitor,
+        new YouTubeAtomService(),
+      );
+      return service.acceptNotification(
         db,
         "id",
         "https://example.test",

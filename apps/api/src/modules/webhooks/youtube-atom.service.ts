@@ -1,3 +1,4 @@
+import { Injectable } from "@nestjs/common";
 import { youtubeAtomEntrySchema } from "@tikhub/shared";
 import { SaxesParser } from "saxes";
 
@@ -7,7 +8,7 @@ const invalid = (): never => {
   throw new Error("Invalid YouTube feed");
 };
 
-export function latestUpdate(raw: Uint8Array, channel: string) {
+function latestUpdate(raw: Uint8Array, channel: string) {
   const parser = new SaxesParser({ xmlns: true });
   let depth = 0;
   let elements = 0;
@@ -51,4 +52,11 @@ export function latestUpdate(raw: Uint8Array, channel: string) {
   });
   parser.write(new TextDecoder("utf-8", { fatal: true }).decode(raw)).close();
   return latest ? new Date(latest) : null;
+}
+
+@Injectable()
+export class YouTubeAtomService {
+  latestUpdate(raw: Uint8Array, channel: string) {
+    return latestUpdate(raw, channel);
+  }
 }

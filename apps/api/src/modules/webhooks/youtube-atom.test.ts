@@ -1,11 +1,13 @@
 import { expect, it } from "vitest";
-import { latestUpdate } from "./atom";
+import { YouTubeAtomService } from "./youtube-atom.service.js";
 
 const channel = `UC${"a".repeat(22)}`;
 const entry = `<entry><y:channelId>${channel}</y:channelId><y:videoId>0123456789A</y:videoId><updated>2025-01-03T01:00:00.123456789+00:00</updated></entry>`;
 const feed = (contents: string) =>
   `<feed xmlns="http://www.w3.org/2005/Atom" xmlns:y="http://www.youtube.com/xml/schemas/2015">${contents}</feed>`;
-const parse = (xml: string) => latestUpdate(Buffer.from(xml), channel);
+const atom = new YouTubeAtomService();
+const parse = (xml: string) => atom.latestUpdate(Buffer.from(xml), channel);
+
 it("uses the newest entry timestamp and validates the whole Atom feed", () => {
   expect(parse(feed(entry + entry.replace("01-03", "01-02")))).toEqual(
     new Date("2025-01-03T01:00:00.123Z"),

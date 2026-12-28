@@ -4,7 +4,6 @@ import {
   getDb,
   defaultTierId as readDefaultTierId,
   registrationEnabled as readRegistrationEnabled,
-  readSchedulingPolicy as readScheduler,
   readSetting as readStoredSetting,
 } from "@tikhub/db";
 import { loadServerEnv } from "./env";
@@ -45,8 +44,4 @@ export async function defaultTierId(db: DbReader = webDb()) {
 
 export async function findUserByEmail(email: string, db: DbReader = webDb()) {
   return findUser(email, db);
-}
-
-export async function readSchedulingPolicy(db: DbReader = webDb()) {
-  return readScheduler(db);
 }
