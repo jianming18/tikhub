@@ -352,6 +352,9 @@ function rankCandidates(
     .map((a) => a.id);
   if (query.rankBy === rank.shares || query.rankBy === rank.rate) {
     // Use one complete latest snapshot, never combine counts from different collections.
+    // The rate score is the shared engagementRatePercent ratio without the ×100
+    // scale (packages/shared/src/engagement.ts); null arithmetic and nullif keep
+    // the same guards (missing counts or zero views are excluded).
     const score =
       query.rankBy === rank.shares
         ? sql`${s.shareCount}`

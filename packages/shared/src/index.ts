@@ -3,6 +3,7 @@ export * from "./ai-candidates.js";
 export * from "./api.js";
 export * from "./auth.js";
 export * from "./delivery.js";
+export * from "./engagement.js";
 export * from "./enums.js";
 export * from "./errors.js";
 export * from "./governance.js";

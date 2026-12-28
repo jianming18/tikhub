@@ -1,5 +1,6 @@
 import {
   accountMetricSchema,
+  engagementRatePercent,
   type Platform,
   platformSchema,
   type SocialAccount,
@@ -56,13 +57,13 @@ export function engagementRate(
     !video.lastCollectedAt ||
     [views, likes, comments].some(
       (m) => m.collectedAt !== video.lastCollectedAt,
-    ) ||
-    views.value == null ||
-    views.value <= 0 ||
-    likes.value == null ||
-    comments.value == null ||
-    video.shares == null
+    )
   )
     return null;
-  return ((likes.value + comments.value + video.shares) * 100) / views.value;
+  return engagementRatePercent({
+    views: views.value,
+    likes: likes.value,
+    comments: comments.value,
+    shares: video.shares,
+  });
 }

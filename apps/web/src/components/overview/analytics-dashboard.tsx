@@ -16,6 +16,7 @@ import {
   type VideoSummary,
   videoRankSchema,
   videosResultSchema,
+  weekStartOf,
 } from "@tikhub/shared";
 import { format } from "date-fns";
 import Link from "next/link";
@@ -384,8 +385,7 @@ function Ranking({
   const percent = (n?: number | null) =>
     n == null ? "—" : f.number(n / 100, "percent");
   const today = utcDay();
-  const dow = new Date(`${today}T00:00:00Z`).getUTCDay();
-  const weekStart = shiftDay(today, dow === 0 ? -6 : 1 - dow);
+  const weekStart = weekStartOf(today);
   const weeklyUrl = `/api/overview/weekly-report/export?${scope ? `${scope}&` : ""}weekStart=${weekStart}`;
   const selectedList = [...selected.values()];
   const toggleVideo = (v: VideoSummary) => {

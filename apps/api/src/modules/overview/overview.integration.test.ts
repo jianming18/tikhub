@@ -26,6 +26,7 @@ import {
 import { r2Fixture } from "@tikhub/db/r2-fixture";
 import {
   ERROR_CODES,
+  engagementRatePercent,
   insightWindow,
   kpiStatusSchema,
   legalVersions,
@@ -44,6 +45,7 @@ import {
   videoQuerySchema,
   videosResultSchema,
   weeklyResultSchema,
+  weekStartOf,
 } from "@tikhub/shared";
 import { encryptJson } from "@tikhub/shared/server";
 import { and, eq, inArray, sql } from "drizzle-orm";
@@ -407,10 +409,7 @@ describe.runIf(run)("OverviewModule API with PostgreSQL", () => {
           ...snapshotStates({ views: 42n, likes: null, comments: null }, false),
         },
       ]);
-      const monday = shiftDay(
-        recent,
-        -((new Date(recent).getUTCDay() + 6) % 7),
-      );
+      const monday = weekStartOf(recent);
       for (const path of [
         "/api/overview?scope=all",
         "/api/overview/videos?scope=all&scope=other",
@@ -504,7 +503,7 @@ describe.runIf(run)("OverviewModule API with PostgreSQL", () => {
   }, 60000);
 
   it("returns 401/403/404 at the corresponding auth and ownership boundaries", async () => {
-    const monday = shiftDay(recent, -((new Date(recent).getUTCDay() + 6) % 7));
+    const monday = weekStartOf(recent);
     for (const path of [
       "/api/overview",
       "/api/overview/accounts",
@@ -685,6 +684,80 @@ describe.runIf(run)("OverviewModule API with PostgreSQL", () => {
     expect((await read(trends, ids.visitor)).accountEnds).toEqual([]);
   });
 
+  it("ranks TikTok engagement rate by the shared definition", async () => {
+    const id = `tt-rate-${stamp}`;
+    const tt = platformSchema.enum.tiktok;
+    const counts = [
+      { id: "rate-a", views: 100n, likes: 10n, comments: 5n, shares: 5n },
+      { id: "rate-b", views: 50n, likes: 1n, comments: 0n, shares: 1n },
+      { id: "rate-c", views: 0n, likes: 5n, comments: 5n, shares: 5n },
+      { id: "rate-d", views: 200n, likes: 10n, comments: null, shares: 5n },
+      { id: "rate-e", views: 100n, likes: 0n, comments: 0n, shares: 0n },
+    ];
+    const expected = counts
+      .map((row) => ({
+        id: row.id,
+        rate: engagementRatePercent({
+          views: Number(row.views),
+          likes: Number(row.likes),
+          comments: row.comments === null ? null : Number(row.comments),
+          shares: Number(row.shares),
+        }),
+      }))
+      .filter((row) => row.rate !== null)
+      .sort((a, b) => (b.rate ?? 0) - (a.rate ?? 0))
+      .map((row) => row.id);
+    await db.insert(socialAccounts).values({
+      id,
+      userId: ids.owner,
+      platform: tt,
+      platformAccountId: id,
+      username: "rate",
+      displayName: "Rate",
+      accessTokenEncrypted: "fixture",
+    });
+    try {
+      await saveVideoSnapshots(
+        db,
+        counts.map((row) => ({
+          userId: ids.owner,
+          platform: tt,
+          socialAccountId: id,
+          platformVideoId: row.id,
+          platformPublishedAt: new Date(recent),
+          platformDetails: null,
+          metricDate: recent,
+          collectedAt: new Date(`${recent}T12:00:00Z`),
+          mediaFileId: null,
+          publishRecordId: null,
+          viewCount: row.views,
+          likeCount: row.likes,
+          commentCount: row.comments,
+          shareCount: row.shares,
+          ...snapshotStates(
+            {
+              views: row.views,
+              likes: row.likes,
+              comments: row.comments,
+              shares: row.shares,
+            },
+            false,
+          ),
+        })),
+      );
+      const response = await request(
+        `/api/overview/videos?rankBy=rate&socialAccountId=${id}`,
+        ids.owner,
+      );
+      expect(response.status).toBe(200);
+      const data = videosResultSchema.parse((await response.json()).data);
+      expect(data.items.map((item) => item.platformVideoId)).toEqual(expected);
+      expect(expected).toEqual(["rate-a", "rate-b", "rate-e"]);
+    } finally {
+      await db.delete(socialAccounts).where(eq(socialAccounts.id, id));
+    }
+  });
+
   it("preserves a real zero change and keeps unavailable data null through JSON", async () => {
     const read = async (id: string) => {
       const response = await request(
@@ -745,7 +818,7 @@ describe.runIf(run)("OverviewModule API with PostgreSQL", () => {
       value: null,
       status: status.insufficient_snapshots,
     });
-    const monday = shiftDay(recent, -((new Date(recent).getUTCDay() + 6) % 7));
+    const monday = weekStartOf(recent);
     const weekly = await request(
       `/api/overview/weekly-report?weekStart=${monday}&socialAccountId=${ids.account}`,
       ids.owner,
@@ -758,7 +831,7 @@ describe.runIf(run)("OverviewModule API with PostgreSQL", () => {
   });
 
   it("exports both reports with one atomic budget and restricts account filters", async () => {
-    const weekStart = shiftDay(to, -((new Date(to).getUTCDay() + 6) % 7));
+    const weekStart = weekStartOf(to);
     const paths = [
       `/api/overview/videos/export?socialAccountId=${ids.account}&from=${from}&to=${to}`,
       `/api/overview/weekly-report/export?socialAccountId=${ids.account}&weekStart=${weekStart}`,

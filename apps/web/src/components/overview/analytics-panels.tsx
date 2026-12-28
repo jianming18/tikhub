@@ -17,20 +17,13 @@ import {
   AreaChart,
   Bar,
   BarChart,
-  CartesianGrid,
   Line,
   LineChart,
-  XAxis,
   YAxis,
 } from "recharts";
 import type { z } from "zod";
 import { Badge } from "@/components/shadcn/badge";
-import {
-  type ChartConfig,
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-} from "@/components/shadcn/chart";
+import { type ChartConfig, ChartContainer } from "@/components/shadcn/chart";
 import { SegmentedGroup, SegmentedItem } from "@/components/shadcn/radio-group";
 import { Skeleton } from "@/components/shadcn/skeleton";
 import { Avatar } from "@/components/shadcn/workspace-elements";
@@ -46,6 +39,13 @@ import { updateSearch } from "@/lib/workspace-search";
 import { analyticsDays, closingChange, utcRows } from "./analytics-days";
 import { analyticsMetrics } from "./analytics-metrics";
 import { AnalyticsTable } from "./analytics-table";
+import {
+  type ChartTooltipCursor,
+  chartGrid,
+  chartTooltip,
+  chartXAxis,
+  chartYAxis,
+} from "./chart-parts";
 import { EmptyPanel } from "./insight-placeholder";
 import { InsightState } from "./insight-ui";
 import { isolatedDots } from "./mini-trend";
@@ -678,47 +678,22 @@ function Plot({
           };
           const axes = (
             <>
-              <CartesianGrid vertical={false} stroke="var(--color-border)" />
-              <XAxis
-                dataKey="label"
-                tickLine={false}
-                axisLine={false}
-                fontSize={11}
-                interval="preserveStartEnd"
-                minTickGap={14}
-                padding={{ left: 16, right: 16 }}
-                tickFormatter={utcTick}
-              />
-              <YAxis
-                tickLine={false}
-                axisLine={false}
-                width={48}
-                fontSize={11}
-                allowDecimals={false}
-                domain={mode === "bar" ? [0, "auto"] : yDomain}
-                tickCount={6}
-                niceTicks="snap125"
-                tickFormatter={(v: number) => formatMetric(v, locale, true)}
-              />
+              {chartGrid()}
+              {chartXAxis({ dataKey: "label" })}
+              {chartYAxis({
+                locale,
+                domain: mode === "bar" ? [0, "auto"] : yDomain,
+                tickCount: 6,
+                niceTicks: "snap125",
+              })}
             </>
           );
-          const tooltip = (
-            cursor:
-              | { fill: string; stroke: string }
-              | { stroke: string; strokeDasharray: string },
-          ) => (
-            <ChartTooltip
-              isAnimationActive={false}
-              filterNull={false}
-              cursor={cursor}
-              content={
-                <ChartTooltipContent
-                  labelFormatter={tooltipLabel}
-                  formatter={fmt}
-                />
-              }
-            />
-          );
+          const tooltip = (cursor: ChartTooltipCursor) =>
+            chartTooltip({
+              cursor,
+              labelFormatter: tooltipLabel,
+              formatter: fmt,
+            });
           const chartWrap = "relative mt-1 min-h-[230px] flex-1";
           if (mode === "bar") {
             return (

@@ -3,13 +3,9 @@
 import { type videoDetailSchema, videoMetricSchema } from "@tikhub/shared";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
-import { CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
+import { Line, LineChart } from "recharts";
 import type { z } from "zod";
-import {
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-} from "@/components/shadcn/chart";
+import { ChartContainer } from "@/components/shadcn/chart";
 import { SegmentedGroup, SegmentedItem } from "@/components/shadcn/radio-group";
 import {
   TableBody,
@@ -19,7 +15,13 @@ import {
   TableRow,
 } from "@/components/shadcn/table";
 import { TableViewport } from "@/components/shadcn/workspace-elements";
-import { formatMetric, utcTick } from "@/lib/overview-format";
+import {
+  chartGrid,
+  chartTooltip,
+  chartXAxis,
+  chartYAxis,
+  lineTooltipCursor,
+} from "./chart-parts";
 import { hasIsolatedPoint } from "./platform-trend";
 
 type Metric = z.output<typeof videoMetricSchema>;
@@ -96,41 +98,15 @@ export function VideoTrends({
             data={chartData}
             margin={{ top: 8, bottom: 4, left: 4, right: 20 }}
           >
-            <CartesianGrid vertical={false} stroke="var(--color-border)" />
-            <XAxis
-              dataKey="date"
-              tickLine={false}
-              axisLine={false}
-              interval="preserveStartEnd"
-              padding={{ left: 16, right: 16 }}
-              fontSize={11}
-              minTickGap={14}
-              tickFormatter={utcTick}
-            />
-            <YAxis
-              tickLine={false}
-              axisLine={false}
-              width={48}
-              fontSize={11}
-              allowDecimals={false}
-              tickFormatter={(v: number) => formatMetric(v, locale, true)}
-            />
-            <ChartTooltip
-              isAnimationActive={false}
-              filterNull={false}
-              cursor={{
-                stroke: "var(--color-hover)",
-                strokeDasharray: "3 3",
-              }}
-              content={
-                <ChartTooltipContent
-                  labelFormatter={(v) => `${String(v)} UTC`}
-                  formatter={(v) =>
-                    v == null ? t("unavailable") : format.number(Number(v))
-                  }
-                />
-              }
-            />
+            {chartGrid()}
+            {chartXAxis({ dataKey: "date" })}
+            {chartYAxis({ locale })}
+            {chartTooltip({
+              cursor: lineTooltipCursor,
+              labelFormatter: (v) => `${String(v)} UTC`,
+              formatter: (v) =>
+                v == null ? t("unavailable") : format.number(Number(v)),
+            })}
             <Line
               type="monotone"
               dataKey="value"
