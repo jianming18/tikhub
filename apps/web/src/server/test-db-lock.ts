@@ -1,6 +1,8 @@
 import type { Db } from "@tikhub/db";
 
 export const personalTestLockKey = 0x70657273;
+export const insightsTestLockKey = 0x696e7369;
+export const platformSettingsLockKey = 0x706c6174;
 
 export async function lockTestDatabase(db: Db, key: number) {
   const client = await db.$client.connect();

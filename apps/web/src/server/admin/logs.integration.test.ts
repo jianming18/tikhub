@@ -16,7 +16,7 @@ vi.mock("../database", () => ({ webDb: vi.fn() }));
 vi.mock("../auth-guard", () => ({
   requireAdmin: async () => ({ id: "export-admin" }),
 }));
-vi.mock("../reports/limit", () => ({ consumeExportBudget: async () => 0 }));
+vi.mock("../rate-limit", () => ({ consumeExportBudget: async () => 0 }));
 const url = process.env.TIKHUB_ADMIN_TEST_DATABASE_URL;
 it.runIf(url)(
   "merges only current failed jobs within the UTC window and filters safe fields",

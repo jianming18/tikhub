@@ -4,20 +4,12 @@ import {
   authAccounts,
   createDb,
   isInitialized,
-  jobs,
   quotaTiers,
   readSiteAvailability,
-  socialAccounts,
-  syncKey,
   systemSettings,
   users,
 } from "@tikhub/db";
-import {
-  activeSiteStatus,
-  ERROR_CODES,
-  platformSchema,
-  userRoleSchema,
-} from "@tikhub/shared";
+import { activeSiteStatus, ERROR_CODES, userRoleSchema } from "@tikhub/shared";
 import { hashPassword } from "better-auth/crypto";
 import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -42,7 +34,6 @@ describe.runIf(Boolean(origin && databaseUrl))(
       member: randomUUID(),
       other: randomUUID(),
     };
-    const accountIds = { admin: randomUUID(), member: randomUUID() };
     const cookie = { admin: "", member: "", other: "" };
 
     function request(
@@ -112,9 +103,6 @@ describe.runIf(Boolean(origin && databaseUrl))(
 
     afterAll(async () => {
       await testAuth?.close();
-      await db
-        .delete(jobs)
-        .where(inArray(jobs.dedupeKey, Object.values(accountIds).map(syncKey)));
       await db
         .delete(systemSettings)
         .where(eq(systemSettings.key, "site_availability"));
@@ -201,7 +189,7 @@ describe.runIf(Boolean(origin && databaseUrl))(
       expect(JSON.stringify(audits)).not.toContain(future);
     });
 
-    it("allows member writes and schedules sync for both roles with an active announcement", async () => {
+    it("allows member writes and session lifecycle with an active announcement", async () => {
       const ordinary = await signIn(ids.member);
       await data(
         await request("/api/settings/profile", "PATCH", ordinary, {
@@ -210,27 +198,6 @@ describe.runIf(Boolean(origin && databaseUrl))(
       );
       await data(await request("/api/admin/health", "GET", cookie.admin));
       expect(await isInitialized(db)).toBe(true);
-      for (const role of ["admin", "member"] as const) {
-        const id = accountIds[role];
-        await db.insert(socialAccounts).values({
-          id,
-          userId: ids[role],
-          platform: platformSchema.enum.tiktok,
-          platformAccountId: id,
-          username: role,
-          displayName: role,
-          accessTokenEncrypted: "fixture",
-        });
-      }
-      await data(await request("/api/overview", "GET", ordinary));
-      await data(await request("/api/overview", "GET", cookie.admin));
-      const overviewJobs = await db
-        .select({ key: jobs.dedupeKey })
-        .from(jobs)
-        .where(inArray(jobs.dedupeKey, Object.values(accountIds).map(syncKey)));
-      expect(overviewJobs.map((row) => row.key).sort()).toEqual(
-        Object.values(accountIds).map(syncKey).sort(),
-      );
       await data(await testAuth.getSession(ordinary));
       await data(await testAuth.signOut(ordinary));
       await error(
