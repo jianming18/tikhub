@@ -103,9 +103,13 @@ pnpm --filter @tikhub/api typecheck
 
 ## 9. 批次 6 验收记录（SettingsModule：5 个 live 方法）
 
-- **迁移范围**：`GET/PATCH /api/settings/profile`、`POST /api/settings/password`、`DELETE /api/settings/account`、`POST /api/settings/policies`；测试、契约对照（20/20）、代理验证（23/23）与浏览器实测见[批次 6 验收记录](batch6.md)。全量集成 129 files / 688 tests 通过；0 非预期控制台/页面错误、0 失败请求。
+- 迁移范围：`GET/PATCH /api/settings/profile`、`POST /api/settings/password`、`DELETE /api/settings/account`、`POST /api/settings/policies`；契约对照 20/20、代理验证 23/23 与浏览器实测见[批次 6 验收记录](batch6.md)。全量集成 129/688 通过。
 
-## 10. 验收边界
+## 10. 批次 7 验收记录（AiModule）
+
+- 验收见[批次 7 验收记录](batch7.md)。
+
+## 11. 验收边界
 
 - 单元测试与集成测试中的故障模拟不等价于生产验收。
 - **真实外部服务必须单独验收**：TikTok / YouTube OAuth 与发布权限、公网 Webhook 回调、Cloudflare R2 真实配额与分片上传、OpenAI 兼容接口、SMTP 发信、ffprobe/FFmpeg 生产镜像与大视频峰值内存。
