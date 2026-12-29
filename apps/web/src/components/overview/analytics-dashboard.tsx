@@ -69,25 +69,18 @@ export function AnalyticsDashboard() {
     i = useTranslations("Insights"),
     p = useTranslations("Overview.platform");
   const {
-    scope: baseScope,
+    scope,
     platform,
     account,
     range,
     custom,
     dates,
     rankBy,
-    query: baseQuery,
-    videos: baseVideos,
+    query,
+    videos,
   } = useAnalyticsScope();
   const { role } = useDevSession();
   const isAdmin = role === userRoleSchema.enum.admin;
-  const scope = isAdmin
-    ? baseScope
-      ? `${baseScope}&scope=all`
-      : "scope=all"
-    : baseScope;
-  const query = isAdmin ? `${baseQuery}&scope=all` : baseQuery;
-  const videos = isAdmin ? `${baseVideos}&scope=all` : baseVideos;
   const personalAccounts = useWorkspaceQuery(
     role && !isAdmin ? "/api/accounts" : null,
     accountListSchema,
@@ -437,7 +430,6 @@ function Ranking({
               .map((value) => ({ value, label: t(`sort.${value}`) }))}
           />
           <ReportExport label={t("weeklyCsv")} url={weeklyUrl} />
-          <ReportExport url={`/api/overview/videos/export?${videos}`} />
         </div>
       </div>
       <section

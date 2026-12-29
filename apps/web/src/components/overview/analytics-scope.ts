@@ -1,4 +1,3 @@
-import type { accountMetricSchema, overviewRangeSchema } from "@tikhub/shared";
 import {
   insightDatesSchema,
   insightRangeSchema,
@@ -7,21 +6,11 @@ import {
   videoMetricSchema,
   videoRankSchema,
 } from "@tikhub/shared";
-import type { z } from "zod";
 
-export function analyticsHref(
-  range: z.output<typeof overviewRangeSchema>,
-  scope: string,
-  metric?: z.output<typeof accountMetricSchema>,
+export function analyticsScope(
+  params: Pick<URLSearchParams, "get">,
+  admin = false,
 ) {
-  const params = new URLSearchParams(scope);
-  params.set("view", "analytics");
-  params.set("range", range);
-  if (metric) params.set("metric", metric);
-  return `/overview?${params}`;
-}
-
-export function analyticsScope(params: Pick<URLSearchParams, "get">) {
   const platform = platformSchema.safeParse(params.get("platform")).data;
   const account = params.get("socialAccountId") || undefined;
   const range =
@@ -30,6 +19,7 @@ export function analyticsScope(params: Pick<URLSearchParams, "get">) {
   const scope = new URLSearchParams();
   if (platform) scope.set("platform", platform);
   if (account) scope.set("socialAccountId", account);
+  if (admin) scope.set("scope", "all");
   const custom = insightDatesSchema.safeParse({
     from: params.get("from"),
     to: params.get("to"),
