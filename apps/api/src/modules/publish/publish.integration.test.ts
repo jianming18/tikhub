@@ -35,7 +35,7 @@ import {
   utcDay,
 } from "@tikhub/shared";
 import { encryptSecret } from "@tikhub/shared/server";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import express from "express";
 import {
   afterAll,
@@ -1818,11 +1818,47 @@ describe.runIf(run)("PublishModule API with PostgreSQL", () => {
       ERROR_CODES.FORBIDDEN,
       "Administrator access required",
     );
+    const publishedIds = async (mediaFileId?: string) =>
+      (
+        await db
+          .select({ id: publishRecords.id })
+          .from(publishRecords)
+          .where(
+            and(
+              ne(publishRecords.status, state.draft),
+              mediaFileId
+                ? eq(publishRecords.mediaFileId, mediaFileId)
+                : undefined,
+            ),
+          )
+          .orderBy(desc(publishRecords.createdAt), desc(publishRecords.id))
+      ).map(({ id }) => id);
+    const csvIds = (text: string) =>
+      text
+        .trimEnd()
+        .split("\r\n")
+        .slice(1)
+        .map((line) => line.split(",")[0]);
     await expectError(
-      await api("/api/publish/export?scope=all", { cookie: admin.cookie }),
+      await api("/api/publish/export?scope=owner", { cookie: admin.cookie }),
       400,
       ERROR_CODES.VALIDATION_ERROR,
     );
+    const expectedAll = await publishedIds();
+    expect(expectedAll).toContain(historyPublished);
+    const adminAll = await api("/api/publish/export?scope=all", {
+      cookie: admin.cookie,
+    });
+    expect(adminAll.status).toBe(200);
+    expect(adminAll.headers.get("content-type")).toBe(
+      "text/csv; charset=utf-8",
+    );
+    expect(adminAll.headers.get("cache-control")).toBe("private, no-store");
+    const adminAllBytes = Buffer.from(await adminAll.arrayBuffer());
+    expect(adminAllBytes.subarray(0, 3)).toEqual(
+      Buffer.from([0xef, 0xbb, 0xbf]),
+    );
+    expect(csvIds(adminAllBytes.toString("utf8"))).toEqual(expectedAll);
     const adminExport = await api("/api/publish/export", {
       cookie: admin.cookie,
     });
@@ -1842,13 +1878,20 @@ describe.runIf(run)("PublishModule API with PostgreSQL", () => {
       404,
       ERROR_CODES.NOT_FOUND,
     );
-    await expectError(
-      await api(`/api/publish/export?scope=all&mediaFileId=${media[0]}`, {
-        cookie: admin.cookie,
-      }),
-      400,
-      ERROR_CODES.VALIDATION_ERROR,
+    const filteredHistory = await api(
+      `/api/publish/export?scope=all&mediaFileId=${historyMedia}`,
+      { cookie: admin.cookie },
     );
+    expect(filteredHistory.status).toBe(200);
+    expect(csvIds(await filteredHistory.text())).toEqual([historyPublished]);
+    const expectedMedia = await publishedIds(media[0]);
+    expect(expectedMedia.length).toBeGreaterThan(0);
+    const filteredMedia = await api(
+      `/api/publish/export?scope=all&mediaFileId=${media[0]}`,
+      { cookie: admin.cookie },
+    );
+    expect(filteredMedia.status).toBe(200);
+    expect(csvIds(await filteredMedia.text())).toEqual(expectedMedia);
   });
 
   it("keeps admin usage without applying personal daily limits", async () => {

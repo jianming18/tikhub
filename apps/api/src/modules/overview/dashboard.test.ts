@@ -65,6 +65,16 @@ it("marks platforms without saved credentials as unconfigured and rethrows other
     [tiktok]: { configured: false, active: 0 },
     [youtube]: { configured: false, active: 1 },
   });
+  checkSavedPlatform.mockRejectedValue(
+    new ApiFailure(
+      ERROR_CODES.CREDENTIAL_DECRYPTION_FAILED,
+      "Platform OAuth credentials could not be decrypted",
+    ),
+  );
+  await expect(platformServices(deps, accounts)).rejects.toMatchObject({
+    code: ERROR_CODES.CREDENTIAL_DECRYPTION_FAILED,
+    message: "Platform OAuth credentials could not be decrypted",
+  });
   checkSavedPlatform.mockRejectedValue(new Error("unexpected"));
   await expect(platformServices(deps, accounts)).rejects.toThrow("unexpected");
 });

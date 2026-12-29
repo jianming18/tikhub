@@ -17,6 +17,7 @@ import {
   publishQuerySchema,
   publishRetrySchema,
   publishSubmitSchema,
+  userRoleSchema,
 } from "@tikhub/shared";
 import type {
   Request as ExpressRequest,
@@ -88,7 +89,11 @@ export class PublishController {
     @Res() res: ExpressResponse,
   ) {
     const query = queryInput(req, publishExportQuerySchema);
-    const response = await this.reports.exportPublish(user.id, query);
+    const response = await this.reports.exportPublish(
+      user.id,
+      query,
+      user.role === userRoleSchema.enum.admin,
+    );
     this.adapter.sendWebResponse(res, response);
   }
 

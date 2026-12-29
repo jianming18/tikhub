@@ -66,3 +66,37 @@ it("binds saved SMTP credentials to host and port and allows explicit replacemen
   );
   expect(send).toHaveBeenCalledTimes(2);
 });
+it("reports corrupted stored credentials as decryption failures", async () => {
+  mailer.mockClear();
+  connect.mockClear();
+  readSetting.mockResolvedValue({
+    valueJson: {
+      enabled: true,
+      host: "mail.example.test",
+      port: 587,
+      from: "me@example.test",
+      username: "sender",
+    },
+    secretsEncrypted: "not-encrypted",
+  });
+  await expect(
+    service().testSmtp({ to: "me@example.test" }),
+  ).rejects.toMatchObject({
+    code: ERROR_CODES.CREDENTIAL_DECRYPTION_FAILED,
+    message: "SMTP credentials could not be decrypted",
+  });
+  expect(mailer).not.toHaveBeenCalled();
+  readSetting.mockResolvedValue({
+    valueJson: {
+      enabled: true,
+      baseUrl: "https://ai.example.test/v1",
+      model: "model",
+    },
+    secretsEncrypted: "not-encrypted",
+  });
+  await expect(service().testAi({})).rejects.toMatchObject({
+    code: ERROR_CODES.CREDENTIAL_DECRYPTION_FAILED,
+    message: "AI credentials could not be decrypted",
+  });
+  expect(connect).not.toHaveBeenCalled();
+});

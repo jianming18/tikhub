@@ -1042,7 +1042,7 @@ describe.runIf(run)("OverviewModule API with PostgreSQL", () => {
       .where(videoRow);
   }, 60000);
 
-  it("reports saved platform credentials as configured and missing credentials as unconfigured", async () => {
+  it("reports saved platform credentials as configured, missing credentials as unconfigured and decryption failures as errors", async () => {
     const release = await lockTestDatabase(platformSettingsLockKey);
     try {
       await db.insert(systemSettings).values({
@@ -1074,6 +1074,23 @@ describe.runIf(run)("OverviewModule API with PostgreSQL", () => {
       expect(
         (await response.json()).data.dashboard.services.youtube.configured,
       ).toBe(false);
+      await db.insert(systemSettings).values({
+        key: "platform_youtube",
+        valueJson: { clientId: "fixture-client" },
+        secretsEncrypted: "not-encrypted",
+      });
+      try {
+        await expectError(
+          await request("/api/overview", ids.owner),
+          500,
+          ERROR_CODES.CREDENTIAL_DECRYPTION_FAILED,
+          "Platform OAuth credentials could not be decrypted",
+        );
+      } finally {
+        await db
+          .delete(systemSettings)
+          .where(eq(systemSettings.key, "platform_youtube"));
+      }
     } finally {
       await release();
     }

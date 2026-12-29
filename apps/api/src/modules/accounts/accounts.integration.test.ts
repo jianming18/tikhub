@@ -2142,6 +2142,36 @@ describe.runIf(run)("AccountsModule API with PostgreSQL", () => {
       ERROR_CODES.OAUTH_FAILED,
       "Creator permissions unavailable",
     );
+
+    const corruptedAccess = await newAccount(ownerId, {
+      platform: tiktok,
+      platformAccountId: `tt-corrupted-access-${randomUUID()}`,
+      grantedScopes: scopes,
+      accessTokenEncrypted: "not-encrypted",
+    });
+    await expectError(
+      await api(`/api/accounts/${corruptedAccess}/creator-info`, {
+        cookie: ownerCookie,
+      }),
+      500,
+      ERROR_CODES.CREDENTIAL_DECRYPTION_FAILED,
+      "Platform account credentials could not be decrypted",
+    );
+    const corruptedRefresh = await newAccount(ownerId, {
+      platform: tiktok,
+      platformAccountId: `tt-corrupted-refresh-${randomUUID()}`,
+      grantedScopes: scopes,
+      refreshTokenEncrypted: "not-encrypted",
+      tokenExpiresAt: new Date(Date.now() - 60_000),
+    });
+    await expectError(
+      await api(`/api/accounts/${corruptedRefresh}/creator-info`, {
+        cookie: ownerCookie,
+      }),
+      500,
+      ERROR_CODES.CREDENTIAL_DECRYPTION_FAILED,
+      "Platform account credentials could not be decrypted",
+    );
   });
 
   it("starts OAuth with redirect or JSON, validates slots and configuration", async () => {
@@ -2254,11 +2284,23 @@ describe.runIf(run)("AccountsModule API with PostgreSQL", () => {
     await db.insert(systemSettings).values({
       key: "platform_tiktok",
       valueJson: { clientId: "tiktok-client-key" },
-      secretsEncrypted: encryptJson(
-        { clientSecret: "tiktok-client-secret" },
-        master ?? "",
-      ),
+      secretsEncrypted: "not-encrypted",
     });
+    await expectError(
+      await startOAuth(ownerCookie, "tiktok"),
+      500,
+      ERROR_CODES.CREDENTIAL_DECRYPTION_FAILED,
+      "Platform OAuth credentials could not be decrypted",
+    );
+    await db
+      .update(systemSettings)
+      .set({
+        secretsEncrypted: encryptJson(
+          { clientSecret: "tiktok-client-secret" },
+          master ?? "",
+        ),
+      })
+      .where(eq(systemSettings.key, "platform_tiktok"));
   });
 
   it("completes YouTube and TikTok OAuth callbacks and handles failures", async () => {

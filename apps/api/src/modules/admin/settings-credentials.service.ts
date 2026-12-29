@@ -12,7 +12,12 @@ import {
   type smtpTestInputSchema,
 } from "@tikhub/shared";
 import home from "@tikhub/shared/messages/zh.home.json" with { type: "json" };
-import { decryptJson, encryptJson, renderEmail } from "@tikhub/shared/server";
+import {
+  createLogger,
+  decryptJson,
+  encryptJson,
+  renderEmail,
+} from "@tikhub/shared/server";
 import type { z } from "zod";
 import { DatabaseService } from "../../common/database.service.js";
 import { getApiEnv } from "../../config/env.js";
@@ -20,6 +25,8 @@ import { AiService } from "../ai/ai.service.js";
 import { MailerService } from "../auth/mailer.service.js";
 import { SessionService } from "../auth/session.service.js";
 import type { Group, Row } from "./settings-store.service.js";
+
+const logger = createLogger({ service: "admin-settings-credentials" });
 
 export const defaults = {
   ai: {
@@ -103,13 +110,26 @@ export class SettingsCredentialsService {
     const setting = await readSetting(key, this.database.getDb());
     const provided = input[secretField];
     if (!provided) this.checkDestination(group, setting, input);
-    const saved =
-      !provided && setting?.secretsEncrypted
-        ? decryptJson(
-            setting.secretsEncrypted,
-            getApiEnv().ENCRYPTION_MASTER_KEY,
-          )
-        : {};
+    let saved: Record<string, unknown> = {};
+    if (!provided && setting?.secretsEncrypted) {
+      try {
+        saved = decryptJson(
+          setting.secretsEncrypted,
+          getApiEnv().ENCRYPTION_MASTER_KEY,
+        );
+      } catch (err) {
+        logger.error(
+          { err, group },
+          "Stored credentials could not be decrypted",
+        );
+        throw new ApiFailure(
+          ERROR_CODES.CREDENTIAL_DECRYPTION_FAILED,
+          group === "smtp"
+            ? "SMTP credentials could not be decrypted"
+            : "AI credentials could not be decrypted",
+        );
+      }
+    }
     return schema.parse({
       ...fallback,
       ...setting?.valueJson,

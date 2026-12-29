@@ -6,7 +6,9 @@ import {
   type Platform,
   platformSettingsInputSchema,
 } from "@tikhub/shared";
-import { decryptJson } from "@tikhub/shared/server";
+import { createLogger, decryptJson } from "@tikhub/shared/server";
+
+const logger = createLogger({ service: "accounts-platform-oauth" });
 
 export type PlatformOAuthClient = {
   clientId: string;
@@ -28,25 +30,36 @@ export async function platformClientFor(
   const parsed = platformSettingsInputSchema
     .omit({ clientSecret: true })
     .safeParse(setting?.valueJson);
-  if (parsed.success && parsed.data.clientId && setting?.secretsEncrypted) {
-    try {
-      const { clientSecret } = decryptJson(setting.secretsEncrypted, master);
-      if (typeof clientSecret === "string" && clientSecret.trim()) {
-        return {
-          clientId: parsed.data.clientId,
-          clientSecret,
-          redirectUri: new URL(oauthCallbackPath(platform), await siteOrigin())
-            .href,
-        };
-      }
-    } catch {
-      // Invalid stored credentials are treated as incomplete configuration.
-    }
+  if (!parsed.success || !parsed.data.clientId || !setting?.secretsEncrypted) {
+    throw new ApiFailure(
+      ERROR_CODES.SERVICE_CONFIGURATION_INCOMPLETE,
+      "Platform OAuth credentials are missing",
+    );
   }
-  throw new ApiFailure(
-    ERROR_CODES.SERVICE_CONFIGURATION_INCOMPLETE,
-    "Platform OAuth credentials are missing",
-  );
+  let clientSecret: unknown;
+  try {
+    ({ clientSecret } = decryptJson(setting.secretsEncrypted, master));
+  } catch (err) {
+    logger.error(
+      { err, platform },
+      "Platform OAuth credentials could not be decrypted",
+    );
+    throw new ApiFailure(
+      ERROR_CODES.CREDENTIAL_DECRYPTION_FAILED,
+      "Platform OAuth credentials could not be decrypted",
+    );
+  }
+  if (typeof clientSecret !== "string" || !clientSecret.trim()) {
+    throw new ApiFailure(
+      ERROR_CODES.SERVICE_CONFIGURATION_INCOMPLETE,
+      "Platform OAuth credentials are missing",
+    );
+  }
+  return {
+    clientId: parsed.data.clientId,
+    clientSecret,
+    redirectUri: new URL(oauthCallbackPath(platform), await siteOrigin()).href,
+  };
 }
 
 export async function checkSavedPlatform(

@@ -116,6 +116,7 @@ it("recognizes all documented errors by stable code", () => {
       "AI_SERVICE_DISABLED",
       "AI_UPSTREAM_FAILED",
       "CANNOT_MODIFY_ADMIN",
+      "CREDENTIAL_DECRYPTION_FAILED",
       "DAILY_PUBLISH_LIMIT_EXCEEDED",
       "EMAIL_ALREADY_REGISTERED",
       "EMAIL_NOT_REGISTERED",

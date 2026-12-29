@@ -125,7 +125,8 @@
   "deliveryErrors": {
     "SMTP_UNAVAILABLE": "SMTP 不可用",
     "SMTP_REJECTED": "SMTP 拒收",
-    "SMTP_RESULT_UNKNOWN": "SMTP 结果未知"
+    "SMTP_RESULT_UNKNOWN": "SMTP 结果未知",
+    "CREDENTIAL_DECRYPTION_FAILED": "SMTP 凭据解密失败"
   },
   "actions": {
     "update_site_settings": "更新站点配置",

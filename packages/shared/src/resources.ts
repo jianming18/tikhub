@@ -78,6 +78,7 @@ export const publishHistoryQuerySchema = publishQuerySchema.extend({
 
 export const publishExportQuerySchema = publishHistoryQuerySchema
   .omit({ page: true, pageSize: true, groupBy: true })
+  .extend({ scope: z.literal("all").optional() })
   .strict();
 
 export const adminUserSortSchema = z.enum([

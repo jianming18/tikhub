@@ -146,6 +146,7 @@
       "EMAIL_NOT_VERIFIED": "请先验证邮箱。请在收件箱中查找验证链接。",
       "INVALID_RESET_TOKEN": "密码重置链接无效或已过期，请重新申请。",
       "SERVICE_CONFIGURATION_INCOMPLETE": "服务器配置不完整，请联系管理员。",
+      "CREDENTIAL_DECRYPTION_FAILED": "无法解密已保存的凭据，请联系管理员检查加密主密钥。",
       "FORBIDDEN": "此请求不被允许。",
       "INTERNAL_ERROR": "服务器未能完成请求，请重试。"
     },
@@ -285,6 +286,7 @@
       "QUOTA_TIER_IN_USE": "请先将该套餐下的所有用户调整到其他套餐。",
       "STORAGE_NODE_IN_USE": "此节点仍有文件或待清理对象，无法移除或更换存储位置。请先核对引用和清理任务。",
       "SERVICE_CONFIGURATION_INCOMPLETE": "请补齐服务配置及所需凭据。",
+      "CREDENTIAL_DECRYPTION_FAILED": "无法解密已保存的凭据，请联系管理员检查加密主密钥。",
       "EMAIL_SERVICE_DISABLED": "邮件服务未启用。",
       "NETWORK": "请求未完成，请重试。",
       "UNAUTHORIZED": "请登录后继续。",

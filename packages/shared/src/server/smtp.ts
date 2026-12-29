@@ -1,5 +1,6 @@
 import nodemailer from "nodemailer";
 import { smtpSettingsInputSchema, smtpTransportOptions } from "../admin.js";
+import { ApiFailure, ERROR_CODES } from "../errors.js";
 import { decryptJson } from "./crypto.js";
 import type { renderEmail } from "./email-templates.js";
 import { createLogger } from "./logger.js";
@@ -20,9 +21,12 @@ export function mailerFromSettings(
         setting.secretsEncrypted,
         typeof master === "string" ? master : master(),
       ).password;
-    } catch {
-      logger.error("Stored SMTP credentials could not be decrypted");
-      return null;
+    } catch (err) {
+      logger.error({ err }, "Stored SMTP credentials could not be decrypted");
+      throw new ApiFailure(
+        ERROR_CODES.CREDENTIAL_DECRYPTION_FAILED,
+        "SMTP credentials could not be decrypted",
+      );
     }
   }
   return createSmtpMailer({ ...parsed.data, password });

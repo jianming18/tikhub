@@ -7,7 +7,9 @@ import {
   users,
 } from "@tikhub/db";
 import {
+  ApiFailure,
   adminAlertTypeSchema,
+  ERROR_CODES,
   notificationStatusSchema,
   redisAlertSubjectSchema,
   userRoleSchema,
@@ -128,15 +130,39 @@ async function claimAlert(db: Db, master: string) {
       .select()
       .from(systemSettings)
       .where(eq(systemSettings.key, "smtp"));
-    const mailer = mailerFromSettings(smtp, master);
     const id = eq(events.id, row.event.id);
-    if (!row.enabled || row.event.resolvedAt || !row.verified || !mailer) {
+    if (!row.enabled || row.event.resolvedAt || !row.verified) {
       await tx
         .update(events)
         .set({
           deliveryStatus: status.suppressed,
           deliveryUpdatedAt: new Date(),
-          lastErrorCode: !mailer ? codes.unavailable : null,
+          lastErrorCode: null,
+        })
+        .where(id);
+      await recordMailResult(tx, row.event.id, "suppressed", "admin");
+      return { kind: "suppressed" } as const;
+    }
+    let mailer: ReturnType<typeof mailerFromSettings>;
+    try {
+      mailer = mailerFromSettings(smtp, master);
+    } catch (error) {
+      if (
+        error instanceof ApiFailure &&
+        error.code === ERROR_CODES.CREDENTIAL_DECRYPTION_FAILED
+      ) {
+        await tx.update(events).set({ lastErrorCode: error.code }).where(id);
+        return { kind: "configuration_error", error } as const;
+      }
+      throw error;
+    }
+    if (!mailer) {
+      await tx
+        .update(events)
+        .set({
+          deliveryStatus: status.suppressed,
+          deliveryUpdatedAt: new Date(),
+          lastErrorCode: codes.unavailable,
         })
         .where(id);
       await recordMailResult(tx, row.event.id, "suppressed", "admin");
@@ -188,6 +214,7 @@ export async function dispatchAdminAlerts(
     const claimed = await claimAlert(db, master);
     if (!claimed) break;
     if (claimed.kind === "suppressed") continue;
+    if (claimed.kind === "configuration_error") throw claimed.error;
     const { event, attempts, mailer, email } = claimed;
     const result = await sendAlert(event, email, mailer, siteOrigin).then(
       () => "accepted" as const,

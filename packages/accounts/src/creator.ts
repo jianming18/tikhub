@@ -13,10 +13,12 @@ import {
   platformSchema,
   socialAccountStatusSchema,
 } from "@tikhub/shared";
-import { decryptSecret } from "@tikhub/shared/server";
+import { createLogger, decryptSecret } from "@tikhub/shared/server";
 import { and, eq } from "drizzle-orm";
 import { platformClientFor } from "./platform-oauth.js";
 import { rotateAccountToken, tokenUsable } from "./token.js";
+
+const logger = createLogger({ service: "accounts-creator" });
 
 export type PlatformGate = (
   platform: Platform,
@@ -91,9 +93,21 @@ export async function creatorFor(
               });
               return rotated.account;
             });
-        return await queryCreator(
-          decryptSecret(check(current).accessTokenEncrypted, master),
-        );
+        const resolved = check(current);
+        let accessToken: string;
+        try {
+          accessToken = decryptSecret(resolved.accessTokenEncrypted, master);
+        } catch (err) {
+          logger.error(
+            { err, accountId: resolved.id, platform },
+            "Platform account credentials could not be decrypted",
+          );
+          throw new ApiFailure(
+            ERROR_CODES.CREDENTIAL_DECRYPTION_FAILED,
+            "Platform account credentials could not be decrypted",
+          );
+        }
+        return await queryCreator(accessToken);
       },
       gate(platform),
     );

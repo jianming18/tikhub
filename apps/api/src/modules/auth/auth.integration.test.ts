@@ -605,11 +605,29 @@ describe.runIf(run)("AuthModule API with PostgreSQL", () => {
           from: "tikhub@example.test",
           username: "",
         },
-        secretsEncrypted: encryptJson(
-          { password: "local-smtp-fixture" },
-          masterKey ?? "",
-        ),
+        secretsEncrypted: "not-encrypted",
       });
+      await expectError(
+        await apiPost("/api/auth/request-password-reset", {
+          email: member.email,
+        }),
+        500,
+        ERROR_CODES.CREDENTIAL_DECRYPTION_FAILED,
+      );
+      await expectError(
+        await apiGet("/api/auth/config"),
+        500,
+        ERROR_CODES.CREDENTIAL_DECRYPTION_FAILED,
+      );
+      await db
+        .update(systemSettings)
+        .set({
+          secretsEncrypted: encryptJson(
+            { password: "local-smtp-fixture" },
+            masterKey ?? "",
+          ),
+        })
+        .where(eq(systemSettings.key, "smtp"));
       const registered = await apiPost(signupPath, {
         ...consent,
         name: "Email test",

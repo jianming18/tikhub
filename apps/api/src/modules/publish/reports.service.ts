@@ -23,11 +23,12 @@ export class ReportsService {
     private readonly rateLimit: RateLimitService,
   ) {}
 
-  async exportPublish(owner: string, query: ExportQuery) {
+  async exportPublish(owner: string, query: ExportQuery, admin = false) {
     const filters = await this.publishing.publicationFilters(
       owner,
       query,
       "history",
+      admin && query.scope === "all",
     );
     const load = async () => {
       const rows = await this.database

@@ -4,9 +4,15 @@ import {
   type Transaction,
 } from "@tikhub/db";
 import { platformAdapters } from "@tikhub/platforms";
-import { platformSchema } from "@tikhub/shared";
-import { decryptSecret, encryptSecret } from "@tikhub/shared/server";
+import { ApiFailure, ERROR_CODES, platformSchema } from "@tikhub/shared";
+import {
+  createLogger,
+  decryptSecret,
+  encryptSecret,
+} from "@tikhub/shared/server";
 import { eq } from "drizzle-orm";
+
+const logger = createLogger({ service: "accounts-token" });
 
 type Account = typeof socialAccounts.$inferSelect;
 
@@ -30,9 +36,22 @@ export async function rotateAccountToken(
 ) {
   if (!account.refreshTokenEncrypted)
     throw new Error("Refresh token is missing");
+  let refreshToken: string;
+  try {
+    refreshToken = decryptSecret(account.refreshTokenEncrypted, deps.master);
+  } catch (err) {
+    logger.error(
+      { err, accountId: account.id, platform: account.platform },
+      "Platform account credentials could not be decrypted",
+    );
+    throw new ApiFailure(
+      ERROR_CODES.CREDENTIAL_DECRYPTION_FAILED,
+      "Platform account credentials could not be decrypted",
+    );
+  }
   const tokens = await platformAdapters[account.platform].refresh(
     deps.client,
-    decryptSecret(account.refreshTokenEncrypted, deps.master),
+    refreshToken,
   );
   const scopes = tokens.grantedScopes ?? account.grantedScopes;
   if (tokens.grantedScopes)

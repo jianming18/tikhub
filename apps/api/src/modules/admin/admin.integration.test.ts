@@ -75,6 +75,7 @@ import { AdminMetricsService } from "./admin-metrics.service.js";
 import { AdminSettingsService } from "./admin-settings.service.js";
 import { AdminStorageService } from "./admin-storage.service.js";
 import { AdminUsersService } from "./admin-users.service.js";
+import { dispatchAdminAlerts } from "./alert-delivery.js";
 import { AlertDetectorService } from "./alert-detector.service.js";
 import { publicMetadataCases, publicSiteCases } from "./public-site-cases.js";
 import { queueCases } from "./queue-cases.js";
@@ -824,6 +825,23 @@ describe.runIf(run)("administrator APIs with PostgreSQL", () => {
     expect(decryptJson(saved.secretsEncrypted ?? "", master ?? "")).toEqual({
       clientSecret: "fixture-platform-secret",
     });
+    await db
+      .update(systemSettings)
+      .set({ secretsEncrypted: "not-encrypted" })
+      .where(eq(systemSettings.key, "platform_tiktok"));
+    try {
+      const corrupt = await check(adminCookie);
+      expect(corrupt.status).toBe(500);
+      expect((await corrupt.json()).error).toMatchObject({
+        code: ERROR_CODES.CREDENTIAL_DECRYPTION_FAILED,
+        message: "Platform OAuth credentials could not be decrypted",
+      });
+    } finally {
+      await db
+        .update(systemSettings)
+        .set({ secretsEncrypted: saved.secretsEncrypted })
+        .where(eq(systemSettings.key, "platform_tiktok"));
+    }
     expect(
       (
         await api("/api/admin/settings/platform_tiktok", "PUT", adminCookie, {
@@ -1141,10 +1159,162 @@ describe.runIf(run)("administrator APIs with PostgreSQL", () => {
         "me@example.test",
         expect.objectContaining({ subject: expect.any(String) }),
       );
+      const [savedSmtp] = await db
+        .select()
+        .from(systemSettings)
+        .where(eq(systemSettings.key, "smtp"));
+      await db
+        .update(systemSettings)
+        .set({ secretsEncrypted: "not-encrypted" })
+        .where(eq(systemSettings.key, "smtp"));
+      try {
+        const corrupt = await api(
+          "/api/admin/settings/smtp/test",
+          "POST",
+          adminCookie,
+          { to: "me@example.test" },
+        );
+        expect(corrupt.status).toBe(500);
+        expect((await corrupt.json()).error).toMatchObject({
+          code: ERROR_CODES.CREDENTIAL_DECRYPTION_FAILED,
+          message: "SMTP credentials could not be decrypted",
+        });
+      } finally {
+        if (savedSmtp)
+          await db
+            .update(systemSettings)
+            .set({ secretsEncrypted: savedSmtp.secretsEncrypted })
+            .where(eq(systemSettings.key, "smtp"));
+        else
+          await db.delete(systemSettings).where(eq(systemSettings.key, "smtp"));
+      }
     } finally {
       fetchModels.mockRestore();
       testAi.mockRestore();
       createMailer.mockRestore();
+    }
+  });
+
+  it("keeps alerts pending instead of suppressing them when SMTP credentials cannot be decrypted", async () => {
+    const alertId = `alert-${id}`;
+    const alertType = adminAlertTypeSchema.enum.worker_offline;
+    const subscriptionWhere = and(
+      eq(adminAlertSubscriptions.adminUserId, admin),
+      eq(adminAlertSubscriptions.alertType, alertType),
+    );
+    const [previousSmtp] = await db
+      .select()
+      .from(systemSettings)
+      .where(eq(systemSettings.key, "smtp"));
+    const [previousSubscription] = await db
+      .select()
+      .from(adminAlertSubscriptions)
+      .where(subscriptionWhere);
+    const [previousAdmin] = await db
+      .select({ emailVerified: users.emailVerified })
+      .from(users)
+      .where(eq(users.id, admin));
+    try {
+      await db
+        .update(users)
+        .set({ emailVerified: true })
+        .where(eq(users.id, admin));
+      await db
+        .insert(adminAlertSubscriptions)
+        .values({
+          adminUserId: admin,
+          alertType,
+          enabled: true,
+          threshold: { seconds: 180 },
+          cooldownSeconds: 300,
+        })
+        .onConflictDoUpdate({
+          target: [
+            adminAlertSubscriptions.adminUserId,
+            adminAlertSubscriptions.alertType,
+          ],
+          set: {
+            enabled: true,
+            threshold: { seconds: 180 },
+            cooldownSeconds: 300,
+          },
+        });
+      await db.insert(adminAlertEvents).values({
+        id: alertId,
+        adminUserId: admin,
+        alertType,
+        subjectKey: `subject-${id}`,
+        observedValue: 200n,
+        thresholdSnapshot: { seconds: 180 },
+        triggeredAt: new Date(0),
+        deliveryUpdatedAt: new Date(0),
+        deliveryStatus: "pending",
+      });
+      const smtp = {
+        valueJson: {
+          enabled: true,
+          host: "mail.example.test",
+          port: 587,
+          from: "me@example.test",
+          username: "test",
+        },
+        secretsEncrypted: "not-encrypted",
+      };
+      if (previousSmtp)
+        await db
+          .update(systemSettings)
+          .set(smtp)
+          .where(eq(systemSettings.key, "smtp"));
+      else await db.insert(systemSettings).values({ key: "smtp", ...smtp });
+      await expect(
+        dispatchAdminAlerts(db, master ?? "", async () => webOrigin ?? ""),
+      ).rejects.toMatchObject({
+        code: ERROR_CODES.CREDENTIAL_DECRYPTION_FAILED,
+        message: "SMTP credentials could not be decrypted",
+      });
+      const [row] = await db
+        .select()
+        .from(adminAlertEvents)
+        .where(eq(adminAlertEvents.id, alertId));
+      expect(row).toMatchObject({
+        deliveryStatus: "pending",
+        lastErrorCode: ERROR_CODES.CREDENTIAL_DECRYPTION_FAILED,
+      });
+      expect(row?.lastErrorCode).not.toBe("SMTP_UNAVAILABLE");
+    } finally {
+      await db.delete(adminAlertEvents).where(eq(adminAlertEvents.id, alertId));
+      if (previousSubscription)
+        await db
+          .insert(adminAlertSubscriptions)
+          .values(previousSubscription)
+          .onConflictDoUpdate({
+            target: [
+              adminAlertSubscriptions.adminUserId,
+              adminAlertSubscriptions.alertType,
+            ],
+            set: {
+              enabled: previousSubscription.enabled,
+              threshold: previousSubscription.threshold,
+              cooldownSeconds: previousSubscription.cooldownSeconds,
+              updatedAt: previousSubscription.updatedAt,
+            },
+          });
+      else await db.delete(adminAlertSubscriptions).where(subscriptionWhere);
+      if (previousSmtp)
+        await db
+          .update(systemSettings)
+          .set({
+            valueJson: previousSmtp.valueJson,
+            secretsEncrypted: previousSmtp.secretsEncrypted,
+          })
+          .where(eq(systemSettings.key, "smtp"));
+      else
+        await db.delete(systemSettings).where(eq(systemSettings.key, "smtp"));
+      if (previousAdmin)
+        await db
+          .update(users)
+          .set({ emailVerified: previousAdmin.emailVerified })
+          .where(eq(users.id, admin));
     }
   });
 

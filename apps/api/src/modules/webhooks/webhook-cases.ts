@@ -204,4 +204,21 @@ export async function webhookCases(
     ERROR_CODES.SERVICE_CONFIGURATION_INCOMPLETE,
     "Platform OAuth credentials are missing",
   );
+  await db.insert(systemSettings).values({
+    key: "platform_tiktok",
+    valueJson: { clientId: payload.client_key },
+    secretsEncrypted: "not-encrypted",
+  });
+  try {
+    await expectError(
+      await send(),
+      500,
+      ERROR_CODES.CREDENTIAL_DECRYPTION_FAILED,
+      "Platform OAuth credentials could not be decrypted",
+    );
+  } finally {
+    await db
+      .delete(systemSettings)
+      .where(eq(systemSettings.key, "platform_tiktok"));
+  }
 }
