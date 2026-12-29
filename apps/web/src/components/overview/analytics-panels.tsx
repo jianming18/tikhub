@@ -28,16 +28,20 @@ import { SegmentedGroup, SegmentedItem } from "@/components/shadcn/radio-group";
 import { Skeleton } from "@/components/shadcn/skeleton";
 import { Avatar } from "@/components/shadcn/workspace-elements";
 import { ToggleField } from "@/components/shadcn/workspace-fields";
-import {
-  platformColors as colors,
-  PlatformSeriesKey,
-  platformSeries,
-} from "@/components/workspace/platform-series";
 import { formatMetric, utcTick } from "@/lib/overview-format";
 import { useWorkspaceQuery } from "@/lib/workspace-api";
 import { updateSearch } from "@/lib/workspace-search";
-import { analyticsDays, closingChange, utcRows } from "./analytics-days";
-import { analyticsMetrics } from "./analytics-metrics";
+import {
+  analyticsMetrics,
+  closingChange,
+  platformColors as colors,
+  hasIsolatedPoint,
+  metricDomain,
+  platformSeries,
+  rowsFor,
+  seriesFor,
+  trendHint,
+} from "./analytics-series";
 import { AnalyticsTable } from "./analytics-table";
 import {
   type ChartTooltipCursor,
@@ -45,12 +49,11 @@ import {
   chartTooltip,
   chartXAxis,
   chartYAxis,
+  isolatedDots,
 } from "./chart-parts";
 import { EmptyPanel } from "./insight-placeholder";
 import { InsightState } from "./insight-ui";
-import { isolatedDots } from "./mini-trend";
 import { PlatformMark } from "./platform-mark";
-import { hasIsolatedPoint, trendHint } from "./platform-trend";
 
 type Trend = z.output<typeof trendResultSchema>;
 type Metric = z.output<typeof accountMetricSchema>;
@@ -117,8 +120,23 @@ function DeltaBadge({
   );
 }
 
-function seriesFor(data: Trend, metric: Metric) {
-  return data.series.filter((row) => row.metric === metric);
+function PlatformSeriesKey({ platform }: { platform: Platform }) {
+  const { color, strokeDasharray } = platformSeries(platform);
+  return (
+    <svg width="26" height="10" aria-hidden="true">
+      <path
+        d="M0 5H26"
+        stroke={color}
+        strokeWidth={2}
+        strokeDasharray={strokeDasharray}
+      />
+      {platform === platformSchema.enum.tiktok ? (
+        <rect x={10} y={2} width={6} height={6} fill={color} />
+      ) : (
+        <circle cx={13} cy={5} r={3} fill={color} />
+      )}
+    </svg>
+  );
 }
 type PanelProps = Omit<Props, "data"> & {
   disconnected: boolean;
@@ -296,19 +314,6 @@ export function AnalyticsPanels(props: PanelProps) {
     </>
   );
 }
-function metricDomain(
-  metric: Metric,
-  values: number[],
-): [number | "auto", number | "auto"] {
-  if (metric !== accountMetricSchema.enum.followers || values.length === 0)
-    return [0, "auto"];
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  const span = Math.max(max - min, Math.round(max * 0.02), 1);
-  const pad = Math.ceil(span * 0.15);
-  return [Math.max(0, Math.floor(min - pad)), Math.ceil(max + pad)];
-}
-
 function PlatformPreview({
   metric,
   rows,
@@ -388,22 +393,6 @@ function PlatformPreview({
   );
 }
 
-function rowsFor(data: Trend, metric: Metric) {
-  const rows = utcRows(
-    data.from,
-    data.to,
-    (label): { label: string } & Partial<Record<Platform, number | null>> => ({
-      label,
-    }),
-  );
-  for (const series of seriesFor(data, metric)) {
-    const days = analyticsDays(data.from, data.to, series.points);
-    rows.forEach((row, index) => {
-      row[series.platform] = days?.[index]?.value ?? null;
-    });
-  }
-  return rows;
-}
 function Leaders({
   data,
   metric,

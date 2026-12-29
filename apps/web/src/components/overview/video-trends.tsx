@@ -15,6 +15,7 @@ import {
   TableRow,
 } from "@/components/shadcn/table";
 import { TableViewport } from "@/components/shadcn/workspace-elements";
+import { hasIsolatedPoint } from "./analytics-series";
 import {
   chartGrid,
   chartTooltip,
@@ -22,7 +23,6 @@ import {
   chartYAxis,
   lineTooltipCursor,
 } from "./chart-parts";
-import { hasIsolatedPoint } from "./platform-trend";
 
 type Metric = z.output<typeof videoMetricSchema>;
 

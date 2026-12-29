@@ -21,7 +21,7 @@ import { useDisplayDates } from "@/lib/display-preferences";
 import { formatMetric } from "@/lib/overview-format";
 import { useWorkspaceQuery } from "@/lib/workspace-api";
 import { formatDuration } from "../media/media-duration";
-import { engagementRate } from "./analytics-metrics";
+import { engagementRate } from "./analytics-series";
 import {
   CoverageLine,
   InsightState,

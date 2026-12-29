@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { CartesianGrid, XAxis, YAxis, type YAxisProps } from "recharts";
 import { ChartTooltip, ChartTooltipContent } from "@/components/shadcn/chart";
 import { formatMetric, utcTick } from "@/lib/overview-format";
+import { isIsolatedPoint } from "./analytics-series";
 
 // Recharts discovers axes and tooltips by inspecting the chart's children and
 // flattens fragments, so these helpers return elements to call inside the
@@ -17,6 +18,13 @@ export const lineTooltipCursor = {
 export type ChartTooltipCursor =
   | { fill: string; stroke: string }
   | { stroke: string; strokeDasharray: string };
+
+export function isolatedDots(values: (number | null)[], color: string) {
+  return ({ index, cx, cy }: { index: number; cx?: number; cy?: number }) =>
+    isIsolatedPoint(values, index) ? (
+      <circle cx={cx} cy={cy} r={2} fill={color} />
+    ) : null;
+}
 
 export function chartGrid() {
   return <CartesianGrid vertical={false} stroke="var(--color-border)" />;
