@@ -113,6 +113,26 @@ describe("publication preview", () => {
       date: form.timing.date,
     });
   });
+  it("resolves a scheduled target in its own time zone and keeps an original schedule", () => {
+    const { form } = newRow("file");
+    form.timing = {
+      timing: "scheduled",
+      date: { date: "2030-01-03", time: "12:15" },
+      timeZone: "Asia/Shanghai",
+    };
+    expect(targetEdit(form, tiktok, "tt")).toMatchObject({
+      scheduledAt: "2030-01-03T12:15:00.000+08:00",
+      scheduleTimeZone: "Asia/Shanghai",
+    });
+    form.timing.original = {
+      scheduledAt: "2030-01-03T04:15:00.000Z",
+      scheduleTimeZone: "UTC",
+    };
+    expect(targetEdit(form, tiktok, "tt")).toMatchObject({
+      scheduledAt: "2030-01-03T04:15:00.000Z",
+      scheduleTimeZone: "UTC",
+    });
+  });
 });
 
 describe("platform settings summary", () => {

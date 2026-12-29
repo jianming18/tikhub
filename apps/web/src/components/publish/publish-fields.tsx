@@ -231,13 +231,6 @@ export function CopyFields({
   );
 }
 
-export type ScheduleValue = { date: string | null; time: string };
-
-export function scheduledIso({ date, time }: ScheduleValue) {
-  const timestamp = date && time ? Date.parse(`${date}T${time}Z`) : Number.NaN;
-  return Number.isFinite(timestamp) ? new Date(timestamp).toISOString() : null;
-}
-
 export const ScheduleField = dynamic(
   () => import("./schedule-field").then((m) => m.ScheduleField),
   { loading: () => <Skeleton style={{ height: 60 }} /> },

@@ -8,15 +8,14 @@ import {
   type PublishTargetEdit,
   platformSchema,
   publishFields,
-  resolveCalendarTime,
   type SocialAccount,
 } from "@tikhub/shared";
-import { type ScheduleValue, scheduledIso } from "./publish-fields";
 import {
   defaultTiktok,
   defaultYoutube,
   type PlatformFormParams,
 } from "./publish-parameter-fields";
+import { type ScheduleValue, scheduledIso } from "./schedule-value";
 
 const { tiktok, youtube } = platformSchema.enum;
 const emptyCopy: PublishCopy = { title: "", description: "", tags: [] };
@@ -70,19 +69,11 @@ function scheduleEdit(timing: Timing) {
   if (timing.timing === "now")
     return { scheduledAt: null, scheduleTimeZone: null };
   if (timing.original) return timing.original;
-  if (timing.timeZone) {
-    const resolved = resolveCalendarTime(
-      timing.date.date,
-      timing.date.time,
-      timing.timeZone,
-    );
-    return {
-      scheduledAt: resolved.kind === "valid" ? resolved.scheduledAt : null,
-      scheduleTimeZone: timing.timeZone,
-    };
-  }
-  const scheduledAt = scheduledIso(timing.date);
-  return { scheduledAt, scheduleTimeZone: "UTC" };
+  const zone = timing.timeZone ?? "UTC";
+  return {
+    scheduledAt: scheduledIso(timing.date, zone),
+    scheduleTimeZone: zone,
+  };
 }
 
 export function targetEdit(

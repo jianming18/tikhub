@@ -11,7 +11,7 @@ import {
   TimeSelect,
 } from "@/components/shadcn/date-time-picker";
 import { Label } from "@/components/shadcn/label";
-import type { ScheduleValue } from "./publish-fields";
+import type { ScheduleValue } from "./schedule-value";
 
 function formatZoneLabel(zone: string, date?: Date): string {
   if (zone === "UTC") return "UTC";

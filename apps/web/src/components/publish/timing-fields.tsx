@@ -1,6 +1,5 @@
 "use client";
 
-import { resolveCalendarTime } from "@tikhub/shared";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 import { RadioGroup, RadioOption } from "@/components/shadcn/editor-fields";
@@ -12,6 +11,7 @@ import {
 import { useDisplayDates } from "@/lib/display-preferences";
 import type { Timing } from "./publish-editor-model";
 import { ScheduleField } from "./publish-fields";
+import { resolveScheduleValue } from "./schedule-value";
 
 export function TimingFields({
   compact = false,
@@ -30,7 +30,7 @@ export function TimingFields({
   const zone = value.timeZone ?? displayZone;
   const time =
     value.timing === "scheduled" && zone
-      ? resolveCalendarTime(value.date.date, value.date.time, zone)
+      ? resolveScheduleValue(value.date, zone)
       : undefined;
   const scheduledSummary =
     compact &&

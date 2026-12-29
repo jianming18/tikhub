@@ -6,25 +6,27 @@ import {
   IconTrash,
 } from "@tabler/icons-react";
 import {
-  calendarClock,
-  calendarDate,
   ERROR_CODES,
   type MediaListItem,
   mediaFileStatusSchema,
   minimumScheduleLeadMs,
   publishCalendarRescheduleSchema,
   publishRescheduleResultSchema,
-  resolveCalendarTime,
   type SocialAccount,
 } from "@tikhub/shared";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
+import { ScheduleField } from "@/components/publish/publish-fields";
 import {
-  ScheduleField,
+  isSameScheduleSnapshot,
+  resolveScheduleValue,
+  type ScheduleSnapshot,
   type ScheduleValue,
-} from "@/components/publish/publish-fields";
+  scheduleSnapshotFromJob,
+  scheduleValueFromSnapshot,
+} from "@/components/publish/schedule-value";
 import { VideoPreview } from "@/components/publish/video-preview";
 import { Badge } from "@/components/shadcn/badge";
 import { Button } from "@/components/shadcn/button";
@@ -369,47 +371,6 @@ function BusinessErrorHint() {
   );
 }
 
-export type ScheduleSnapshot = {
-  scheduledAt: string;
-  timeZone: string;
-  version: number;
-};
-
-export function scheduleSnapshotFromJob(
-  job: Pick<
-    MediaListItem["scheduledJobs"][number],
-    "scheduledAt" | "scheduleTimeZone" | "version"
-  >,
-  displayZone: string,
-): ScheduleSnapshot {
-  return {
-    scheduledAt: job.scheduledAt,
-    timeZone: job.scheduleTimeZone ?? displayZone,
-    version: job.version,
-  };
-}
-
-export function scheduleValueFromSnapshot(
-  snapshot: ScheduleSnapshot,
-): ScheduleValue {
-  const instant = new Date(snapshot.scheduledAt);
-  return {
-    date: calendarDate(instant, snapshot.timeZone),
-    time: calendarClock(instant, snapshot.timeZone),
-  };
-}
-
-export function isSameScheduleSnapshot(
-  a: ScheduleSnapshot,
-  b: ScheduleSnapshot,
-) {
-  return (
-    a.version === b.version &&
-    a.scheduledAt === b.scheduledAt &&
-    a.timeZone === b.timeZone
-  );
-}
-
 function ScheduleEditor({
   job,
   onSaved,
@@ -446,7 +407,7 @@ function ScheduleEditor({
   const current = new Date(baseline.scheduledAt);
   const selected =
     date.date && date.time
-      ? resolveCalendarTime(date.date, date.time, baseline.timeZone)
+      ? resolveScheduleValue(date, baseline.timeZone)
       : undefined;
   const unchanged =
     selected?.kind === "valid" &&
