@@ -11,7 +11,7 @@
 - **零前置业务配置**：部署阶段**不需要**提前准备域名、R2 存储、TikTok/YouTube 密钥、SMTP 或 AI 密钥；运行期配置均在容器启动后通过管理员后台完成。
 - **基础资源建议**　可从 2 vCPU、4 GB 内存与 40 GB SSD 起步，为 PostgreSQL 数据与 WAL、Core 的 AOF、镜像和构建缓存预留空间，按上传带宽与任务积压调整。
 - **操作系统**：主流 Linux 发行版（如 Debian / Ubuntu）。
-- **响应压缩** 初装 Caddyfile 与管理页下发的域名配置均由 Caddy 协商 zstd 或 gzip，转发到 Web 时移除压缩协商头。带哈希的 Next.js 静态资源沿用长期缓存头，登录与业务响应不设公共缓存。
+- **响应压缩** 初装 Caddyfile 与管理页下发的域名配置均由 Caddy 协商 zstd 或 gzip，转发到 Web 与 API 时移除压缩协商头。带哈希的 Next.js 静态资源沿用长期缓存头，登录与业务响应不设公共缓存。
 - **HTTPS 与 HSTS**　绑定域名后由 Caddy 自动签发与续期证书并跳转 HTTPS；绑定后的 HTTPS 站点响应下发 `Strict-Transport-Security: max-age=86400`。详见[绑定站点域名与自动 HTTPS](#4-初装向导与部署后后台配置)。
 - **网络端口**：防火墙与安全组仅放行 `80/TCP` 与 `443/TCP`，**严禁对外暴露 PostgreSQL（5432）、`web`（3000）、`api`（3001）或 Caddy Admin API（2019）端口**。
 
@@ -79,21 +79,21 @@ curl -fsSL https://cnb.cool/mrzhang193/tikhub/-/git/raw/main/deploy/install.sh |
 
 生产编排文件由安装器从镜像 `/opt/tikhub-release` 提取，包含八个核心服务并运行在同一私有桥接网络中（另有一次性 `temporal-admin-tools`）：
 
-| 服务名                 | 职责                                                                                                                         | 对外端口                   | 持久化卷                                                 |
-| :--------------------- | :--------------------------------------------------------------------------------------------------------------------------- | :------------------------- | :------------------------------------------------------- |
-| `caddy`                | 初始监听 `:80` 代理至 `web:3000`；绑定域名后自动签发/续期 ACME 证书并跳转 HTTPS；提供内网 Admin API（`http://caddy:2019`）   | `80:80`、`443:443`         | `caddy_data`（证书与密钥）、`caddy_config`（运行期配置） |
-| `web`                  | 运行 Next.js 生产服务（页面与 `/api/*` 同源代理）                                                                            | 无（仅内网暴露给 `caddy`） | `setup_data`（初装令牌）                                 |
-| `api`                  | 运行 NestJS 业务接口（`/api/*` 实际处理方；111 个 live 方法为旧 Next route 口径，API 实际注册 118 个路由）                   | 无（仅内网暴露给 `web`）   | `setup_data`（初装令牌）                                 |
-| `worker`               | 投递事务 Outbox、经 Temporal 执行业务任务与调度维护                                                                          | 无                         | 无                                                       |
-| `temporal`             | Temporal Server（`temporalio/server:1.33.0`），复用 `postgres` 的 `temporal`/`temporal_visibility` 库；无 ES/UI，仅内网 7233 | 无                         | 无（数据在 `postgres_data`）                             |
-| `temporal-admin-tools` | `temporalio/admin-tools:1.33.0`，一次性运维容器（`profiles: ["tools"]`），用于 schema 初始化、namespace 创建与排查           | 无                         | 无                                                       |
-| `redis-core`           | 会话辅助、限流、锁、平台门控，512 MB，AOF                                                                                    | 仅内网                     | `redis_core_data`                                        |
-| `redis-cache`          | 查询缓存，256 MB，allkeys-lfu                                                                                                | 仅内网                     | tmpfs                                                    |
-| `postgres`             | 持久化业务数据库（业务数据、会话、加密配置与 `task_outbox` 表）                                                              | 无（仅内网访问）           | `postgres_data`                                          |
+| 服务名                 | 职责                                                                                                                               | 对外端口                            | 持久化卷                                                 |
+| :--------------------- | :--------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------- | :------------------------------------------------------- |
+| `caddy`                | 初始 `:80`：`/api` 与 `/api/*` 直连 `api:3001`，其余代理 `web:3000`；绑定域名后自动签发/续期 ACME 证书并跳转 HTTPS；Admin API 2019 | `80:80`、`443:443`                  | `caddy_data`（证书与密钥）、`caddy_config`（运行期配置） |
+| `web`                  | 运行 Next.js 生产服务（页面；保留 `/api/*` 同源 rewrite 供本地开发）                                                               | 无（仅内网暴露给 `caddy`）          | `setup_data`（初装令牌）                                 |
+| `api`                  | 运行 NestJS 业务接口（`/api/*` 实际处理方；111 个 live 方法为旧 Next route 口径，实际注册 118 个路由）                             | 无（仅内网暴露给 `caddy` 与 `web`） | `setup_data`（初装令牌）                                 |
+| `worker`               | 投递事务 Outbox、经 Temporal 执行业务任务与调度维护                                                                                | 无                                  | 无                                                       |
+| `temporal`             | Temporal Server（`temporalio/server:1.33.0`），复用 `postgres` 的 `temporal`/`temporal_visibility` 库；无 ES/UI，仅内网 7233       | 无                                  | 无（数据在 `postgres_data`）                             |
+| `temporal-admin-tools` | `temporalio/admin-tools:1.33.0`，一次性运维容器（`profiles: ["tools"]`），用于 schema 初始化、namespace 创建与排查                 | 无                                  | 无                                                       |
+| `redis-core`           | 会话辅助、限流、锁、平台门控，512 MB，AOF                                                                                          | 仅内网                              | `redis_core_data`                                        |
+| `redis-cache`          | 查询缓存，256 MB，allkeys-lfu                                                                                                      | 仅内网                              | tmpfs                                                    |
+| `postgres`             | 持久化业务数据库（业务数据、会话、加密配置与 `task_outbox` 表）                                                                    | 无（仅内网访问）                    | `postgres_data`                                          |
 
 > 镜像版本约束：配套编排中的 Redis、`postgres`、`caddy`、`temporalio/server` 与 `temporalio/admin-tools` 均须钉死正式版版本号，禁止 `latest`；在线安装固定应用镜像摘要，本地安装使用镜像 ID，实际引用记录于 `deployment.json`。
 
-Compose 为 Web 与 API 启用 `TRUST_CADDY_CLIENT_IP`。[初始代理](../../deploy/Caddyfile)和[域名下发](../../apps/api/src/modules/admin/settings-domain.service.ts)均覆写 `X-Tikhub-Client-IP`。禁止对公网开放 Web/API 端口。Caddy 前再接代理时同一上游可能共用 IP 预算。若存在 `/config/caddy/autosave.json`，容器会用 `--resume` 恢复已保存配置。开放流量前核对实际生效的所有代理路由均覆写该头，仅替换 Caddyfile 无法更新已恢复的路由。
+Compose 为 Web 与 API 启用 `TRUST_CADDY_CLIENT_IP`。[初始代理](../../deploy/Caddyfile)和[域名下发](../../apps/api/src/modules/admin/settings-domain.service.ts)均覆写 `X-Tikhub-Client-IP`，`/api` 直连与页面代理两路一致。禁止对公网开放 Web/API 端口。Caddy 前再接代理时同一上游可能共用 IP 预算。若存在 `/config/caddy/autosave.json`，容器会用 `--resume` 恢复已保存配置。开放流量前核对实际生效的所有代理路由均覆写该头，仅替换 Caddyfile 无法更新已恢复的路由。
 
 [Compose](../../deploy/docker-compose.yml) 用两个密码构造 Web、API 与 Worker 的 `REDIS_CORE_URL` 和 `REDIS_CACHE_URL`。当前编排使用[默认前缀与超时](../development/environment.md)，没有透传同名可选参数。两个 Redis 端口均不映射到宿主机。
 

@@ -13,32 +13,43 @@ export function caddyRequest(
   };
 }
 
+const encode = {
+  handler: "encode",
+  encodings: { zstd: {}, gzip: {} },
+  prefer: ["zstd", "gzip"],
+};
+
+function proxy(dial: string) {
+  return {
+    handler: "reverse_proxy",
+    headers: {
+      request: {
+        delete: ["Accept-Encoding"],
+        set: { "X-Tikhub-Client-IP": ["{http.request.remote.host}"] },
+      },
+    },
+    transport: { protocol: "http", compression: false },
+    upstreams: [{ dial }],
+  };
+}
+
+const proxyHandlers = [
+  encode,
+  {
+    handler: "subroute",
+    routes: [
+      { match: [{ path: ["/api", "/api/*"] }], handle: [proxy("api:3001")] },
+      { handle: [proxy("web:3000")] },
+    ],
+  },
+];
+
 export function domainConfig(
   domain: string,
   bootstrapHost: string,
   adminOrigin: string,
   closeBootstrap = false,
 ) {
-  const proxy = {
-    handle: [
-      {
-        handler: "encode",
-        encodings: { zstd: {}, gzip: {} },
-        prefer: ["zstd", "gzip"],
-      },
-      {
-        handler: "reverse_proxy",
-        headers: {
-          request: {
-            delete: ["Accept-Encoding"],
-            set: { "X-Tikhub-Client-IP": ["{http.request.remote.host}"] },
-          },
-        },
-        transport: { protocol: "http", compression: false },
-        upstreams: [{ dial: "web:3000" }],
-      },
-    ],
-  };
   return {
     admin: { listen: ":2019", origins: [adminOrigin] },
     apps: {
@@ -54,7 +65,7 @@ export function domainConfig(
                   routes: [
                     {
                       match: [{ host: [bootstrapHost] }],
-                      ...proxy,
+                      handle: proxyHandlers,
                     },
                   ],
                 },
@@ -71,7 +82,7 @@ export function domainConfig(
                       set: { "Strict-Transport-Security": ["max-age=86400"] },
                     },
                   },
-                  ...proxy.handle,
+                  ...proxyHandlers,
                 ],
               },
             ],

@@ -1,6 +1,6 @@
 # 部署最小变更路径
 
-一键部署的入口、命令、脚本与操作流程保持不变：Caddy 仍代理 Web，Web 把 `/api/*` 代理到新增的 API 服务；镜像发布扩展为 Web、Worker 与 API 三个镜像，安装脚本拉取并校验三个镜像并记录 API 镜像。迁移、种子、初装令牌与状态检查仍使用 Web 容器。
+一键部署的入口、命令、脚本与操作流程保持不变：Caddy 仍代理 Web，Web 把 `/api/*` 代理到新增的 API 服务（后续更新：Caddy 现将 `/api` 与 `/api/*` 直连 API，见 [ADR 0014](0014-caddy-direct-api-proxy.md)）；镜像发布扩展为 Web、Worker 与 API 三个镜像，安装脚本拉取并校验三个镜像并记录 API 镜像。迁移、种子、初装令牌与状态检查仍使用 Web 容器。
 
 ## Considered Options
 

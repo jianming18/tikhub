@@ -1551,14 +1551,44 @@ describe.runIf(run)("administrator APIs with PostgreSQL", () => {
         expect(handlers.slice(server === "site" ? 1 : 0)).toMatchObject([
           { handler: "encode", prefer: ["zstd", "gzip"] },
           {
-            handler: "reverse_proxy",
-            headers: {
-              request: {
-                delete: ["Accept-Encoding"],
-                set: { "X-Tikhub-Client-IP": ["{http.request.remote.host}"] },
+            handler: "subroute",
+            routes: [
+              {
+                match: [{ path: ["/api", "/api/*"] }],
+                handle: [
+                  {
+                    handler: "reverse_proxy",
+                    headers: {
+                      request: {
+                        delete: ["Accept-Encoding"],
+                        set: {
+                          "X-Tikhub-Client-IP": ["{http.request.remote.host}"],
+                        },
+                      },
+                    },
+                    transport: { compression: false },
+                    upstreams: [{ dial: "api:3001" }],
+                  },
+                ],
               },
-            },
-            transport: { compression: false },
+              {
+                handle: [
+                  {
+                    handler: "reverse_proxy",
+                    headers: {
+                      request: {
+                        delete: ["Accept-Encoding"],
+                        set: {
+                          "X-Tikhub-Client-IP": ["{http.request.remote.host}"],
+                        },
+                      },
+                    },
+                    transport: { compression: false },
+                    upstreams: [{ dial: "web:3000" }],
+                  },
+                ],
+              },
+            ],
           },
         ]);
       }

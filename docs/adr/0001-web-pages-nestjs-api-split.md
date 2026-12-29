@@ -1,6 +1,6 @@
 # Web 只做页面与 SSR 适配，NestJS 承接全部业务接口
 
-浏览器继续请求同源 `/api/...`，由 Next.js 的 `fallback` rewrite 代理到 NestJS API；Web 不再保留 `app/api` route，也不引入跨域直连。这样保持同源 cookie、CSP `connect-src 'self'` 与一键部署入口不变，同时让业务接口集中在 NestJS 中。
+浏览器继续请求同源 `/api/...`，由 Next.js 的 `fallback` rewrite 代理到 NestJS API；Web 不再保留 `app/api` route，也不引入跨域直连。生产入口随后改由 Caddy 将 `/api` 与 `/api/*` 直连 API，见 [ADR 0014](0014-caddy-direct-api-proxy.md)；Web 的 rewrite 保留用于本地开发。这样保持同源 cookie、CSP `connect-src 'self'` 与一键部署入口不变，同时让业务接口集中在 NestJS 中。
 
 ## Considered Options
 

@@ -17,7 +17,7 @@ pnpm --filter @tikhub/api typecheck
 - 纯文档改动：运行 `pnpm run docs:check` 与 `git diff --check`。
 - 集成测试需要 PostgreSQL 与双 Redis（Core/Cache），Temporal 集成测试另需 Temporal 开发服务器（`TIKHUB_TEMPORAL_ADDRESS`）；本机可通过 Docker（`postgres:18.3`、`redis:8.2.3-alpine`）与 Temporal CLI 隔离运行。
 - 本机测试、构建与缓存目录统一放在仓库外（当前开发机约定为 `/data` 下）。
-- `apps/api` 测试由根 `vitest.config.ts` 的 `unplugin-swc` 插件转换，覆盖 NestJS DI/装饰器元数据、路由、全局过滤器/拦截器/守卫、raw body、流式/多 `Set-Cookie`/303/204、`WebResponseAdapter`、`parseBody`/`queryInput`/`readBoundedBody` 与 API env；`pnpm test --maxWorkers=2` 自动包含。
+- `apps/api` 测试由根 `vitest.config.ts` 的 `unplugin-swc` 插件转换，覆盖 NestJS DI/装饰器元数据、路由、全局过滤/拦截/守卫、raw body、流式与 `WebResponseAdapter` 等；`pnpm test --maxWorkers=2` 自动包含。
 
 ## 2. 浏览器回归脚本（真实模式）
 
@@ -43,15 +43,15 @@ pnpm --filter @tikhub/api typecheck
 ## 3. 批次 0 工具链与代理 spike 结论
 
 - **NestJS 11.2.7 + TS 6.0.3 + Node 26.15.0 ESM**：`tsc` 构建 `dist/main.js` 可启动响应；CJS 包经 Node ESM 互操作正常，无需回退 CJS。
-- **Vitest 装饰器元数据**：`unplugin-swc` + `@swc/core` 仅对 `apps/api/**` 启用，`emitDecoratorMetadata` 生效；`biome.json` 对 `apps/api/**` 关闭 `useImportType`，避免 `design:paramtypes` 退化。
+- **Vitest 装饰器元数据**：`unplugin-swc` + `@swc/core` 仅对 `apps/api/**` 启用，`emitDecoratorMetadata` 生效；`biome.json` 对该目录关闭 `useImportType`。
 - **Knip**：`knip.json` 增加 `apps/api` entry `src/main.ts` 后无 NestJS 装饰器/依赖误报；`@public` 未使用。
 - **fresh clone typecheck**：`next.config.ts` 顶层不能加载未构建 workspace 包；`securityHeaders` 改为 `headers()` 内动态导入 `security-headers.mjs`，保持 `tourPolicy` 单一实现，fresh clone 无 `dist` 时 typecheck 通过。
-- **Next 代理**：临时 API spike 路由验证 raw body、多 `Set-Cookie`、303、Range 200/206/416、HEAD、CSV BOM/CRLF、`X-Tikhub-Client-IP`/`Origin`/`Cookie`/`Accept` 透传、错误 envelope、安全头、30 并发 keep-alive、客户端断开取消流与 35 秒流式响应；当时现有 `app/api/**` route 优先命中（批次 9 已删除最后的 Web route，所有 `/api/*` 均落到 API）。
-- **rewrite 阶段修正**：Next `afterFiles` 在动态路由前匹配，会遮蔽 `/api/auth/[...all]` 等动态 route；改用 `fallback` 后静态与动态 route 优先命中，仅未匹配 `/api/*` 落到 API。集成测试需同时启动 API（未匹配路径由 API 返回 404 envelope）；`tikhub_it_up` 使用 `next start` 读取构建产物，需先以 `API_INTERNAL_URL=http://127.0.0.1:3001` 构建 Web；批次 1 起 Web 就绪检查 `/api/setup/status` 由 API 提供，需先启动 API 3001 再执行 `tikhub_it_web_start_all`。
+- **Next 代理**：临时 API spike 路由验证 raw body、多 `Set-Cookie`、303、Range 200/206/416、HEAD、CSV BOM/CRLF、`X-Tikhub-Client-IP`/`Origin`/`Cookie`/`Accept` 透传、错误 envelope、安全头、30 并发 keep-alive、客户端断开取消流与 35 秒流式响应；批次 9 已删除最后的 Web route，所有 `/api/*` 均落到 API。
+- **rewrite 阶段修正**：Next `afterFiles` 在动态路由前匹配，会遮蔽 `/api/auth/[...all]` 等动态 route；改用 `fallback` 后静态与动态 route 优先命中，仅未匹配 `/api/*` 落到 API。集成测试需同时启动 API（未匹配路径由 API 返回 404 envelope）；`tikhub_it_up` 使用 `next start` 读取构建产物，需先以 `API_INTERNAL_URL=http://127.0.0.1:3001` 构建 Web 并先启动 API 3001。
 - **代理配置修正**：`proxyTimeout` 单位为毫秒，`90` 会在约 90ms 断开流式响应，实际设为 `90_000`；`proxyClientMaxBodySize` 默认 10MB，设为 `20mb` 后 12MB/16MB 原样到达 API，17MB 由 API 返回 `VALIDATION_ERROR` 400。
 - **Host 行为**：Next 代理把 `x-forwarded-host` 设为原始 `Host`，上游 `Host` 改为目标地址；API `WebResponseAdapter` 优先用 `x-forwarded-host` 归一化 `host`，`authOrigin`/`client-errors` 逻辑不变。`x-forwarded-proto` 由上游透传；`x-tikhub-next` 不经过 `/api`，API 不依赖该头。
 - **方法不匹配**：Nest/Express 默认返回 404 `NOT_FOUND` envelope，Next 原 route 为 405 + `Allow`；批次 1 未新增路由方法表中间件，保留为已知差异（未知 auth 子路径与 `POST /api/setup/mock-state` 均返回 404 `NOT_FOUND`）。
-- **回退结论**：Next `fallback` 代理满足当前硬要求，保持默认方案；Caddy `/api/*` 直连继续作为可选二期。
+- **回退结论**：Next `fallback` 代理保留用于本地开发；生产 Caddy `/api` 直连已实施，见 §13 与 [ADR 0014](../adr/0014-caddy-direct-api-proxy.md)。
 
 ## 4. 批次 1 验收记录（AuthModule：8 个 live 方法，旧 Next route 口径）
 
@@ -122,9 +122,12 @@ pnpm --filter @tikhub/api typecheck
 - **脚本与编排**：`bash deploy/install-pull.test.sh`、`bash deploy/install-setup.test.sh` 通过；`docker compose -f deploy/docker-compose.yml config --quiet` 通过（测试 env）。
 - **全新安装**：临时目录用本地三镜像运行 `deploy/install.sh`（`--local-web-image/--local-worker-image/--local-api-image`）；caddy/web/api/worker/postgres/redis-core/redis-cache/temporal 全部 healthy，`temporal-admin-tools` 一次性容器可执行 `temporal operator cluster health`（SERVING）与 namespace 查询；`deployment.json` 含 `apiImage`，`.env` 含 `TIKHUB_API_IMAGE`。经 Caddy 完成 `/setup` 初装创建管理员（令牌文件自动删除）→ 登录 → `/overview` `/accounts` `/media` `/publish` `/calendar` `/settings` `/admin` 均 200；`/api/setup/status`、`/api/auth/config`、`/api/accounts`、`/api/overview`、`/api/admin/health` 正常；Worker 心跳 `running`、Temporal Schedule `tikhub-maintenance` 已创建。
 - **升级**：同镜像新 tag 再次运行 `install.sh`，管理员与 `.env` 密钥保留，全部服务 healthy、无容器重启，`deployment.json` 更新且含 `apiImage`，登录与页面正常。
-- **未验边界**：真实 R2/TikTok/YouTube/SMTP/OpenAI 联调（无凭据）；真实 CNB 流水线执行（本机无 CNB，仅静态核对配置与本地等价构建/发布命令）；Caddy 直连 `/api` 仍为可选二期。
+- **Caddy `/api` 直连**：配置同步断言、`caddy:2.11.2-alpine` 容器路由验证与未验边界见 [ADR 0014](../adr/0014-caddy-direct-api-proxy.md) 的 Verification 段；`admin.integration.test.ts` 的 `domainConfig` 断言同步更新。
+- **未验边界**：真实 R2/TikTok/YouTube/SMTP/OpenAI 联调（无凭据）；真实 CNB 流水线执行（本机无 CNB，仅静态核对配置与本地等价构建/发布命令）；真实公网 DNS/TLS/ACME 与生产 Caddy 重载。
 
 ## 14. 验收边界
+
+## 15. 验收边界
 
 - 单元测试与集成测试中的故障模拟不等价于生产验收。
 - **真实外部服务必须单独验收**：TikTok / YouTube OAuth 与发布权限、公网 Webhook 回调、Cloudflare R2 真实配额与分片上传、OpenAI 兼容接口、SMTP 发信、ffprobe/FFmpeg 生产镜像与大视频峰值内存。
