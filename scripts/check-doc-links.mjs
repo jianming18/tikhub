@@ -4,10 +4,16 @@ import GithubSlugger from "github-slugger";
 import { fromMarkdown } from "mdast-util-from-markdown";
 import { toString as textFromNode } from "mdast-util-to-string";
 import { visit } from "unist-util-visit";
+import { bannedTerms } from "./doc-terms.mjs";
 import { listWorkspaceFiles, workspaceRoot } from "./workspace-files.mjs";
 
 const markdownExtensions = new Set([".md", ".markdown"]);
 const documents = new Map();
+const exampleMarkers = ["例如", "示例", "举例"];
+const repoPathPattern =
+  /(?:^|\s)((?:apps|packages|scripts|deploy|docs)\/[^\s]*)/g;
+const pathPlaceholderPattern = /[*{}<>…]|\.\.\./;
+const trailingPunctuationPattern = /[),.;:!?，。；：、）】」》]+$/u;
 
 async function parseDocument(path) {
   if (!documents.has(path)) {
@@ -16,12 +22,13 @@ async function parseDocument(path) {
     const lines = content.split("\n").length - Number(content.endsWith("\n"));
     const bytes = Buffer.byteLength(content);
     const code = [];
+    const prose = [];
     let inMap = false;
     const slugger = new GithubSlugger();
     const anchors = new Set();
     const links = [];
 
-    visit(tree, (node) => {
+    visit(tree, (node, _index, parent) => {
       if (node.type === "heading") {
         const slug = slugger.slug(textFromNode(node, { includeHtml: false }));
         anchors.add(slug);
@@ -50,9 +57,24 @@ async function parseDocument(path) {
           line: node.position.start.line + Number(node.type === "code"),
         });
       }
+
+      if (node.type === "text") {
+        const isAdrLinkText =
+          parent?.type === "link" && /(?:^|\/)adr\//.test(parent.url);
+        if (!isAdrLinkText)
+          prose.push({ value: node.value, line: node.position.start.line });
+      }
     });
 
-    documents.set(path, { anchors, links, code, lines, bytes });
+    documents.set(path, {
+      anchors,
+      links,
+      code,
+      prose,
+      rawLines: content.split("\n"),
+      lines,
+      bytes,
+    });
   }
 
   return documents.get(path);
@@ -152,16 +174,36 @@ function checkDocument(file, doc) {
     report(file, 1, "outside a documented category");
   if (doc.lines > 300 || doc.bytes > 20000)
     report(file, 1, `split document (${doc.lines} lines, ${doc.bytes} bytes)`);
+  if (file !== "GLOSSARY.md" && !file.startsWith("docs/adr/")) {
+    for (const { value, line } of doc.prose) {
+      for (const [offset, text] of value.split("\n").entries()) {
+        for (const term of bannedTerms) {
+          if (text.includes(term))
+            report(
+              file,
+              line + offset,
+              `avoid term "${term}" (use the GLOSSARY.md entry)`,
+            );
+        }
+      }
+    }
+  }
   for (const { value, line } of doc.code) {
     for (const [offset, text] of value.split("\n").entries()) {
+      const lineNumber = line + offset;
       for (const [, name] of text.matchAll(/\bpnpm\s+run\s+([\w:-]+)/g)) {
         if (!Object.hasOwn(scripts, name))
-          report(file, line + offset, `unknown root script: ${name}`);
+          report(file, lineNumber, `unknown root script: ${name}`);
       }
-      for (const [path] of text.matchAll(
-        /(?<!\S)(?:apps|packages|docs|deploy|scripts)\/[\w./@[\]()-]+(?=\s|$)/g,
-      )) {
-        doc.links.push({ url: `/${path}`, line: line + offset });
+      const rawLine = doc.rawLines[lineNumber - 1] ?? "";
+      if (exampleMarkers.some((marker) => rawLine.includes(marker))) continue;
+      for (const [, token] of text.matchAll(repoPathPattern)) {
+        if (pathPlaceholderPattern.test(token)) continue;
+        const path = token
+          .replace(/[?#].*$/, "")
+          .replace(/:\d+(?:-\d+)?$/, "")
+          .replace(trailingPunctuationPattern, "");
+        if (path) doc.links.push({ url: `/${path}`, line: lineNumber });
       }
     }
   }
@@ -188,6 +230,6 @@ if (errors) {
   process.exitCode = 1;
 } else {
   console.log(
-    `Checked index, size, paths, scripts, links and anchors in ${checked} Markdown files.`,
+    `Checked index, size, terms, paths, scripts, links and anchors in ${checked} Markdown files.`,
   );
 }

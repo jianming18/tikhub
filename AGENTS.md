@@ -58,7 +58,7 @@
 
 ## 质量验收与交付
 
-- **纯文档**：核对事实、路径、链接和锚点，运行 `pnpm run docs:check` 与 `git diff --check`。
+- **纯文档**：核对事实、路径、链接和锚点，运行 `pnpm run docs:check` 与 `git diff --check`。改文档前先读 [GLOSSARY.md](GLOSSARY.md)，使用词条名并避开 `_Avoid_` 词；`docs:check` 会拦截无歧义禁用词与不存在的仓库路径。
 - **代码变更**：运行 `pnpm run typecheck`、`pnpm test`、`pnpm run lint`，按范围补充构建与专项测试。
 - **清理/重构**：删除导出、模块、依赖或路由时运行 `pnpm run knip`、`pnpm test`、`pnpm run docs:check`。
 - **替换库或大迁移**：按「接入新实现 → 切换调用方 → 清壳」至少拆成 3 次提交。清壳提交须全仓搜索旧库的属性名和接口名，删除兼容外壳与无用属性，再运行 `pnpm run knip`。

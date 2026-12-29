@@ -3,6 +3,7 @@ import {
   copyFileSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   symlinkSync,
   unlinkSync,
@@ -11,6 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "vitest";
+import { bannedTerms } from "./doc-terms.mjs";
 import { workspaceRoot } from "./workspace-files.mjs";
 
 function fixture({ onTestFinished }) {
@@ -25,7 +27,11 @@ function fixture({ onTestFinished }) {
   const write = (file, content) => writeFileSync(join(cwd, file), content);
   mkdirSync(join(cwd, "scripts"));
   mkdirSync(join(cwd, "docs/api"), { recursive: true });
-  for (const name of ["check-doc-links.mjs", "workspace-files.mjs"]) {
+  for (const name of [
+    "check-doc-links.mjs",
+    "doc-terms.mjs",
+    "workspace-files.mjs",
+  ]) {
     copyFileSync(
       join(workspaceRoot, "scripts", name),
       join(cwd, "scripts", name),
@@ -90,4 +96,63 @@ test("counts UTF-8 bytes and lines independently", (context) => {
   expect(status).toBe(1);
   expect(stderr).toContain("split document (2 lines, 20010 bytes)");
   expect(stderr).toContain("split document (301 lines, 602 bytes)");
+});
+
+test("reports unambiguous glossary avoid terms in prose only", (context) => {
+  const { write, check } = fixture(context);
+  write(
+    "docs/api/test.md",
+    "# 聚合\n\n指标缺测时留空。\n\n`缺测`\n\n```sh\n# 缺测\npnpm run test\n```",
+  );
+  const { status, stderr } = check();
+  expect(status).toBe(1);
+  expect(stderr).toContain(
+    'docs/api/test.md:3 avoid term "缺测" (use the GLOSSARY.md entry)',
+  );
+  expect(stderr).not.toMatch(/test\.md:(5|8) /);
+});
+
+test("skips glossary avoid terms in GLOSSARY.md, ADRs and ADR link text", (context) => {
+  const { write, check, cwd } = fixture(context);
+  mkdirSync(join(cwd, "docs/adr"), { recursive: true });
+  write("GLOSSARY.md", "# 术语\n\n**指标状态**:\n_Avoid_: 缺测\n");
+  write("docs/adr/0003.md", "# 结果不明\n\n不要人工复核。");
+  write(
+    "README.md",
+    "## 文档地图\n\n[API](docs/api/) · [接口](docs/api/test.md#聚合) · [GLOSSARY](GLOSSARY.md) · [ADR](docs/adr/) · [0003](docs/adr/0003.md)",
+  );
+  write("docs/api/test.md", "# 聚合\n\n见[发布结果不明](../adr/0003.md)。");
+  expect(check()).toMatchObject({ status: 0 });
+});
+
+test("checks inline code repo paths and skips wildcards, placeholders and examples", (context) => {
+  const { write, check } = fixture(context);
+  write(
+    "docs/api/test.md",
+    [
+      "# 聚合",
+      "",
+      "`docs/api/test.md` 存在。",
+      "`docs/api/missing.md` 缺失。",
+      "`apps/*`、`apps/api/**`、`packages/{a,b}/x`、`docs/<feature>/x`、`apps/...` 是通配或占位符。",
+      "例如 `apps/missing/example.ts` 是虚构示例。",
+    ].join("\n"),
+  );
+  const { status, stderr } = check();
+  expect(status).toBe(1);
+  expect(stderr).toContain("target does not exist: /docs/api/missing.md");
+  expect(stderr).not.toContain("apps/");
+  expect(stderr).not.toContain("packages/");
+  expect(stderr).not.toContain("docs/<feature>");
+});
+
+test("every banned term is listed in GLOSSARY.md _Avoid_ lines", () => {
+  const avoidLines = readFileSync(join(workspaceRoot, "GLOSSARY.md"), "utf8")
+    .split("\n")
+    .filter((line) => line.startsWith("_Avoid_:"));
+  for (const term of bannedTerms)
+    expect(
+      avoidLines.some((line) => line.includes(term)),
+      term,
+    ).toBe(true);
 });

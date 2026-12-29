@@ -39,7 +39,7 @@ API 使用 `apiEnvSchema`（在 `webEnvSchema` 基础上扩展）校验配置，
 | `YOUTUBE_WEBHOOK_MODE`        | 否   | YouTube 推送，默认 `off`，可设为 `observe` 或 `recheck`                                                                    |
 | `TIKTOK_WEBHOOK_MODE`         | 否   | API 的 TikTok 发布回调模式，默认 `observe`，可设为 `recheck`                                                               |
 | `CADDY_ADMIN_URL`             | 否   | Caddy Admin API 内网地址（本地无 Caddy 时可留空，管理页域名同步返回未配置提示）                                            |
-| `WORKER_PUBLISH_CONCURRENCY`  | 否   | Worker 发布任务并发兜底默认值（默认 `3`，优先读取 PostgreSQL 运行期配置）                                                  |
+| `WORKER_PUBLISH_CONCURRENCY`  | 否   | Worker 发布并发兜底默认值（默认 `3`，优先读取 PostgreSQL 运行期配置）                                                      |
 | `WORKER_MEDIA_CONCURRENCY`    | 否   | Worker 媒体探测并发数，默认 1。仅启动时读取，部署镜像见 [Dockerfile](../../deploy/Dockerfile)                              |
 | `WORKER_SYNC_CONCURRENCY`     | 否   | Worker 数据同步并发兜底默认值（默认 `5`，优先读取 PostgreSQL 运行期配置）                                                  |
 | `WORKER_CLEANUP_CONCURRENCY`  | 否   | Worker 对象清理并发兜底默认值（默认 `3`，优先读取 PostgreSQL 运行期配置）                                                  |

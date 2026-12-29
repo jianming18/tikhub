@@ -38,7 +38,7 @@ pnpm --filter @tikhub/api typecheck
 
 先通过真实 `/setup` 与注册流程创建管理员和普通用户，再运行 `pnpm run test:browser:fixtures`（[browser-fixtures.mjs](../../scripts/browser-fixtures.mjs)）写入发布账号、存储节点与分页作品快照（拒绝非测试库）。`check-storage-browser.mjs` 的权限、CORS 与计费周期失败场景通过 Playwright 路由拦截模拟，其余调用真实接口；无真实 R2 凭据时以 `admin.integration.test.ts`、`r2-preflight.test.ts` 与 `storage.integration.test.ts` 替代。
 
-脚本未覆盖的界面改动，按桌面端 **1920 × 1080**、主题配色、简体中文、键盘焦点与控制台无报错人工复核。
+脚本未覆盖的界面改动，按桌面端 **1920 × 1080**、主题配色、简体中文、键盘焦点与控制台无报错人工检查。
 
 ## 3. 批次 0 工具链与代理 spike 结论
 
