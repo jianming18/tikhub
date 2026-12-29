@@ -74,17 +74,18 @@ export function SectionBlock({ children }: { children: ReactNode }) {
   );
 }
 export function EmptyState({
-  children: _children,
+  children,
   action,
   className,
   ...props
 }: ComponentProps<"div"> & { action?: ReactNode }) {
-  if (!action) return null;
+  if (!children && !action) return null;
   return (
     <div
       className={cn("flex min-w-0 flex-wrap gap-2 py-2", className)}
       {...props}
     >
+      {children}
       {action}
     </div>
   );

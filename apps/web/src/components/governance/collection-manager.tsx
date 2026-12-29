@@ -17,6 +17,7 @@ import { OverlayPanel } from "@/components/shadcn/workspace-elements";
 import {
   BusinessError,
   BusinessLoading,
+  WorkspaceConfirm,
   WorkspacePagination,
 } from "@/components/workspace/workspace-ui";
 import {
@@ -113,109 +114,75 @@ export function CollectionManager({
   const query = useWorkspaceQuery(`${path}?page=${page}`, schema);
   const action = useWorkspaceAction();
   const valid = collectionNameSchema.safeParse({ name });
+  const deletingItem = query.data?.items.find((item) => item.id === deleting);
   return (
-    <OverlayPanel
-      closeLabel={common("close")}
-      open
-      onClose={onClose}
-      title={t(kind)}
-      dismissOnEscape={!action.pending}
-      dismissOnOutside={!action.pending}
-    >
-      <div className="flex min-w-0 flex-col gap-4">
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!valid.success) return;
-            void action.run(async () => {
-              await workspaceRequest(
-                editing ? `${path}/${encodeURIComponent(editing)}` : path,
-                schema.shape.items.element,
-                jsonMutation(editing ? "PATCH" : "POST", valid.data),
-              );
-              setName("");
-              setEditing(undefined);
-              query.reload();
-              onChanged();
-            });
-          }}
-        >
-          <div className="flex min-w-0 flex-col gap-2">
-            <InputField
-              label={t("name")}
-              value={name}
-              onChange={(event) => setName(event.currentTarget.value)}
-              maxLength={100}
-            />
-            <FormActions>
-              {editing && (
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setEditing(undefined);
-                    setName("");
-                  }}
-                >
-                  {common("back")}
-                </Button>
-              )}
-              <Button
-                aria-busy={action.pending && !deleting}
-                disabled={!valid.success || !!(action.pending && !deleting)}
-                type="submit"
-              >
-                {t(editing ? "save" : "create")}
-              </Button>
-            </FormActions>
-          </div>
-        </form>
-        <BusinessError error={action.error ?? query.error} />
-        {query.loading && !query.data && <BusinessLoading />}
-        {query.data?.items.map((item) => (
-          <div
-            className="flex min-w-0 items-center justify-between gap-4"
-            key={item.id}
+    <>
+      <OverlayPanel
+        closeLabel={common("close")}
+        open
+        onClose={onClose}
+        title={t(kind)}
+        dismissOnEscape={!action.pending}
+        dismissOnOutside={!action.pending}
+      >
+        <div className="flex min-w-0 flex-col gap-4">
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!valid.success) return;
+              void action.run(async () => {
+                await workspaceRequest(
+                  editing ? `${path}/${encodeURIComponent(editing)}` : path,
+                  schema.shape.items.element,
+                  jsonMutation(editing ? "PATCH" : "POST", valid.data),
+                );
+                setName("");
+                setEditing(undefined);
+                query.reload();
+                onChanged();
+              });
+            }}
           >
-            <div className="m-0 text-sm" style={{ overflowWrap: "anywhere" }}>
-              {item.name} ·{" "}
-              {"accountCount" in item ? item.accountCount : item.mediaCount}
+            <div className="flex min-w-0 flex-col gap-2">
+              <InputField
+                label={t("name")}
+                value={name}
+                onChange={(event) => setName(event.currentTarget.value)}
+                maxLength={100}
+              />
+              <FormActions>
+                {editing && (
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setEditing(undefined);
+                      setName("");
+                    }}
+                  >
+                    {common("back")}
+                  </Button>
+                )}
+                <Button
+                  aria-busy={action.pending && !deleting}
+                  disabled={!valid.success || !!(action.pending && !deleting)}
+                  type="submit"
+                >
+                  {t(editing ? "save" : "create")}
+                </Button>
+              </FormActions>
             </div>
-            {deleting === item.id ? (
-              <div className="flex min-w-0 items-center gap-2">
-                <Button
-                  size="sm"
-                  aria-busy={action.pending}
-                  disabled={!!action.pending}
-                  onClick={() =>
-                    void action.run(async () => {
-                      await workspaceRequest(
-                        `${path}/${encodeURIComponent(item.id)}`,
-                        deletedResourceSchema,
-                        { method: "DELETE" },
-                      );
-                      setDeleting(undefined);
-                      if (editing === item.id) {
-                        setEditing(undefined);
-                        setName("");
-                      }
-                      if (query.data?.items.length === 1 && page > 1)
-                        setPage(page - 1);
-                      else query.reload();
-                      onChanged(item.id);
-                    })
-                  }
-                >
-                  {t("delete")}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setDeleting(undefined)}
-                >
-                  {common("back")}
-                </Button>
+          </form>
+          <BusinessError error={action.error ?? query.error} />
+          {query.loading && !query.data && <BusinessLoading />}
+          {query.data?.items.map((item) => (
+            <div
+              className="flex min-w-0 items-center justify-between gap-4"
+              key={item.id}
+            >
+              <div className="m-0 text-sm" style={{ overflowWrap: "anywhere" }}>
+                {item.name} ·{" "}
+                {"accountCount" in item ? item.accountCount : item.mediaCount}
               </div>
-            ) : (
               <div className="flex min-w-0 items-center gap-2">
                 <Button
                   size="icon"
@@ -243,15 +210,45 @@ export function CollectionManager({
                   <IconTrash size={16} />
                 </Button>
               </div>
-            )}
-          </div>
-        ))}
-        <WorkspacePagination
-          total={query.data?.pagination.totalPages}
-          value={page}
-          onChange={setPage}
+            </div>
+          ))}
+          <WorkspacePagination
+            total={query.data?.pagination.totalPages}
+            value={page}
+            onChange={setPage}
+          />
+        </div>
+      </OverlayPanel>
+      {deletingItem && (
+        <WorkspaceConfirm
+          title={t("deleteConfirmTitle", { name: deletingItem.name })}
+          body={t("deleteConfirmBody")}
+          confirm={t("deleteConfirmAction")}
+          busy={action.pending}
+          error={action.error}
+          onClose={() => {
+            setDeleting(undefined);
+            action.clear();
+          }}
+          onConfirm={() => {
+            void action.run(async () => {
+              await workspaceRequest(
+                `${path}/${encodeURIComponent(deletingItem.id)}`,
+                deletedResourceSchema,
+                { method: "DELETE" },
+              );
+              setDeleting(undefined);
+              if (editing === deletingItem.id) {
+                setEditing(undefined);
+                setName("");
+              }
+              if (query.data?.items.length === 1 && page > 1) setPage(page - 1);
+              else query.reload();
+              onChanged(deletingItem.id);
+            });
+          }}
         />
-      </div>
-    </OverlayPanel>
+      )}
+    </>
   );
 }

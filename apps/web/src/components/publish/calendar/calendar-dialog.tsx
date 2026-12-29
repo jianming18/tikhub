@@ -15,7 +15,7 @@ import {
   resolveCalendarTime,
 } from "@tikhub/shared";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { Badge } from "@/components/shadcn/badge";
 import { Button } from "@/components/shadcn/button";
@@ -67,6 +67,20 @@ export function CalendarDialog({
   const [issue, setIssue] = useState<ApiError["error"]>();
   const [saved, setSaved] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const keepScheduleRef = useRef<HTMLButtonElement>(null);
+  const deleteTriggerRef = useRef<HTMLButtonElement>(null);
+  const restoreDeleteFocus = useRef(false);
+
+  useEffect(() => {
+    if (confirmDelete) {
+      if (!action.pending) keepScheduleRef.current?.focus();
+      return;
+    }
+    if (restoreDeleteFocus.current) {
+      restoreDeleteFocus.current = false;
+      deleteTriggerRef.current?.focus();
+    }
+  }, [confirmDelete, action.pending]);
   const canDelete = record.canReschedule;
   const selected = resolveCalendarTime(date.date, date.time, zone);
   const current = new Date(record.scheduledAt);
@@ -179,6 +193,12 @@ export function CalendarDialog({
     });
   }
 
+  function cancelDelete() {
+    restoreDeleteFocus.current = true;
+    setConfirmDelete(false);
+    action.clear();
+  }
+
   function removeSchedule() {
     if (!canDelete) return;
     setSaved(false);
@@ -199,11 +219,24 @@ export function CalendarDialog({
       size="lg"
       closeLabel={common("close")}
       showCloseButton={!action.pending}
+      dismissOnEscape={!confirmDelete && !action.pending}
       dismissOnOutside={!changed && !confirmDelete && !action.pending}
       open
       title={t("details")}
       onClose={() => {
         if (!action.pending) onClose();
+      }}
+      onKeyDown={(event) => {
+        if (
+          confirmDelete &&
+          !action.pending &&
+          event.key === "Escape" &&
+          !event.nativeEvent.isComposing
+        ) {
+          event.preventDefault();
+          event.stopPropagation();
+          cancelDelete();
+        }
       }}
     >
       <div className="flex min-w-0 flex-col gap-4">
@@ -310,7 +343,7 @@ export function CalendarDialog({
             className={cn(
               "text-sm",
               feedback.tone === "error"
-                ? "text-destructive"
+                ? "text-negative"
                 : "text-muted-foreground",
             )}
           >
@@ -329,19 +362,17 @@ export function CalendarDialog({
               <div className="flex min-w-0 items-center justify-between gap-4">
                 <div className="min-w-0 flex-1">
                   {feedback?.tone === "error" && (
-                    <span className="text-sm text-destructive" role="alert">
+                    <span className="text-sm text-negative" role="alert">
                       {feedback.text}
                     </span>
                   )}
                 </div>
                 <div className="flex shrink-0 items-center gap-3">
                   <Button
+                    ref={keepScheduleRef}
                     variant="outline"
                     disabled={action.pending}
-                    onClick={() => {
-                      setConfirmDelete(false);
-                      action.clear();
-                    }}
+                    onClick={cancelDelete}
                   >
                     {t("keepSchedule")}
                   </Button>
@@ -367,7 +398,7 @@ export function CalendarDialog({
                   className={cn(
                     "text-sm",
                     feedback.tone === "error"
-                      ? "text-destructive"
+                      ? "text-negative"
                       : "text-muted-foreground",
                   )}
                 >
@@ -377,12 +408,14 @@ export function CalendarDialog({
             </div>
             <div className="flex shrink-0 items-center gap-3">
               <Button
+                ref={deleteTriggerRef}
                 variant="outline"
                 disabled={action.pending}
                 onClick={() => {
                   setSaved(false);
                   setIssue(undefined);
                   action.clear();
+                  restoreDeleteFocus.current = false;
                   setConfirmDelete(true);
                 }}
               >

@@ -12,6 +12,7 @@ import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { Line, LineChart } from "recharts";
 import type { z } from "zod";
+import { Button } from "@/components/shadcn/button";
 import { type ChartConfig, ChartContainer } from "@/components/shadcn/chart";
 import { SegmentedGroup, SegmentedItem } from "@/components/shadcn/radio-group";
 import { Skeleton } from "@/components/shadcn/skeleton";
@@ -85,13 +86,22 @@ export function VideoCompareDialog({
   });
 
   const details: Record<string, Detail> = {};
-  let anyError = false;
+  const failedResults = results.map((result) => result.isError && !result.data);
+  const failedCount = failedResults.filter(Boolean).length;
   results.forEach((result, idx) => {
     if (result.data) details[videoKey(videos[idx])] = result.data;
-    else if (result.isError) anyError = true;
   });
   const loading = open && results.some((r) => r.isPending);
-  const error = anyError && Object.keys(details).length === 0;
+  const error = failedCount > 0 && Object.keys(details).length === 0;
+  const retrying = results.some(
+    (result, idx) => failedResults[idx] && result.isFetching,
+  );
+
+  function retryFailed() {
+    results.forEach((result, idx) => {
+      if (failedResults[idx]) void result.refetch();
+    });
+  }
 
   const missingPublished =
     align === "relative" &&
@@ -192,6 +202,7 @@ export function VideoCompareDialog({
           {videos.map((v, idx) => {
             const color = seriesColors[idx % seriesColors.length];
             const detail = details[videoKey(v)];
+            const failed = failedResults[idx] ?? false;
             const latest =
               detail?.video.metrics[metric].value ?? v.metrics[metric].value;
             return (
@@ -211,16 +222,42 @@ export function VideoCompareDialog({
                 >
                   {v.title ?? v.platformVideoId}
                 </span>
-                <b
-                  className="shrink-0"
-                  title={latest == null ? undefined : format.number(latest)}
-                >
-                  {latest == null ? "—" : formatMetric(latest, locale, true)}
-                </b>
+                {failed ? (
+                  <span className="shrink-0 text-negative" role="status">
+                    {t("compareFailed")}
+                  </span>
+                ) : (
+                  <b
+                    className="shrink-0"
+                    title={latest == null ? undefined : format.number(latest)}
+                  >
+                    {latest == null ? "—" : formatMetric(latest, locale, true)}
+                  </b>
+                )}
               </div>
             );
           })}
         </div>
+
+        {failedCount > 0 && !error && (
+          <div
+            className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-control border border-solid border-border px-3 py-2 text-xs"
+            role="status"
+          >
+            <span className="min-w-0 text-negative">
+              {t("comparePartialFailed")}
+            </span>
+            <Button
+              size="sm"
+              variant="outline"
+              aria-busy={retrying}
+              disabled={retrying}
+              onClick={retryFailed}
+            >
+              {common("retry")}
+            </Button>
+          </div>
+        )}
 
         {missingPublished && (
           <p className="m-0 text-xs text-muted-foreground">
@@ -231,9 +268,20 @@ export function VideoCompareDialog({
         {loading ? (
           <Skeleton className="h-[260px] w-full" />
         ) : error ? (
-          <p className="m-0 py-12 text-center text-sm text-muted-foreground">
-            {t("unavailable")}
-          </p>
+          <div className="flex flex-col items-center gap-3 py-12">
+            <p className="m-0 text-center text-sm text-muted-foreground">
+              {t("unavailable")}
+            </p>
+            <Button
+              size="sm"
+              variant="outline"
+              aria-busy={retrying}
+              disabled={retrying}
+              onClick={retryFailed}
+            >
+              {common("retry")}
+            </Button>
+          </div>
         ) : chartData.length === 0 ? (
           <p className="m-0 py-12 text-center text-sm text-muted-foreground">
             {t("noData")}

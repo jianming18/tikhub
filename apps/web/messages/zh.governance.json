@@ -77,5 +77,8 @@
   "notGranted": "未授予",
   "additionalPermissions": "平台返回的其他权限",
   "permissionRetryHint": "重新授权会再次申请以上权限。请在平台选择当前账号，授权范围以平台返回的结果为准。",
-  "reviewAuthorization": "重新授权此账号"
+  "reviewAuthorization": "重新授权此账号",
+  "deleteConfirmTitle": "删除「{name}」？",
+  "deleteConfirmBody": "删除后不可恢复；已关联的账号或素材会解除关联，不会被删除。",
+  "deleteConfirmAction": "确认删除"
 }

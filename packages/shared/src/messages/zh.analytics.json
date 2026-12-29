@@ -114,5 +114,7 @@
   "unavailable": "暂时无法读取数据",
   "noData": "暂无数据",
   "emptyActivity": "所选时间内暂无本站提交记录。",
-  "emptyLeaders": "暂无可用于排名的账号数据。"
+  "emptyLeaders": "暂无可用于排名的账号数据。",
+  "compareFailed": "未加载",
+  "comparePartialFailed": "部分作品数据加载失败，图表已跳过未加载的作品。"
 }
