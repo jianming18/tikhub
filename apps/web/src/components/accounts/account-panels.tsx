@@ -68,7 +68,7 @@ export function AccountSummary({
         return (
           <button
             type="button"
-            className="min-w-0 cursor-pointer border-0 bg-panel px-4 py-3 text-left text-foreground [overflow-wrap:anywhere] hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus aria-pressed:bg-selected disabled:cursor-not-allowed disabled:opacity-50 @max-[33rem]:px-3"
+            className="min-w-0 cursor-pointer border-0 bg-panel px-4 py-3 text-left text-foreground [overflow-wrap:anywhere] hover:bg-muted focus-visible:outline-2 focus-visible:outline-focus aria-pressed:bg-selected disabled:cursor-not-allowed disabled:opacity-50 @max-[33rem]:px-3"
             key={key}
             aria-pressed={filter === key}
             onClick={() => onFilter(key)}

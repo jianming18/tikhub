@@ -109,7 +109,7 @@ export function MediaLibraryControls({
       ) : null}
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-solid border-border pb-2">
         <fieldset
-          className="m-0 flex min-w-0 flex-wrap items-center gap-3 overflow-x-auto border-0 p-0 [scrollbar-width:thin] @max-[45rem]:gap-2 @max-[45rem]:overflow-visible @max-[45rem]:[&>button]:hidden [&>button]:flex [&>button]:min-h-9 [&>button]:flex-none [&>button]:items-center [&>button]:gap-1 [&>button]:whitespace-nowrap [&>button]:border-b-2 [&>button]:border-solid [&>button]:border-transparent [&>button]:px-1 [&>button]:text-sm [&>button]:font-medium [&>button]:text-muted-foreground [&>button]:motion-safe:transition-[border-color,box-shadow,color] [&>button]:motion-safe:duration-[160ms] [&>button:focus-visible]:outline-offset-[-3px] [&>button:hover]:text-foreground [&>button[aria-pressed=true]]:border-current [&>button[aria-pressed=true]]:font-semibold [&>button[aria-pressed=true]]:text-focus"
+          className="m-0 flex min-w-0 flex-wrap items-center gap-3 overflow-x-auto border-0 p-0 [scrollbar-width:thin] @max-[45rem]:gap-2 @max-[45rem]:overflow-visible @max-[45rem]:[&>button]:hidden [&>button]:flex [&>button]:min-h-9 [&>button]:flex-none [&>button]:items-center [&>button]:gap-1 [&>button]:whitespace-nowrap [&>button]:border-b-2 [&>button]:border-solid [&>button]:border-transparent [&>button]:px-1 [&>button]:text-sm [&>button]:font-medium [&>button]:text-muted-foreground [&>button]:motion-safe:transition-[border-color,box-shadow,color] [&>button]:motion-safe:duration-[160ms] [&>button:hover]:text-foreground [&>button[aria-pressed=true]]:border-current [&>button[aria-pressed=true]]:font-semibold [&>button[aria-pressed=true]]:text-focus"
           aria-label={governance("quickFilter")}
         >
           <ChoiceField
@@ -190,7 +190,6 @@ export function MediaLibraryControls({
       {(search || ownerId || (filtering && total === 0)) && (
         <div className="gap-2 flex min-w-0 flex-wrap items-center">
           <Button
-            size="sm"
             variant="ghost"
             onClick={() => {
               onFilter({

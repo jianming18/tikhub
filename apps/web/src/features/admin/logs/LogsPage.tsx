@@ -194,7 +194,7 @@ export function AdminLogCenter({
               <button
                 key={option}
                 type="button"
-                className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-solid border-transparent bg-transparent px-3 py-1 text-xs font-medium text-muted-foreground hover:not-[[aria-pressed=true]]:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus aria-[pressed=true]:border-border aria-[pressed=true]:bg-panel aria-[pressed=true]:font-semibold aria-[pressed=true]:text-foreground aria-[pressed=true]:shadow-panel"
+                className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-solid border-transparent bg-transparent px-3 py-1 text-xs font-medium text-muted-foreground hover:not-[[aria-pressed=true]]:text-foreground focus-visible:outline-2 focus-visible:outline-focus aria-[pressed=true]:border-border aria-[pressed=true]:bg-panel aria-[pressed=true]:font-semibold aria-[pressed=true]:text-foreground aria-[pressed=true]:shadow-panel"
                 aria-pressed={level === option}
                 onClick={() => switchLevel(option)}
               >
@@ -217,17 +217,16 @@ export function AdminLogCenter({
         </fieldset>
 
         <div className="flex flex-wrap items-end gap-2.5">
-          <div className="w-36 shrink-0">
-            <SelectField
-              aria-label={m("kindFilter")}
-              value={kind}
-              onChange={switchKind}
-              options={adminLogKindSchema.options.map((value) => ({
-                value,
-                label: m(`kinds.${value}`),
-              }))}
-            />
-          </div>
+          <SelectField
+            width="compact"
+            aria-label={m("kindFilter")}
+            value={kind}
+            onChange={switchKind}
+            options={adminLogKindSchema.options.map((value) => ({
+              value,
+              label: m(`kinds.${value}`),
+            }))}
+          />
           <div className="min-w-[16rem] flex-1 max-w-md">
             <InputField
               aria-label={m("searchPlaceholder")}
@@ -258,7 +257,6 @@ export function AdminLogCenter({
               return (
                 <Button
                   key={key}
-                  size="sm"
                   variant={active ? "default" : "outline"}
                   aria-pressed={active}
                   onClick={() => {
@@ -272,7 +270,7 @@ export function AdminLogCenter({
             })}
           </div>
           {hasStreamFilter && (
-            <Button size="sm" variant="outline" onClick={clearStreamFilters}>
+            <Button variant="outline" onClick={clearStreamFilters}>
               {m("clear")}
             </Button>
           )}
@@ -332,13 +330,11 @@ export function AdminLogCenter({
               !!data?.items.length && (
                 <ReportExport
                   key={exportParams.toString()}
-                  size="sm"
                   url={`/api/admin/ops/logs/export?${exportParams}`}
                   label={m("exportLogs")}
                 />
               )}
             <Button
-              size="sm"
               variant="outline"
               aria-busy={query.loading}
               disabled={!!query.loading}
@@ -348,7 +344,6 @@ export function AdminLogCenter({
               {m("refresh")}
             </Button>
             <Button
-              size="sm"
               variant="outline"
               disabled={!pagination || pagination.page <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
@@ -356,7 +351,6 @@ export function AdminLogCenter({
               {m("newer")}
             </Button>
             <Button
-              size="sm"
               variant="outline"
               disabled={!pagination || pagination.page >= pagination.totalPages}
               onClick={() => setPage((p) => p + 1)}
@@ -457,7 +451,7 @@ function LogStreamRow({
   return (
     <button
       type="button"
-      className="grid w-full cursor-pointer grid-cols-[11.5rem_4.5rem_4.5rem_minmax(0,1fr)] items-baseline gap-3 border-0 bg-transparent px-3.5 py-1.5 text-start font-[inherit] text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+      className="grid w-full cursor-pointer grid-cols-[11.5rem_4.5rem_4.5rem_minmax(0,1fr)] items-baseline gap-3 border-0 bg-transparent px-3.5 py-1.5 text-start font-[inherit] text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-focus"
       onClick={() => onSelect(item)}
     >
       <span className="whitespace-nowrap text-muted-foreground">{stamp}</span>

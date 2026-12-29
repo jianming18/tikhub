@@ -67,7 +67,7 @@ export function AuthGate({
   const { flags, failed } = useAuthPreview();
   if (failed)
     return (
-      <div role="alert" className="text-sm text-destructive">
+      <div role="alert" className="text-sm text-negative">
         {t("requestFailed")}
       </div>
     );

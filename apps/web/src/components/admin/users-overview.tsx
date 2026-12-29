@@ -288,7 +288,7 @@ export function UsersOverview({
                           aria-pressed={active}
                           onClick={() => onSelectTier(slice.id)}
                           className={cn(
-                            "w-full cursor-pointer rounded-md border border-transparent px-2 py-1.5 text-left transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                            "w-full cursor-pointer rounded-md border border-transparent px-2 py-1.5 text-left transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-focus",
                             active && "border-primary/40 bg-selected",
                           )}
                         >

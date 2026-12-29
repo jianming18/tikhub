@@ -10,11 +10,7 @@ const apiInternalUrl = (
 ).replace(/\/$/, "");
 const config: NextConfig = {
   agentRules: false,
-  allowedDevOrigins: [
-    "19935-agrjhelpei6alss4xasvy73rty.instabox.tech",
-    "127.0.0.1",
-    "localhost",
-  ],
+  allowedDevOrigins: ["127.0.0.1", "localhost"],
   serverExternalPackages: [
     "@tikhub/redis",
     "@tikhub/shared",

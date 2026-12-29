@@ -19,7 +19,6 @@ import {
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { SelectField } from "@/components/shadcn/editor-fields";
 import {
   Tabs,
   TabsContent,
@@ -122,11 +121,9 @@ export function AdminWorkspace() {
 function AdminNavigation({
   tab,
   revision,
-  changeTab,
 }: {
   tab: AdminSectionKey | null;
   revision: number;
-  changeTab: (tab: AdminSectionKey | null) => void;
 }) {
   const labels = useTranslations("AdminInsights.dashboard");
   const t = useTranslations("Admin");
@@ -184,16 +181,9 @@ function AdminNavigation({
 
   return (
     <>
-      <SelectField
-        className="hidden sm:hidden"
-        label={t("sections")}
-        value={tab ?? "users"}
-        options={entries}
-        onChange={(value) => changeTab(parseAdminTab(value))}
-      />
       <h1 className="sr-only">{labels("title")}</h1>
       <TabsList
-        className="sticky top-[var(--app-shell-header-offset)] z-[5] hidden flex-nowrap overflow-x-auto rounded-t-[0.56rem] bg-sidebar shadow-[inset_0_-1px_var(--color-border)] [scrollbar-color:var(--color-hover)_transparent] [scrollbar-width:thin] before:hidden sm:flex"
+        className="sticky top-[var(--app-shell-header-offset)] z-[5] flex flex-nowrap overflow-x-auto rounded-t-[0.56rem] bg-sidebar shadow-[inset_0_-1px_var(--color-border)] [scrollbar-color:var(--color-hover)_transparent] [scrollbar-width:thin] before:hidden"
         ref={navigation}
         aria-label={t("sections")}
       >
@@ -201,7 +191,7 @@ function AdminNavigation({
           const Icon = icons[key];
           return (
             <TabsTrigger
-              className="m-0 inline-flex min-h-12 flex-[1_0_auto] items-center justify-center gap-1.5 whitespace-nowrap border-0 border-b-2 border-solid border-transparent px-[clamp(0.65rem,1.15cqi,1.25rem)] py-2 text-sm font-medium text-muted-foreground hover:bg-selected focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-focus data-[state=active]:border-b-current data-[state=active]:text-primary"
+              className="m-0 inline-flex min-h-12 flex-[1_0_auto] items-center justify-center gap-1.5 whitespace-nowrap border-0 border-b-2 border-solid border-transparent px-[clamp(0.65rem,1.15cqi,1.25rem)] py-2 text-sm font-medium text-muted-foreground hover:bg-selected focus-visible:outline-2 focus-visible:outline-focus data-[state=active]:border-b-current data-[state=active]:text-primary"
               key={key}
               value={key}
               data-section={key}
@@ -274,10 +264,10 @@ function AdminDashboard() {
       <AdminHealthBar response={health} refresh={refreshHealth} />
       <Tabs
         onValueChange={(value) => changeTab(parseAdminTab(value))}
-        className="@container flex min-w-0 flex-1 flex-col [&_[tabindex]]:scroll-mt-[calc(var(--app-shell-header-offset)+4.5rem)] [&_a]:scroll-mt-[calc(var(--app-shell-header-offset)+4.5rem)] [&_button]:scroll-mt-[calc(var(--app-shell-header-offset)+4.5rem)] [&_h2]:text-base [&_h2]:font-semibold [&_h2]:leading-normal [&_h3]:text-base [&_h3]:font-semibold [&_h3]:leading-normal [&_input]:scroll-mt-[calc(var(--app-shell-header-offset)+4.5rem)] [&_select]:scroll-mt-[calc(var(--app-shell-header-offset)+4.5rem)] [&_summary]:scroll-mt-[calc(var(--app-shell-header-offset)+4.5rem)] [&_textarea]:scroll-mt-[calc(var(--app-shell-header-offset)+4.5rem)]"
+        className="@container flex min-w-0 flex-1 flex-col [&_[tabindex]]:scroll-mt-[calc(var(--app-shell-header-offset)+4.5rem)] [&_a]:scroll-mt-[calc(var(--app-shell-header-offset)+4.5rem)] [&_button]:scroll-mt-[calc(var(--app-shell-header-offset)+4.5rem)] [&_h2]:text-base [&_h2]:font-semibold [&_h2]:leading-normal [&_h3]:text-base [&_h3]:font-semibold [&_h3]:leading-normal [&_input]:scroll-mt-[calc(var(--app-shell-header-offset)+4.5rem)] [&_select]:scroll-mt-[calc(var(--app-shell-header-offset)+4.5rem)] [&_textarea]:scroll-mt-[calc(var(--app-shell-header-offset)+4.5rem)]"
         value={tab ?? "users"}
       >
-        <AdminNavigation tab={tab} revision={revision} changeTab={changeTab} />
+        <AdminNavigation tab={tab} revision={revision} />
         <TabsContent
           className="flex min-h-0 flex-1 flex-col pt-4"
           value="users"

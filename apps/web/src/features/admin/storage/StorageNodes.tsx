@@ -176,7 +176,7 @@ export function StorageNodes({
       key={`${key}-sort`}
       type="button"
       onClick={() => toggleSort(key)}
-      className="inline-flex cursor-pointer items-center gap-1 rounded-control border-0 bg-transparent p-0 text-xs font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      className="inline-flex cursor-pointer items-center gap-1 rounded-control border-0 bg-transparent p-0 text-xs font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-focus"
     >
       <span>{label}</span>
       {sort?.key === key ? (
@@ -242,7 +242,7 @@ export function StorageNodes({
           {!firstSetup && (
             <>
               <TextField
-                style={{ width: 200 }}
+                className="w-52 max-w-full"
                 id="storage-search"
                 aria-label={t("search")}
                 placeholder={t("search")}

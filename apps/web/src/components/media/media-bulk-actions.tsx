@@ -235,7 +235,7 @@ function BulkDeleteDialog({
             {result.errors.some(
               ({ code }) => code === ERROR_CODES.ACTIVE_PUBLISH_IN_PROGRESS,
             ) && (
-              <div role="alert" className="text-sm text-destructive">
+              <div role="alert" className="text-sm text-negative">
                 {t("blockedDelete")}
               </div>
             )}

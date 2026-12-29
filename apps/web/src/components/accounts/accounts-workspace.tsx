@@ -1,8 +1,6 @@
 "use client";
 
 import {
-  IconBrandTiktok,
-  IconBrandYoutube,
   IconLayoutGrid,
   IconList,
   IconLoader,
@@ -41,7 +39,6 @@ import {
   BusinessError,
   BusinessNotice,
 } from "@/components/workspace/workspace-ui";
-import { cn } from "@/lib/cn";
 import { useDevSession } from "@/lib/dev-session";
 import {
   jsonMutation,
@@ -62,10 +59,6 @@ const views = [
   ["grid", IconLayoutGrid],
   ["list", IconList],
 ] as const;
-const platformIcons = {
-  [platformSchema.enum.tiktok]: IconBrandTiktok,
-  [platformSchema.enum.youtube]: IconBrandYoutube,
-};
 export function AccountsWorkspace({
   initialAccount,
   authorizationError,
@@ -213,9 +206,8 @@ export function AccountsWorkspace({
   }
 
   const tools = (
-    <div className="flex items-center gap-[0.45rem] @max-[33rem]:flex-wrap [&_button]:min-h-9 [&_button]:flex-[1_0_auto] [&_button]:px-[0.65rem] [&_button]:text-[0.8125rem] [&_button]:text-primary-foreground @max-[33rem]:[&_button]:h-[2.2rem] [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-2 [&_button:focus-visible]:outline-focus [&_button:where(:not(:disabled,[data-disabled],[data-loading])):hover]:brightness-[0.94]">
+    <div className="flex items-center gap-[0.45rem] @max-[33rem]:flex-wrap [&_button]:flex-[1_0_auto] [&_button]:px-[0.65rem] [&_button]:text-[0.8125rem] [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-focus [&_button:where(:not(:disabled,[data-disabled],[data-loading])):hover]:brightness-[0.94]">
       {platformSchema.options.map((platform) => {
-        const Icon = platformIcons[platform];
         const name = common(`platforms.${platform}`);
         return (
           <Button
@@ -223,8 +215,9 @@ export function AccountsWorkspace({
               (action.pending && busy !== platform) || busy === platform
             }
             aria-busy={busy === platform}
-            size="sm"
-            className={cn("bg-primary text-xs")}
+            variant={
+              platform === platformSchema.enum.tiktok ? "default" : "outline"
+            }
             key={platform}
             onClick={() => authorize(platform)}
           >
@@ -235,7 +228,6 @@ export function AccountsWorkspace({
                 className="motion-safe:animate-spin"
               />
             )}
-            {<Icon size={16} />}
             {desktop
               ? t("bindChannel", {
                   platform: name,
@@ -252,7 +244,7 @@ export function AccountsWorkspace({
     </div>
   );
   return (
-    <div className="@container grid grid-cols-[minmax(0,1fr)] gap-4 text-[0.8125rem] tabular-nums [&_*]:focus-visible:outline-2 [&_*]:focus-visible:outline-offset-2 [&_*]:focus-visible:outline-focus">
+    <div className="@container grid grid-cols-[minmax(0,1fr)] gap-4 text-[0.8125rem] tabular-nums [&_*]:focus-visible:outline-2 [&_*]:focus-visible:outline-focus">
       {desktop === true ? (
         <ToolbarSlot target="#account-tools">{tools}</ToolbarSlot>
       ) : desktop === false ? (
@@ -292,7 +284,7 @@ export function AccountsWorkspace({
               </TabsTrigger>
             ))}
           </TabsList>
-          <div className="flex min-w-0 flex-[1_1_54rem] flex-wrap items-center gap-3 @max-[50rem]:grid @max-[50rem]:grid-cols-2 @max-[50rem]:[&>div:first-child]:col-span-full @max-[50rem]:[&_input:not([type=checkbox])]:h-9 [&>div]:min-w-0 [&>div:first-child]:min-w-[14rem] [&>div:first-child]:flex-1 [&_button]:bg-panel @max-[33rem]:[&_button]:h-[2.2rem] [&_button:hover]:bg-selected [&_input::placeholder]:text-muted-foreground [&_input:focus]:outline-2 [&_input:focus]:outline-offset-2 [&_input:focus]:outline-focus [&_input:not(:checked)]:border-hover">
+          <div className="flex min-w-0 flex-[1_1_54rem] flex-wrap items-center gap-3 @max-[50rem]:grid @max-[50rem]:grid-cols-2 @max-[50rem]:[&>div:first-child]:col-span-full @max-[50rem]:[&_input:not([type=checkbox])]:h-9 [&>div]:min-w-0 [&>div:first-child]:min-w-[14rem] [&>div:first-child]:flex-1 [&_button]:bg-panel @max-[33rem]:[&_button]:h-[2.2rem] [&_button:hover]:bg-selected [&_input::placeholder]:text-muted-foreground [&_input:focus]:outline-2 [&_input:focus]:outline-focus [&_input:not(:checked)]:border-hover">
             <TextField
               ref={searchField}
               aria-label={t(isAdmin ? "findAccountAdmin" : "findAccount")}
@@ -365,7 +357,6 @@ export function AccountsWorkspace({
               </p>
             )}
             <Button
-              size="sm"
               variant="ghost"
               onClick={() => {
                 clearFilters();

@@ -24,7 +24,7 @@ export function unitValueToBytes(value: number, unit: StorageUnit): number {
   return Math.round(value * bytesPerUnit[unit]);
 }
 
-export function formatStorageLimit(bytes: number, locale = "en"): string {
+export function formatStorageLimit(bytes: number, locale = "zh-CN"): string {
   const { value, unit } = bytesToUnitValue(bytes);
   const formatted = new Intl.NumberFormat(locale, {
     maximumFractionDigits: 7,

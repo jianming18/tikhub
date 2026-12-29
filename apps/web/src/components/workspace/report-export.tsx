@@ -12,11 +12,11 @@ import type { WorkspaceError } from "@/lib/workspace-api";
 export function ReportExport({
   url,
   label,
-  size = "xs",
+  size = "default",
 }: {
   url: string;
   label?: string;
-  size?: "xs" | "sm";
+  size?: "default" | "sm";
 }) {
   const t = useTranslations("Business");
   const [pending, setPending] = useState(false);
@@ -79,8 +79,8 @@ export function ReportExport({
   return (
     <div className="flex min-w-0 flex-col items-start gap-[4px]">
       <Button
-        size={size === "xs" ? "sm" : "default"}
-        className={size === "xs" ? "text-xs" : undefined}
+        size={size}
+        className={size === "sm" ? "text-xs" : undefined}
         variant="outline"
         aria-busy={pending}
         disabled={!!pending}

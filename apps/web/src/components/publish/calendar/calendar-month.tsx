@@ -202,7 +202,7 @@ export function CalendarMonth({
                         {entries.length > 1 && (
                           <button
                             type="button"
-                            className="cursor-pointer rounded-full border-0 bg-muted px-1.5 py-0.5 text-[11px] leading-none font-medium text-muted-foreground tabular-nums transition-colors hover:bg-primary/15 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus"
+                            className="cursor-pointer rounded-full border-0 bg-muted px-1.5 py-0.5 text-[11px] leading-none font-medium text-muted-foreground tabular-nums transition-colors hover:bg-primary/15 hover:text-foreground focus-visible:outline-2 focus-visible:outline-focus"
                             onClick={() => setSelectedDay(date)}
                           >
                             {entries.length}
@@ -212,7 +212,7 @@ export function CalendarMonth({
                       {createSlot && (
                         <button
                           type="button"
-                          className="grid h-6 w-6 shrink-0 cursor-pointer place-items-center rounded-control border-0 bg-transparent p-0 text-primary-foreground opacity-0 transition-opacity hover:bg-primary focus-visible:bg-primary focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus group-hover:bg-primary group-hover:opacity-100"
+                          className="grid h-6 w-6 shrink-0 cursor-pointer place-items-center rounded-control border-0 bg-transparent p-0 text-primary-foreground opacity-0 transition-opacity hover:bg-primary focus-visible:bg-primary focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-focus group-hover:bg-primary group-hover:opacity-100"
                           aria-label={t("createSlot", {
                             date: createSlot.date,
                             time: createSlot.time,
@@ -245,7 +245,7 @@ export function CalendarMonth({
                         {hiddenCount > 0 && (
                           <button
                             type="button"
-                            className="flex h-7 w-full shrink-0 cursor-pointer items-center justify-center rounded-control border border-solid border-border bg-muted/60 px-2 text-xs font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus"
+                            className="flex h-7 w-full shrink-0 cursor-pointer items-center justify-center rounded-control border border-solid border-border bg-muted/60 px-2 text-xs font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-muted focus-visible:outline-2 focus-visible:outline-focus"
                             onClick={() => setSelectedDay(date)}
                           >
                             {t("moreCount", { count: hiddenCount })}

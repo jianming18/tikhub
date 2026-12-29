@@ -24,7 +24,7 @@ export function AuthHeading({
 export function AuthError({ code }: { code: ErrorCode | "NETWORK" }) {
   const t = useTranslations("Auth");
   return (
-    <div role="alert" className="text-sm text-destructive">
+    <div role="alert" className="text-sm text-negative">
       {code !== "NETWORK" && t.has(`errors.${code}`)
         ? t(`errors.${code}`)
         : t("requestFailed")}

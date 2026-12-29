@@ -20,8 +20,8 @@ export function RadioGroupItem({
     <R.Item
       className={cn(
         indicator === "check"
-          ? "inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-[4px] border border-solid border-border bg-panel text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-primary data-[state=checked]:bg-primary"
-          : "inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-full border border-solid border-border bg-panel focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-primary",
+          ? "inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-[4px] border border-solid border-border bg-panel text-primary-foreground focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-primary data-[state=checked]:bg-primary"
+          : "inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-full border border-solid border-border bg-panel focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-primary",
         className,
       )}
       {...props}

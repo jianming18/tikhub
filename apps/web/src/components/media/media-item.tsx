@@ -152,7 +152,7 @@ export function MediaItem({
   return (
     <article
       className={cn(
-        "group/card @container relative min-w-0 self-stretch overflow-hidden rounded-control border border-solid border-border bg-panel shadow-panel focus-within:border-hover hover:border-hover has-[[data-media-item]:focus-visible]:outline-2 has-[[data-media-item]:focus-visible]:outline-offset-2 has-[[data-media-item]:focus-visible]:outline-focus data-[current=true]:border-muted-foreground data-[current=true]:shadow-[0_0_0_1px_var(--color-muted-foreground)] motion-safe:transition-[border-color,box-shadow,color] motion-safe:duration-[160ms]",
+        "group/card @container relative min-w-0 self-stretch overflow-hidden rounded-control border border-solid border-border bg-panel shadow-panel focus-within:border-hover hover:border-hover has-[[data-media-item]:focus-visible]:outline-2 has-[[data-media-item]:focus-visible]:outline-focus data-[current=true]:border-muted-foreground data-[current=true]:shadow-[0_0_0_1px_var(--color-muted-foreground)] motion-safe:transition-[border-color,box-shadow,color] motion-safe:duration-[160ms]",
       )}
       data-current={active}
       data-selected={selected}
@@ -171,7 +171,7 @@ export function MediaItem({
       <button
         type="button"
         data-media-item=""
-        className="flex size-full min-w-0 cursor-pointer flex-col border-0 bg-transparent p-0 text-left text-foreground group-data-[selected=true]/card:bg-selected hover:[&_[data-media-thumbnail]]:bg-selected hover:[&_[data-media-thumbnail]]:text-focus focus-visible:outline-offset-[-3px] focus-visible:[&_[data-media-thumbnail]]:bg-selected focus-visible:[&_[data-media-thumbnail]]:text-focus disabled:cursor-not-allowed disabled:opacity-50 [&>span:last-child]:w-full [&>span:last-child]:flex-1"
+        className="flex size-full min-w-0 cursor-pointer flex-col border-0 bg-transparent p-0 text-left text-foreground group-data-[selected=true]/card:bg-selected hover:[&_[data-media-thumbnail]]:bg-selected hover:[&_[data-media-thumbnail]]:text-focus focus-visible:[&_[data-media-thumbnail]]:bg-selected focus-visible:[&_[data-media-thumbnail]]:text-focus disabled:cursor-not-allowed disabled:opacity-50 [&>span:last-child]:w-full [&>span:last-child]:flex-1"
         aria-current={active || undefined}
         ref={triggerRef}
         onClick={onOpen}

@@ -77,7 +77,7 @@ export function CalendarEventCard({
       type="button"
       title={label}
       aria-label={label}
-      className="flex w-full min-w-0 shrink-0 cursor-pointer flex-col overflow-hidden rounded-[8px] border border-solid border-border bg-panel p-0 text-left text-inherit transition-colors hover:border-primary/50 focus-visible:outline-2 focus-visible:outline-offset-[-1px] focus-visible:outline-focus"
+      className="flex w-full min-w-0 shrink-0 cursor-pointer flex-col overflow-hidden rounded-[8px] border border-solid border-border bg-panel p-0 text-left text-inherit transition-colors hover:border-primary/50 focus-visible:outline-2 focus-visible:outline-focus"
       onClick={() => onOpen(item)}
     >
       <div

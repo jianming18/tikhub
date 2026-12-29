@@ -83,7 +83,7 @@ export function EditorActions({
         <div className="flex min-w-0 flex-col gap-4">
           <div className="flex min-w-0 flex-col gap-3">
             {limitExceeded && (
-              <div className="text-sm text-destructive" role="alert">
+              <div className="text-sm text-negative" role="alert">
                 {t("targetLimit", { count: platformSchema.options.length })}
               </div>
             )}

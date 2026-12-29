@@ -78,7 +78,7 @@ export function PolicyReview({
             }}
           />
           {action.error === ERROR_CODES.VALIDATION_ERROR ? (
-            <div role="alert" className="text-sm text-destructive">
+            <div role="alert" className="text-sm text-negative">
               {t("refresh")}
             </div>
           ) : (

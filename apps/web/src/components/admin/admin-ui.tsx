@@ -469,7 +469,6 @@ export function AdminPages({
           />
         ) : (
           <WorkspacePages
-            responsive
             pagination={pagination}
             onChange={(page) => {
               if (!pagination || page === pagination.page) return;

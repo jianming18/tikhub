@@ -82,7 +82,7 @@ export function TargetPreview({
             title={t("clearVideo")}
             disabled={clearDisabled}
             onClick={onClear}
-            className="absolute top-3 left-3 z-20 inline-flex size-10 cursor-pointer items-center justify-center rounded-full border border-white/25 bg-neutral-900 text-white shadow-md transition-colors hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50"
+            className="absolute top-3 left-3 z-20 inline-flex size-10 cursor-pointer items-center justify-center rounded-full border border-white/25 bg-neutral-900 text-white shadow-md transition-colors hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50"
           >
             <IconX className="size-5" stroke={2.2} aria-hidden="true" />
           </button>

@@ -201,18 +201,12 @@ export function MediaPicker({
         </div>
       )}
       {invalid && !selected && (
-        <div
-          className="pointer-events-auto text-sm text-destructive"
-          role="alert"
-        >
+        <div className="pointer-events-auto text-sm text-negative" role="alert">
           {t("mediaRequired")}
         </div>
       )}
       {upload.phase === "rejected" && (
-        <div
-          className="pointer-events-auto text-sm text-destructive"
-          role="alert"
-        >
+        <div className="pointer-events-auto text-sm text-negative" role="alert">
           {t("chooseOneVideo")} {t("videoFormats")}
         </div>
       )}

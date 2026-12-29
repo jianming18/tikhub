@@ -267,7 +267,7 @@ function AccountDetailsContent({
                 data.authorization.grantedScopes,
               )) &&
             entries.length > 0 && (
-              <div role="alert" className="text-sm text-destructive">
+              <div role="alert" className="text-sm text-negative">
                 {t("affected")}
               </div>
             )}
@@ -315,7 +315,7 @@ function AccountDetailsContent({
         )}
         <Button
           variant="outline"
-          className="text-destructive hover:text-destructive"
+          className="text-negative hover:text-negative"
           disabled={pending || busy}
           onClick={onRemove}
         >

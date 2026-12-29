@@ -51,7 +51,6 @@ export function AdminHealthBar({
       className="flex min-w-0 flex-wrap items-center gap-2 [&_span]:rounded-2xl [&_span]:text-xs [&_span]:font-[550] [&_span]:normal-case"
     >
       <Button
-        size="sm"
         variant="ghost"
         className="px-2"
         onClick={() => setOpened(true)}

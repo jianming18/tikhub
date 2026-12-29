@@ -193,7 +193,7 @@ function PickerFrame({
               aria-invalid={!!error}
               aria-describedby={error ? `${id}-info` : undefined}
               className={cn(
-                "flex h-9 w-full min-w-0 cursor-pointer items-center gap-2 rounded-control border border-solid border-border bg-panel px-3 pr-9 text-left text-sm tabular-nums hover:border-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50",
+                "flex h-9 w-full min-w-0 cursor-pointer items-center gap-2 rounded-control border border-solid border-border bg-panel px-3 pr-9 text-left text-sm tabular-nums hover:border-hover focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50",
                 error && "border-foreground",
               )}
             >

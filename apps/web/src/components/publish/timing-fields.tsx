@@ -108,7 +108,7 @@ export function TimingFields({
         </div>
       )}
       {(time?.kind === "gap" || time?.kind === "overlap") && (
-        <div className="text-sm text-destructive" role="alert">
+        <div className="text-sm text-negative" role="alert">
           {calendar(time.kind === "gap" ? "dstGap" : "dstOverlap")}
         </div>
       )}

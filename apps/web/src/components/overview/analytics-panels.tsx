@@ -217,7 +217,7 @@ export function AnalyticsPanels(props: PanelProps) {
           return (
             <button
               type="button"
-              className="flex min-h-[9rem] min-w-0 cursor-pointer flex-col justify-between rounded-panel border border-solid border-border bg-panel p-5 text-start text-foreground hover:bg-selected focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus aria-pressed:border-focus aria-pressed:bg-[color-mix(in_srgb,var(--color-focus)_6%,var(--color-panel))] aria-pressed:shadow-[0_0_0_1px_var(--color-focus)] disabled:cursor-not-allowed disabled:opacity-50 print:break-inside-avoid [&_p]:[overflow-wrap:anywhere]"
+              className="flex min-h-[9rem] min-w-0 cursor-pointer flex-col justify-between rounded-panel border border-solid border-border bg-panel p-5 text-start text-foreground hover:bg-selected focus-visible:outline-2 focus-visible:outline-focus aria-pressed:border-focus aria-pressed:bg-[color-mix(in_srgb,var(--color-focus)_6%,var(--color-panel))] aria-pressed:shadow-[0_0_0_1px_var(--color-focus)] disabled:cursor-not-allowed disabled:opacity-50 print:break-inside-avoid [&_p]:[overflow-wrap:anywhere]"
               key={key}
               aria-pressed={metric === key}
               onClick={() => updateSearch({ metric: key })}

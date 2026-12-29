@@ -29,11 +29,14 @@ function scaledBytes(
   return new Intl.NumberFormat(locale, {
     style: "unit",
     unit: units[index],
-    unitDisplay: index === 0 && locale.startsWith("en") ? "long" : "short",
+    unitDisplay: "short",
     maximumFractionDigits: base === 1000 ? 2 : 1,
     ...(remaining ? { roundingMode: "floor" as const } : {}),
   }).format(amount);
 }
+
+// 紧凑数字保持英文 K/M 口径，避免切换成中文万/亿后改变现有页面显示。
+const COMPACT_NUMBER_LOCALE = "en";
 
 export function formatMetric(
   value: number | null,
@@ -43,7 +46,7 @@ export function formatMetric(
 ) {
   if (value === null) return "—";
   return new Intl.NumberFormat(
-    compact ? "en" : locale,
+    compact ? COMPACT_NUMBER_LOCALE : locale,
     compact
       ? { notation: "compact", maximumFractionDigits: 1, signDisplay }
       : signDisplay

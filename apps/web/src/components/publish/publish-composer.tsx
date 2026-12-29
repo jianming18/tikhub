@@ -260,7 +260,7 @@ function Composer({
             <div className="mt-9 flex w-full shrink-0 flex-col items-center gap-2">
               {mixedOwners && (
                 <p
-                  className="m-0 text-center text-xs text-destructive"
+                  className="m-0 text-center text-xs text-negative"
                   role="alert"
                 >
                   {t("ownerMismatch")}

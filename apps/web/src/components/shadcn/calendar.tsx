@@ -57,7 +57,7 @@ export function Calendar({
         week: "mt-1 flex w-full",
         day: "relative size-8 p-0 text-center text-sm",
         day_button:
-          "inline-flex size-8 cursor-pointer items-center justify-center rounded-control text-sm tabular-nums hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus disabled:pointer-events-none disabled:opacity-40",
+          "inline-flex size-8 cursor-pointer items-center justify-center rounded-control text-sm tabular-nums hover:bg-muted focus-visible:outline-2 focus-visible:outline-focus disabled:pointer-events-none disabled:opacity-40",
         range_start:
           "rounded-l-control bg-selected [&>button]:rounded-control [&>button]:bg-primary [&>button]:text-primary-foreground [&>button]:hover:bg-primary",
         range_end:

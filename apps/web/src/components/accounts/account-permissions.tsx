@@ -31,7 +31,7 @@ export function AccountPermissions({
         className={
           complete || !known
             ? "text-sm text-muted-foreground"
-            : "text-sm text-destructive"
+            : "text-sm text-negative"
         }
         role="status"
       >

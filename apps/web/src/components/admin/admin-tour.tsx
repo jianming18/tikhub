@@ -179,7 +179,7 @@ function Editor({ initial }: { initial: Tour }) {
             </div>
           </div>
           {invalid && (
-            <div className="text-sm text-destructive" role="alert">
+            <div className="text-sm text-negative" role="alert">
               {t("badFile")}
             </div>
           )}

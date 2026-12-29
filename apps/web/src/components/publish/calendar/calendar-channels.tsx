@@ -76,7 +76,7 @@ export function CalendarChannels({
           title={collapsed ? t("allAccounts") : undefined}
           onClick={() => onSelect(undefined)}
           className={cn(
-            "flex w-full cursor-pointer items-center gap-2 rounded-control border border-solid border-transparent bg-transparent py-2 text-sm text-inherit hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-[-1px] focus-visible:outline-focus",
+            "flex w-full cursor-pointer items-center gap-2 rounded-control border border-solid border-transparent bg-transparent py-2 text-sm text-inherit hover:bg-muted focus-visible:outline-2 focus-visible:outline-focus",
             collapsed
               ? "justify-center px-1"
               : "justify-between px-2.5 text-left",
@@ -107,7 +107,7 @@ export function CalendarChannels({
               }
               onClick={() => onSelect(active ? undefined : account.id)}
               className={cn(
-                "flex w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-control border border-solid border-transparent bg-transparent py-1.5 text-left text-inherit hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-[-1px] focus-visible:outline-focus",
+                "flex w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-control border border-solid border-transparent bg-transparent py-1.5 text-left text-inherit hover:bg-muted focus-visible:outline-2 focus-visible:outline-focus",
                 collapsed ? "justify-center px-1" : "px-2",
                 active && "border-primary/40 bg-muted font-semibold",
               )}

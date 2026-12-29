@@ -10,7 +10,10 @@ import {
   useState,
 } from "react";
 import { Button } from "@/components/shadcn/button";
-import { useMediaQuery } from "@/lib/workspace-hooks";
+import {
+  DESKTOP_TOOLBAR_QUERY,
+  useMediaQueryState,
+} from "@/lib/workspace-hooks";
 
 // 断点切换只改变布局，不重建图表查询或列表条件。
 export function CompactGroup({
@@ -28,37 +31,36 @@ export function CompactGroup({
 }) {
   const [open, setOpen] = useState(false);
   const id = useId();
-  const wide = useMediaQuery("(min-width: 48em)");
+  const wide = useMediaQueryState(DESKTOP_TOOLBAR_QUERY);
   useEffect(() => {
     if (error) setOpen(true);
   }, [error]);
+  const collapsed = wide === false;
+  const expanded = !collapsed || open;
   return (
     <>
-      <div className="flex min-w-0 items-center flex-wrap hidden sm:hidden gap-2">
-        <Button
-          size="sm"
-          variant="outline"
-          ref={trigger}
-          aria-controls={id}
-          aria-expanded={open}
-          onClick={() => setOpen(!open)}
-        >
-          {label}
-          {
-            <IconChevronDown
-              size={16}
-              style={{ transform: open ? "rotate(180deg)" : undefined }}
-            />
-          }
-        </Button>
-        {!open && summary}
-      </div>
-      <div
-        className="contents max-[47.99375em]:data-[expanded=false]:hidden"
-        id={id}
-        data-expanded={open}
-      >
-        {(wide || open) && children}
+      {collapsed && (
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            ref={trigger}
+            aria-controls={id}
+            aria-expanded={open}
+            onClick={() => setOpen(!open)}
+          >
+            {label}
+            {
+              <IconChevronDown
+                size={16}
+                style={{ transform: open ? "rotate(180deg)" : undefined }}
+              />
+            }
+          </Button>
+          {!open && summary}
+        </div>
+      )}
+      <div className="contents" id={id} data-expanded={open}>
+        {expanded && children}
       </div>
     </>
   );
@@ -104,7 +106,7 @@ export function ActiveFilters({
 
   return (
     <div
-      className="flex min-w-0 items-center flex-wrap hidden sm:flex gap-2 mb-2"
+      className="flex min-w-0 items-center flex-wrap gap-2 mb-2"
       ref={groupRef}
     >
       {active.map(({ id, label, clear }, index) => (

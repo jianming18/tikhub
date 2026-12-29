@@ -189,7 +189,7 @@ export function AdminUsers({
           action={
             <>
               <InputField
-                style={{ width: 240 }}
+                className="w-52 max-w-full"
                 aria-label={t("filterEmail")}
                 placeholder={t("filterEmail")}
                 startIcon={<IconSearch size={16} />}
@@ -206,7 +206,7 @@ export function AdminUsers({
                 values={tierAndStatusFilters}
               >
                 <SelectField
-                  style={{ width: 180 }}
+                  width="compact"
                   aria-label={t("order")}
                   value={sort}
                   options={adminUserSortSchema.options.map((value) => ({
@@ -218,7 +218,7 @@ export function AdminUsers({
                   }}
                 />
                 <SelectField
-                  style={{ width: 160 }}
+                  width="default"
                   aria-label={overview("all")}
                   placeholder={overview("all")}
                   clearable
@@ -235,7 +235,7 @@ export function AdminUsers({
                   }}
                 />
                 <SelectField
-                  style={{ width: 150 }}
+                  width="compact"
                   aria-label={t("filterStatus")}
                   placeholder={t("allStatuses")}
                   clearable

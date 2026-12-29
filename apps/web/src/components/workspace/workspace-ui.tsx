@@ -186,8 +186,6 @@ type PaginationProps = {
   boundaries?: number;
   siblings?: number;
   className?: string;
-  layout?: string;
-  formatLabel?: (p: { page: number; totalPages: number }) => string;
 };
 function PageButtons({
   ref,
@@ -199,8 +197,6 @@ function PageButtons({
   siblings = 1,
   boundaries = 1,
   className,
-  layout,
-  formatLabel,
 }: PaginationProps & {
   ref: React.Ref<HTMLDivElement>;
   total: number;
@@ -221,7 +217,6 @@ function PageButtons({
   )
     pages.add(i);
   const sorted = Array.from(pages).sort((a, b) => a - b);
-  const compact = layout === "responsive";
   return (
     <div
       data-workspace-pagination
@@ -238,12 +233,7 @@ function PageButtons({
         ‹
       </Button>
       {sorted.map((page, i) => (
-        <span
-          key={page}
-          className={
-            compact && page !== value ? "hidden sm:inline-flex" : "inline-flex"
-          }
-        >
+        <span key={page} className="inline-flex">
           {i > 0 && page - sorted[i - 1] > 1 && (
             <span aria-hidden className="px-1">
               …
@@ -258,16 +248,7 @@ function PageButtons({
               if (page !== value) onChange(page);
             }}
           >
-            {compact && page === value && formatLabel ? (
-              <>
-                <span className="sm:hidden">
-                  {formatLabel({ page, totalPages: total })}
-                </span>
-                <span className="hidden sm:inline">{page}</span>
-              </>
-            ) : (
-              page
-            )}
+            {page}
           </Button>
         </span>
       ))}
@@ -336,22 +317,15 @@ export function WorkspacePagination({
 }
 
 export function WorkspacePages({
-  responsive = false,
   pagination,
   onChange,
 }: {
-  responsive?: boolean;
   pagination?: PaginationMeta;
   onChange: (page: number) => void;
 }) {
-  const t = useTranslations("Business");
   if (!pagination || pagination.totalPages < 2) return null;
   return (
     <WorkspacePagination
-      layout={responsive ? "responsive" : "default"}
-      formatLabel={({ page, totalPages }) =>
-        t("pageCount", { page, totalPages })
-      }
       value={Math.min(pagination.page, pagination.totalPages)}
       total={pagination.totalPages}
       onChange={onChange}

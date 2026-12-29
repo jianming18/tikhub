@@ -81,7 +81,7 @@ export function ScheduleField({
             week: "mt-1 grid w-full grid-cols-7",
             day: "relative flex items-center justify-center p-0 text-center text-sm",
             day_button:
-              "inline-flex size-9 cursor-pointer items-center justify-center rounded-control text-sm tabular-nums hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus disabled:pointer-events-none disabled:opacity-40",
+              "inline-flex size-9 cursor-pointer items-center justify-center rounded-control text-sm tabular-nums hover:bg-muted focus-visible:outline-2 focus-visible:outline-focus disabled:pointer-events-none disabled:opacity-40",
           }}
           onSelect={(day) =>
             onChange({

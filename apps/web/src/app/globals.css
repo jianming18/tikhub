@@ -8,12 +8,12 @@
   --color-panel: #f5f4ef;
   --color-muted: #e9e6dc;
   --color-selected: #ede9de;
-  --color-border: #dad9d4;
-  --color-hover: #b4b2a7;
-  --color-focus: #c96442;
+  --color-border: #8f8c7d;
+  --color-hover: #7f7c6c;
+  --color-focus: #b35333;
   --color-foreground: #3d3929;
-  --color-muted-foreground: #6e6d68;
-  --color-primary: #c96442;
+  --color-muted-foreground: #666561;
+  --color-primary: #b35333;
   --color-primary-foreground: #ffffff;
   --radius-control: 10px;
   --radius-panel: 16px;

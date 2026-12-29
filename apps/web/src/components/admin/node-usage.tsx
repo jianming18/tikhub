@@ -119,7 +119,7 @@ export function NodeUsage({
           <TooltipTrigger asChild>
             <button
               type="button"
-              className="flex w-full max-w-56 min-w-0 cursor-default flex-col gap-1.5 rounded-control border-0 bg-transparent p-0 text-start text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="flex w-full max-w-56 min-w-0 cursor-default flex-col gap-1.5 rounded-control border-0 bg-transparent p-0 text-start text-foreground focus-visible:outline-2 focus-visible:outline-focus"
             >
               <span className="m-0 text-sm tabular-nums">{usageSummary}</span>
               {node.fresh && capacityLimitBytes > 0 && (
@@ -170,7 +170,7 @@ export function NodeUsage({
           <TooltipTrigger asChild>
             <button
               type="button"
-              className="cursor-default rounded-control border-0 bg-transparent p-0 text-start text-sm text-foreground tabular-nums whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="cursor-default rounded-control border-0 bg-transparent p-0 text-start text-sm text-foreground tabular-nums whitespace-nowrap focus-visible:outline-2 focus-visible:outline-focus"
             >
               A {ratio(node.classA, r2Limits.a)} · B{" "}
               {ratio(node.classB, r2Limits.b)}

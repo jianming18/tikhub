@@ -27,7 +27,7 @@ export function AdminSettingsPanels({
   useWorkspaceQuery("/api/admin/ops/metrics/platforms", platformMetricsSchema);
   const data = settings.data;
   return (
-    <div className="@container flex min-w-0 flex-col gap-4 [&_[id=settings-alerts]_details]:border-t [&_[id=settings-alerts]_details]:border-solid [&_[id=settings-alerts]_details]:border-border [&_[id=settings-alerts]_details]:py-2.5 [&_[id^=settings-]]:min-w-0 [&_[id^=settings-]]:focus-visible:outline-2 [&_[id^=settings-]]:focus-visible:outline-offset-[3px] [&_[id^=settings-]]:focus-visible:outline-focus [&_button:not([role=switch])]:min-h-9 [&_summary]:min-h-9">
+    <div className="@container flex min-w-0 flex-col gap-4 [&_[id^=settings-]]:min-w-0 [&_[id^=settings-]]:focus-visible:outline-2 [&_[id^=settings-]]:focus-visible:outline-focus [&_button:not([role=switch])]:min-h-9">
       <div className="flex min-w-0 flex-col gap-4" id="settings-general">
         <AdminListState {...settings} empty={false} />
         {data && (

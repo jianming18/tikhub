@@ -52,7 +52,7 @@ export function FieldClearButton({
         onClear();
         focusRef?.current?.focus();
       }}
-      className="absolute inset-y-0 right-1 my-auto inline-flex size-7 cursor-pointer items-center justify-center rounded-control text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus"
+      className="absolute inset-y-0 right-1 my-auto inline-flex size-7 cursor-pointer items-center justify-center rounded-control text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-focus"
     >
       <IconX size={14} />
     </button>
@@ -285,7 +285,7 @@ function SearchPicker({
                         "flex size-4 shrink-0 items-center justify-center rounded-sm border",
                         isSelected
                           ? "border-primary bg-primary text-primary-foreground"
-                          : "border-input bg-background",
+                          : "border-border bg-panel",
                       )}
                     >
                       {isSelected && <IconCheck size={12} stroke={3} />}

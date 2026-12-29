@@ -100,7 +100,7 @@ export function AssignTier({
                       key={tier.id}
                       htmlFor={itemId}
                       data-selected={selected || undefined}
-                      className="flex cursor-pointer flex-col gap-2 rounded-lg border border-solid border-border bg-panel p-3 transition-colors hover:bg-muted has-[button:focus-visible]:outline-2 has-[button:focus-visible]:outline-offset-2 has-[button:focus-visible]:outline-focus data-[selected]:border-primary data-[selected]:bg-selected"
+                      className="flex cursor-pointer flex-col gap-2 rounded-lg border border-solid border-border bg-panel p-3 transition-colors hover:bg-muted has-[button:focus-visible]:outline-2 has-[button:focus-visible]:outline-focus data-[selected]:border-primary data-[selected]:bg-selected"
                     >
                       <div className="flex min-w-0 items-center justify-between gap-2">
                         <div className="flex min-w-0 flex-wrap items-center gap-2">

@@ -189,10 +189,7 @@ export function PasswordForm() {
     <SectionCard title={t("password")}>
       <form onSubmit={save} noValidate>
         <div className="flex min-w-0 flex-col gap-4">
-          <div
-            style={{ maxWidth: 360 }}
-            className="flex min-w-0 flex-col gap-3"
-          >
+          <div className="flex min-w-0 flex-col gap-3">
             {(
               ["currentPassword", "newPassword", "confirmPassword"] as const
             ).map((field) => (

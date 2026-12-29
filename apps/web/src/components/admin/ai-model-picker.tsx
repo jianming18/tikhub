@@ -105,7 +105,7 @@ export function AiModelField({
         </Button>
       </div>
       {error && (
-        <p className="m-0 mt-1 text-xs text-destructive" role="alert">
+        <p className="m-0 mt-1 text-xs text-negative" role="alert">
           {error}
         </p>
       )}

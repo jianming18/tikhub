@@ -33,7 +33,7 @@ export function SettingsWorkspace() {
     );
   }
   return (
-    <div className="@container grid min-h-[calc(100dvh-9.5rem)] min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-4 text-sm [&_*]:focus-visible:outline-2 [&_*]:focus-visible:outline-offset-2 [&_*]:focus-visible:outline-focus [&>*]:min-w-0">
+    <div className="@container grid min-h-[calc(100dvh-9.5rem)] min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-4 text-sm [&_*]:focus-visible:outline-2 [&_*]:focus-visible:outline-focus [&>*]:min-w-0">
       {profileError && <BusinessError error={profileError} />}
       <SectionCard title={t("basic")}>
         {profile ? (

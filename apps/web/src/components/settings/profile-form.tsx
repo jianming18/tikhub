@@ -118,7 +118,6 @@ export function ProfileForm({
         </div>
         <div style={{ minWidth: 0 }} className="flex min-w-0 flex-col gap-3">
           <InputField
-            style={{ maxWidth: 360 }}
             label={t("name")}
             autoComplete="name"
             disabled={action.pending}

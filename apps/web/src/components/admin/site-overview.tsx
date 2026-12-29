@@ -247,7 +247,7 @@ export function SiteOverview({
         "[&_small]:block [&_small]:text-xs [&_small]:leading-normal [&_small]:text-muted-foreground",
       )}
     >
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 [&>details]:@container [&>div]:@container">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 [&>div]:@container">
         <div
           data-editor-panel=""
           className="min-w-0 rounded-panel border border-solid border-border bg-panel p-[var(--panel-padding)] text-xs [overflow-wrap:anywhere]"

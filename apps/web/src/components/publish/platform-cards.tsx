@@ -125,7 +125,7 @@ export function PlatformCards({
                 }
               }}
               className={cn(
-                "flex w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-control border border-solid border-transparent bg-transparent px-2 py-1.5 text-left text-inherit hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-[-1px] focus-visible:outline-focus aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:bg-transparent",
+                "flex w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-control border border-solid border-transparent bg-transparent px-2 py-1.5 text-left text-inherit hover:bg-muted focus-visible:outline-2 focus-visible:outline-focus aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:bg-transparent",
                 selected && "border-primary/40 bg-muted font-semibold",
               )}
             >
