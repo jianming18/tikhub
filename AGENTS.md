@@ -13,6 +13,7 @@
 - 保留**双 Redis 实例**（Core 与 Cache 分开，可同机部署）。
 - 项目尚未正式部署，不保留旧版本、数据库或路由的兼容逻辑。删除功能时同步清理专属模型、接口、测试、词库与文档。
 - 收到需求优先搜索仓库与 [docs/references/](docs/references/) 中的现成实现，先复用或按本站约定适配，不重复造轮子。
+- 对照 Postiz v2.31.0 的实现差异统一登记在[Postiz 差异台账](docs/product/postiz-differences.md)；照搬与偏差原因一并记录，未入账按缺陷处理。
 - **代码即唯一真理**：接口契约、枚举、错误码以 `packages/shared/src/` 为准，表结构与迁移以 `packages/db/src/schema/` 为准，页面与交互以 `apps/web/src/` 为准。`docs/` 只保留代码推不出来的关键决策、部署运维与外部平台边界，不再手抄字段级 API/DB/UI 文档。
 
 ## 工程与模块化约束
@@ -58,12 +59,17 @@
 
 ## 质量验收与交付
 
+验收口径见[验收口径](docs/verification/acceptance.md)与 [ADR 0013](docs/adr/0013-acceptance-gates.md)：只做开发验收，上线前硬门槛单列。
+
 - **纯文档**：核对事实、路径、链接和锚点，运行 `pnpm run docs:check` 与 `git diff --check`。改文档前先读 [GLOSSARY.md](GLOSSARY.md)，使用词条名并避开 `_Avoid_` 词；`docs:check` 会拦截无歧义禁用词与不存在的仓库路径。
-- **代码变更**：运行 `pnpm run typecheck`、`pnpm test`、`pnpm run lint`，按范围补充构建与专项测试。
+- **每笔代码交付**：运行 `pnpm run typecheck`、`pnpm test --maxWorkers=2`（含全量集成）、`pnpm run lint`、`pnpm run knip`、`pnpm run docs:check` 与对应构建；界面改动追加桌面端 1920 × 1080 浏览器实测。测试不设覆盖率指标，新增或修改的行为须有测试或说明。
 - **清理/重构**：删除导出、模块、依赖或路由时运行 `pnpm run knip`、`pnpm test`、`pnpm run docs:check`。
 - **替换库或大迁移**：按「接入新实现 → 切换调用方 → 清壳」至少拆成 3 次提交。清壳提交须全仓搜索旧库的属性名和接口名，删除兼容外壳与无用属性，再运行 `pnpm run knip`。
+- **Postiz 差异台账**：对照 Postiz v2.31.0 的实现差异统一登记在[Postiz 差异台账](docs/product/postiz-differences.md)；新增或修改对照实现时同步入账，未入账的差异按缺陷处理。
+- **前端页面**：保持现有布局、样式、文案与交互；新增可见差异须先经用户确认并登记；用户可见的视觉或交互改动先给截图或原型确认。
 - **自动检查**：推送 `main` 后 CNB「代码检查」流水线依次运行 lint、typecheck、内部包构建、构建 Web 应用、构建 API 应用、test、knip 与 docs:check。失败须先修复，再发布镜像。
-- 本机测试、构建与缓存目录放在仓库外（当前开发机约定为 `/data` 下）。交付时说明改动文件、已验证项、未验证边界与跳过原因。
+- **上线前硬门槛**：真实外部联调（TikTok/YouTube OAuth 与发布、公网 Webhook、Cloudflare R2、SMTP、OpenAI、ffprobe/FFmpeg 生产镜像与大视频峰值内存、旧部署直接升级）单独验收后才能上线；真实 CNB 流水线与真实服务器部署不列为硬门槛。
+- 本机测试、构建与缓存目录放在仓库外（当前开发机约定为 `/data` 下）。交付时说明改动文件、已验证项、未验证边界与跳过原因，并附证据路径。
 - 推送 CNB 使用用户名 `cnb` 和 Token 组成的显式 HTTP Basic Authorization header。
 
 ## Agent skills

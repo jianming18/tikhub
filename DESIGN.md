@@ -1,6 +1,6 @@
 # Tikhub 设计规范
 
-**本文只写设计原则与红线。** 具体色值、圆角、阴影和控件变体以代码为唯一真理：
+**本文是设计红线的唯一来源。** [apps/web/AGENTS.md](apps/web/AGENTS.md) 只保留 Web 实现约定并指向本文；根 [AGENTS.md](AGENTS.md) 管跨应用规则与验收。具体色值、圆角、阴影和控件变体以代码为唯一真理：
 
 - Tailwind v4 浅色主题变量与基础样式：[globals.css](apps/web/src/app/globals.css)。
 - 布局与共用控件：`apps/web/src/components/layout/`、`apps/web/src/components/shadcn/`。图表用 `recharts`，图标用 `@tabler/icons-react`。
@@ -37,4 +37,4 @@
 - **基准视口**：全站仅适配桌面端 **1920 × 1080**（不做移动端/多断点），容器使用弹性宽度避免写死 `1920px`。只允许表格、标签等具名区域局部横滚，页面本身不得横滚。
 - **键盘与对比度**：`Tab` / `Shift+Tab` 顺序可达，方向键切换标签；焦点环清晰可见（2px 实线环、2px 间隙）。正文对比度 ≥ 4.5∶1，控件边界与焦点环 ≥ 3∶1。
 - **语言**：现阶段仅维护**简体中文**（保留 `next-intl` 底座与稳定错误码，暂停维护英文及语言切换入口；上线英文前再统一补译）。
-- **验收入口**：样式与交互边界见[前端规范](apps/web/AGENTS.md)，回归脚本见[测试与验收入口](docs/verification/overview.md)。
+- **验收入口**：样式与交互实现约定见[前端规范](apps/web/AGENTS.md)，验收口径见[验收口径](docs/verification/acceptance.md)，回归脚本见[测试与验收入口](docs/verification/overview.md)。
