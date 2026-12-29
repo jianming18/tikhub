@@ -65,3 +65,17 @@
 - **自动检查**：推送 `main` 后 CNB「代码检查」流水线依次运行 lint、typecheck、内部包构建、test、knip 与 docs:check。失败须先修复，再发布镜像。
 - 本机测试、构建与缓存目录放在 `/data` 下。交付时说明改动文件、已验证项、未验证边界与跳过原因。
 - 推送 CNB 使用用户名 `cnb` 和 Token 组成的显式 HTTP Basic Authorization header。
+
+## Agent skills
+
+### Issue tracker
+
+Issue 和 spec 以本地 markdown 文件放在 `.scratch/<feature>/`。见 `docs/agents/issue-tracker.md`。
+
+### Triage labels
+
+默认五个 triage 角色：`needs-triage`、`needs-info`、`ready-for-agent`、`ready-for-human`、`wontfix`。见 `docs/agents/triage-labels.md`。
+
+### Domain docs
+
+单上下文：仓库根目录的 `GLOSSARY.md` 与 `docs/adr/`。见 `docs/agents/domain.md`。
