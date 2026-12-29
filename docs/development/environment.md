@@ -31,7 +31,7 @@ API 使用 `apiEnvSchema`（在 `webEnvSchema` 基础上扩展）校验配置，
 | :---------------------------- | :--- | :------------------------------------------------------------------------------------------------------------------------- |
 | `NODE_ENV`                    | 否   | 运行环境：`development` / `test` / `production`，服务端 Schema 默认 `production`                                           |
 | `DATABASE_URL`                | 是   | PostgreSQL 连接串，例如 `postgresql://tikhub:tikhub@127.0.0.1:5432/tikhub`                                                 |
-| `REDIS_CORE_URL`              | 是   | Core Redis 连接串（`redis://` 或 `rediss://`），与 Cache 的主机和端口组合须不同                                             |
+| `REDIS_CORE_URL`              | 是   | Core Redis 连接串（`redis://` 或 `rediss://`），与 Cache 的主机和端口组合须不同                                            |
 | `REDIS_CACHE_URL`             | 是   | Cache Redis 连接串（`redis://` 或 `rediss://`），不可与 Core 共用实例                                                      |
 | `REDIS_KEY_PREFIX`            | 否   | Redis 键前缀，默认 `tikhub`，允许 1 至 64 个英文字母、数字、下划线或连字符                                                 |
 | `REDIS_CONNECT_TIMEOUT_MS`    | 否   | Redis 连接超时（毫秒），默认 `2000`，接受 100 至 30000 的整数                                                              |
