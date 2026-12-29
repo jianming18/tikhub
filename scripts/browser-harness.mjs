@@ -19,6 +19,32 @@ export function browserTarget(server = "local Web") {
   };
 }
 
+export function openDesktopPage(browser, options = {}) {
+  return browser.newPage({
+    locale: "zh-CN",
+    colorScheme: "light",
+    viewport: { width: 1920, height: 1080 },
+    ...options,
+  });
+}
+
+export function trackPageErrors(page, allowConsole = () => false) {
+  const errors = [];
+  page.on("pageerror", (error) => {
+    errors.push(`pageerror: ${error.message}`);
+  });
+  page.on("console", (message) => {
+    if (message.type() !== "error") return;
+    const text = message.text();
+    const url = message.location().url;
+    if (allowConsole({ text, url })) return;
+    errors.push(
+      url ? `console.error: ${text} (${url})` : `console.error: ${text}`,
+    );
+  });
+  return errors;
+}
+
 export function browserAccount(role = "member") {
   const prefix = role === "admin" ? "TIKHUB_BROWSER_ADMIN" : "TIKHUB_BROWSER";
   const email = process.env[`${prefix}_EMAIL`];

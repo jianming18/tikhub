@@ -1,11 +1,26 @@
 import assert from "node:assert/strict";
-import { browserAccount, browserTarget, signIn } from "./browser-harness.mjs";
+import {
+  browserAccount,
+  browserTarget,
+  openDesktopPage,
+  signIn,
+  trackPageErrors,
+} from "./browser-harness.mjs";
 
 const { origin, launch } = browserTarget();
 const browser = await launch();
 try {
-  const page = await browser.newPage({ locale: "zh-CN" });
+  const page = await openDesktopPage(browser);
   page.setDefaultTimeout(12000);
+  const aborted = new Map();
+  const errors = trackPageErrors(page, ({ text, url }) => {
+    if (text !== "Failed to load resource: net::ERR_FAILED") return false;
+    const count = aborted.get(url) ?? 0;
+    if (!count) return false;
+    if (count === 1) aborted.delete(url);
+    else aborted.set(url, count - 1);
+    return true;
+  });
   await signIn(page, origin, browserAccount());
   const pagination = page.locator("[data-workspace-pagination]");
   async function step(root, next = true) {
@@ -36,7 +51,11 @@ try {
   }
   let mode = "error";
   await page.route("**/api/overview/videos?*", async (route) => {
-    if (mode === "error") return route.abort();
+    if (mode === "error") {
+      const url = route.request().url();
+      aborted.set(url, (aborted.get(url) ?? 0) + 1);
+      return route.abort();
+    }
     if (mode === "normal") return route.continue();
     const response = await route.fetch();
     const json = await response.json();
@@ -74,6 +93,7 @@ try {
   await page.reload();
   await emptyResponse;
   assert.equal(await pagination.count(), 0);
+  assert.deepEqual(errors, []);
   console.log("Pagination names and keyboard focus passed");
 } finally {
   await browser.close();

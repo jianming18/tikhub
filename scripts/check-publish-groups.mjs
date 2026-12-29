@@ -1,11 +1,26 @@
 import assert from "node:assert/strict";
-import { browserAccount, browserTarget, signIn } from "./browser-harness.mjs";
+import {
+  browserAccount,
+  browserTarget,
+  openDesktopPage,
+  signIn,
+  trackPageErrors,
+} from "./browser-harness.mjs";
 
 const { origin, launch } = browserTarget();
 const browser = await launch();
 try {
-  const page = await browser.newPage({ locale: "zh-CN" });
+  const page = await openDesktopPage(browser);
   page.setDefaultTimeout(15000);
+  const aborted = new Map();
+  const errors = trackPageErrors(page, ({ text, url }) => {
+    if (text !== "Failed to load resource: net::ERR_FAILED") return false;
+    const count = aborted.get(url) ?? 0;
+    if (!count) return false;
+    if (count === 1) aborted.delete(url);
+    else aborted.set(url, count - 1);
+    return true;
+  });
   await signIn(page, origin, browserAccount());
   const username = process.env.TIKHUB_BROWSER_ACCOUNT_USERNAME ?? "jamieframes";
   let failAccounts = true;
@@ -20,6 +35,8 @@ try {
   await page.route("**/api/accounts", async (route) => {
     if (failAccounts) {
       failAccounts = false;
+      const url = route.request().url();
+      aborted.set(url, (aborted.get(url) ?? 0) + 1);
       return route.abort();
     }
     await route.continue();
@@ -39,6 +56,7 @@ try {
   await page.keyboard.press("Space");
   assert.equal(await account.getAttribute("aria-pressed"), "true");
   assert.deepEqual(writes, []);
+  assert.deepEqual(errors, []);
   console.log(
     "Publish account list, reload recovery and keyboard selection passed",
   );

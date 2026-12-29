@@ -1,11 +1,33 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
-import { browserTarget } from "./browser-harness.mjs";
+import {
+  browserTarget,
+  openDesktopPage,
+  trackPageErrors,
+} from "./browser-harness.mjs";
 
 const { origin, launch } = browserTarget("production Web");
 const storage =
   "https://00000000000000000000000000000000.r2.cloudflarestorage.com";
+const blockedSource = "https://outside.example.test/blocked";
+function isExpectedCspConsoleError(text) {
+  if (
+    text ===
+    `Fetch API cannot load ${blockedSource}. Refused to connect because it violates the document's Content Security Policy.`
+  )
+    return true;
+  const normalized = text.replace(/\s+/g, " ");
+  return (
+    (normalized.startsWith(
+      `Connecting to '${blockedSource}' violates the following Content Security Policy directive: "connect-src `,
+    ) ||
+      normalized.startsWith(
+        `Loading media from '${blockedSource}' violates the following Content Security Policy directive: "media-src `,
+      )) &&
+    normalized.endsWith('". The action has been blocked.')
+  );
+}
 const video = execFileSync("ffmpeg", [
   "-loglevel",
   "error",
@@ -23,8 +45,11 @@ const video = execFileSync("ffmpeg", [
 ]);
 const browser = await launch();
 try {
-  const page = await browser.newPage({ serviceWorkers: "block" });
+  const page = await openDesktopPage(browser, { serviceWorkers: "block" });
   page.setDefaultTimeout(12000);
+  const errors = trackPageErrors(page, ({ text }) =>
+    isExpectedCspConsoleError(text),
+  );
   const violations = [];
   const unexpected = [];
   let uploaded;
@@ -155,7 +180,7 @@ try {
   assert.deepEqual(await readFile(await download.path()), video);
   assert.deepEqual(violations, []);
   // A rejected request alone could be a network failure. Require a CSP event.
-  await page.evaluate(async () => {
+  await page.evaluate(async (outside) => {
     const expected = new Set(["connect-src", "media-src"]);
     const blocked = new Promise((resolve, reject) => {
       const timeout = setTimeout(
@@ -171,14 +196,14 @@ try {
         }
       });
     });
-    const outside = "https://outside.example.test/blocked";
     const player = document.createElement("video");
     player.src = outside;
     player.load();
     await fetch(outside).catch(() => {});
     await blocked;
-  });
+  }, blockedSource);
   assert.deepEqual(unexpected, []);
+  assert.deepEqual(errors, []);
   console.log(
     "Candidate CSP passed isolated image, PUT, blob and Range playback, download and blocked source checks.",
   );

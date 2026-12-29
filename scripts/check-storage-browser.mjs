@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { browserAccount, browserTarget, signIn } from "./browser-harness.mjs";
+import {
+  browserAccount,
+  browserTarget,
+  openDesktopPage,
+  signIn,
+  trackPageErrors,
+} from "./browser-harness.mjs";
 
 const r2 = {
   accountId: process.env.TIKHUB_BROWSER_R2_ACCOUNT_ID,
@@ -68,14 +74,9 @@ async function run(locale) {
   const lang = locale === "zh-CN" ? "zh" : "en";
   const { Admin: admin } = await messages(lang);
   const t = await messages(`${lang}.admin-storage`);
-  const page = await browser.newPage({
-    locale,
-    timezoneId: "UTC",
-    viewport: { width: 1920, height: 1080 },
-  });
+  const page = await openDesktopPage(browser, { locale, timezoneId: "UTC" });
   page.setDefaultTimeout(15000);
-  let pageErrors = 0;
-  page.on("pageerror", () => pageErrors++);
+  const errors = trackPageErrors(page);
   await signIn(page, origin, browserAccount("admin"));
   await page.route("**/api/admin/storage-nodes/preflight", async (route) => {
     const body = route.request().postDataJSON();
@@ -203,7 +204,7 @@ async function run(locale) {
   await page.keyboard.press("Escape");
   await dialog.waitFor({ state: "hidden" });
   await focused(button(page, t.add));
-  assert.equal(pageErrors, 0);
+  assert.deepEqual(errors, []);
   console.log(
     locale,
     "storage loading, first-run setup, preflight, billing fallback, credential replacement, read-only, delete and keyboard focus passed",
