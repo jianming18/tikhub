@@ -83,10 +83,13 @@ export function BusinessError({
   const loginHref = useLoginHref();
   if (!error) return null;
   const needsSignIn = error === ERROR_CODES.UNAUTHORIZED;
-  if (!needsSignIn && !retry && !title) return null;
+  const message = t.has(`errors.${error}`)
+    ? t(`errors.${error}`)
+    : t("errors.INTERNAL_ERROR");
   return (
     <div className="flex min-w-0 flex-col items-center gap-1 text-center text-sm">
       {title && <div className="font-semibold text-foreground">{title}</div>}
+      {message !== title && <div>{message}</div>}
       {(needsSignIn || retry) && (
         <div className="flex min-w-0 items-center flex-wrap justify-center gap-2">
           {needsSignIn && (
