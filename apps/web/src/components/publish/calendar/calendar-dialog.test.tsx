@@ -9,7 +9,7 @@ import { CalendarDialog } from "./calendar-dialog";
 vi.mock("next-intl", () => {
   const messages: Record<string, string> = {
     "PublishCalendar.details": "排期详情",
-    "PublishCalendar.accountDetail": "目标账号 · {account}（@{username}）",
+    "PublishCalendar.accountDetail": "平台账号 · {account}（@{username}）",
     "PublishCalendar.scheduledDetail": "计划发布于 {time} · {zone}",
     "PublishCalendar.quotaBadge": "UTC {date}",
     "PublishCalendar.quotaUnavailable": "暂无 UTC 额度归属日",

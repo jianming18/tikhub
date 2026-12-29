@@ -10,7 +10,7 @@
     "largest": "文件从大到小"
   },
   "history": "发布历史",
-  "noHistory": "暂无发布记录",
+  "noHistory": "暂无发布历史",
   "preview": "播放视频",
   "closePreview": "关闭预览",
   "download": "下载",
@@ -59,7 +59,7 @@
   "delete": "删除素材",
   "confirmTitle": "确认删除素材",
   "confirmText": "删除「{filename}」？此操作无法撤销。",
-  "confirmImpact": "预计释放 {size} 存储空间；关联排期任务数：{scheduled, number}。",
+  "confirmImpact": "预计释放 {size} 存储空间；关联排期数：{scheduled, number}。",
   "columns": {
     "file": "素材",
     "status": "状态",
@@ -71,7 +71,7 @@
   "cancelDeletion": "取消",
   "confirmDelete": "确认删除",
   "deleteRequested": "已提交删除请求。对象清理完成后将释放存储空间。",
-  "activePublication": "请在素材详情或发布日历中取消待执行的排期任务。正在执行的任务需等待结束，结果未确认的任务请先核对平台账号状态。",
+  "activePublication": "请在素材详情或发布日历中取消待执行的发布目标。正在执行的发布目标需等待结束，发布结果未确认的发布目标请先核对平台账号状态。",
   "cleanupHelp": "存储空间尚未释放。请联系网站管理员检查清理任务并重试。",
   "ownerFilter": "所属用户",
   "allOwners": "全部用户",

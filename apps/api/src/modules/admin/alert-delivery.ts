@@ -27,7 +27,7 @@ import { and, asc, eq, lte, sql } from "drizzle-orm";
 const logger = createLogger({ service: "api-alerts" });
 const status = notificationStatusSchema.enum;
 const redisLabels = {
-  "redis-core": "严重 · 核心队列离线",
+  "redis-core": "严重 · 会话与限流服务离线",
   "redis-cache": "降级 · 查询缓存离线",
   "redis-both": "严重 · Redis 双实例离线",
 };

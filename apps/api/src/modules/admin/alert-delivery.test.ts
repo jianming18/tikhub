@@ -45,7 +45,7 @@ it("still sends Chinese Redis alerts without a readable origin", async () => {
     },
   );
   expect(send).toHaveBeenCalledWith(email, {
-    subject: "Tikhub · 严重 · 核心队列离线",
+    subject: "Tikhub · 严重 · 会话与限流服务离线",
     text: expect.stringContaining("日志中心查看告警记录 a+b&c"),
     html: expect.stringContaining("日志中心查看告警记录 a+b&amp;c"),
   });

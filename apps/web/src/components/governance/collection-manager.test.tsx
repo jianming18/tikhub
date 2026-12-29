@@ -21,7 +21,7 @@ vi.mock("next-intl", () => {
     "Governance.editName": "重命名 {name}",
     "Governance.deleteConfirmTitle": "删除「{name}」？",
     "Governance.deleteConfirmBody":
-      "删除后不可恢复；已关联的账号或素材会解除关联，不会被删除。",
+      "删除后不可恢复；已关联的平台账号或素材会解除关联，不会被删除。",
     "Governance.deleteConfirmAction": "确认删除",
     "Business.close": "关闭",
     "Business.back": "返回",
@@ -150,7 +150,7 @@ describe("CollectionManager delete confirmation", () => {
 
     expect(document.body.textContent).toContain("删除「客户」？");
     expect(document.body.textContent).toContain(
-      "删除后不可恢复；已关联的账号或素材会解除关联，不会被删除。",
+      "删除后不可恢复；已关联的平台账号或素材会解除关联，不会被删除。",
     );
     expect(button("确认删除")).toBeDefined();
     expect(document.activeElement).toBe(button("返回"));

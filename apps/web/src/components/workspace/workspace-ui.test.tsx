@@ -88,12 +88,12 @@ describe("BusinessError", () => {
   });
 
   it("shows title and a different error message once each", async () => {
-    await render(<BusinessError title="发布账号读取失败" error="NETWORK" />);
+    await render(<BusinessError title="平台账号读取失败" error="NETWORK" />);
 
     expect(container.querySelector(".font-semibold")?.textContent).toBe(
-      "发布账号读取失败",
+      "平台账号读取失败",
     );
-    expect(container.textContent).toBe("发布账号读取失败请求未完成，请重试。");
+    expect(container.textContent).toBe("平台账号读取失败请求未完成，请重试。");
     expect(container.textContent?.match(/请求未完成，请重试。/g)).toHaveLength(
       1,
     );

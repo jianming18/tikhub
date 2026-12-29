@@ -1,7 +1,7 @@
 {
   "title": "Tikhub",
   "metadataTitle": "Tikhub｜创作者的 TikTok 与 YouTube 发布工作台",
-  "description": "为不同账号准备文案、安排视频发布，再跟踪播放量和互动变化。",
+  "description": "为不同平台账号准备文案、安排视频发布，再跟踪播放量和互动变化。",
   "badge": "创作者视频发布工具",
   "headline": "统一规划并发布到 <accent>TikTok 与 YouTube</accent>",
   "workspace": "进入工作台",
@@ -18,10 +18,10 @@
   "support": "支持邮箱",
   "step": "第 {number} 步",
   "disclaimer": "Tikhub 是独立的创作者工具，与 TikTok 或 YouTube 无隶属关系，未获其背书或赞助。",
-  "securityBody": "我们仅请求连接账号、读取创作者指标及发布你所授权视频所需的 OAuth 权限。令牌加密存储，工作台数据按用户隔离，管理权限单独校验。我们不出售用户数据。",
+  "securityBody": "我们仅请求授权平台账号、读取创作者指标及发布你所授权视频所需的 OAuth 权限。令牌加密存储，工作台数据按用户隔离，管理权限单独校验。我们不出售用户数据。",
   "steps": {
     "connect": {
-      "title": "连接平台账号",
+      "title": "授权平台账号",
       "body": "前往 TikTok 或 Google 的官方授权页面登录并确认是否授予权限。Tikhub 不会接触你的平台密码。"
     },
     "publish": {
@@ -30,7 +30,7 @@
     },
     "measure": {
       "title": "查看数据与管理授权",
-      "body": "在工作台查看平台提供的粉丝数、订阅数与播放量。你可在 Tikhub 解绑，也可随时在 TikTok 或 Google 账号设置中撤销授权。"
+      "body": "在工作台查看平台提供的粉丝数、订阅数与播放量。你可在 Tikhub 撤权，也可随时在 TikTok 或 Google 账号设置中撤销授权。"
     }
   },
   "capabilities": {
@@ -46,7 +46,7 @@
   "platformSupport": "平台与权限",
   "faqTitle": "常见问题",
   "revoke": "撤销平台授权",
-  "disconnect": "查看解绑步骤",
+  "disconnect": "查看撤权步骤",
   "delete": "申请删除数据",
   "supportUnavailable": "支持邮箱暂不可用",
   "registration": {
@@ -55,12 +55,12 @@
     "unavailable": "本站尚未开放。"
   },
   "permissions": {
-    "tiktok": "查看账号资料、粉丝和公开作品数据。发布时手动选择可见范围，互动选项以账号权限为准。",
+    "tiktok": "查看平台账号资料、粉丝和公开作品数据。发布时手动选择可见范围，互动选项以平台账号权限为准。",
     "youtube": "读取频道和作品，上传你确认的视频。拒绝分析权限后，频道日报不可用，其他功能取决于已授权限。",
     "details": "查看每项权限的用途",
     "revoke": "隐私政策与撤销授权",
-    "connect": "连接 {platform} 前请确认权限",
-    "identity": "识别账号，显示昵称与头像",
+    "connect": "授权 {platform} 前请确认权限",
+    "identity": "识别平台账号，显示昵称与头像",
     "profile": "展示简介和主页链接",
     "stats": "查看粉丝与获赞统计",
     "publish": "检查发布限制并发布确认后的视频",
@@ -92,8 +92,8 @@
       "a": "主动使用时，待翻译或扩写的标题或描述会发给配置的 AI 服务商。"
     },
     "remove": {
-      "q": "解绑后视频会被删除吗？",
-      "a": "解绑会清理本站关联数据。已发布的视频仍由平台管理。可在隐私政策中查看撤权和注销步骤。"
+      "q": "撤权后视频会被删除吗？",
+      "a": "撤权会清理本站关联数据。已发布的视频仍由平台管理。可在隐私政策中查看撤权和注销步骤。"
     }
   },
   "tour": {

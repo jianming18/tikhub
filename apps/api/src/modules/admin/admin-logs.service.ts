@@ -304,7 +304,7 @@ export class AdminLogsService {
                   : request.endpoint === "oauth_callback"
                     ? "授权回调未完成，请重新授权。"
                     : request.endpoint === "oauth_token"
-                      ? "令牌请求失败，请检查授权配置和平台连接。"
+                      ? "令牌请求失败，请检查授权配置和平台账号授权。"
                       : "平台拒绝授权，请检查账号权限或重新授权。",
               };
             }
