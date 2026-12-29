@@ -1,6 +1,9 @@
 -- Read-only reconciliation queries for the Temporal switch (design 5.3.1).
--- Run before and after switching engines:
---   docker compose exec -T postgres sh -ec 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1' < deploy/reconcile.sql
+-- Run before and after switching engines. Production deployment dirs do not include this file:
+--   fetch it from the repo/CNB, then from the repo root:
+--   docker compose --env-file <deploy-dir>/.env -f deploy/docker-compose.yml exec -T postgres sh -ec 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1' < deploy/reconcile.sql
+--   or copy reconcile.sql into the deployment dir and run there:
+--   docker compose exec -T postgres sh -ec 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1' < reconcile.sql
 
 -- 1. 总览
 select type, status, count(*) from task_outbox group by 1, 2 order by 1, 2;

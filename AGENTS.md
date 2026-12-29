@@ -68,7 +68,7 @@
 - **Postiz 差异台账**：对照 Postiz v2.31.0 的实现差异统一登记在[Postiz 差异台账](docs/product/postiz-differences.md)；新增或修改对照实现时同步入账，未入账的差异按缺陷处理。
 - **前端页面**：保持现有布局、样式、文案与交互；新增可见差异须先经用户确认并登记；用户可见的视觉或交互改动先给截图或原型确认。
 - **自动检查**：推送 `main` 后 CNB「代码检查」流水线依次运行 lint、typecheck、内部包构建、构建 Web 应用、构建 API 应用、test、knip 与 docs:check。失败须先修复，再发布镜像。
-- **上线前硬门槛**：真实外部联调（TikTok/YouTube OAuth 与发布、公网 Webhook、Cloudflare R2、SMTP、OpenAI、ffprobe/FFmpeg 生产镜像与大视频峰值内存、旧部署直接升级）单独验收后才能上线；真实 CNB 流水线与真实服务器部署不列为硬门槛。
+- **上线前硬门槛**：完整清单以[验收口径 §5](docs/verification/acceptance.md#5-上线前硬门槛)为准，包括真实 Cloudflare R2（单桶轮询、真实配额与分片上传）、真实 TikTok/YouTube OAuth 与发布/数据读取及公网 Webhook、真实 SMTP 与 OpenAI 兼容接口、ffprobe/FFmpeg 生产镜像与大视频峰值内存、从拆分前旧部署直接升级、公网 DNS 与 ACME 证书签发及生产 Caddy 配置重载；真实 CNB 流水线执行与完整真实服务器部署演练不算硬门槛。
 - 本机测试、构建与缓存目录放在仓库外（当前开发机约定为 `/data` 下）。交付时说明改动文件、已验证项、未验证边界与跳过原因，并附证据路径。
 - 推送 CNB 使用用户名 `cnb` 和 Token 组成的显式 HTTP Basic Authorization header。
 

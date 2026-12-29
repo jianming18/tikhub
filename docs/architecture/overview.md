@@ -15,7 +15,7 @@
 
 - [0001 Web 只做页面与 SSR 适配，NestJS 承接全部业务接口](../adr/0001-web-pages-nestjs-api-split.md)
 - [0002 task_outbox 是唯一账本，Temporal 负责投递与执行](../adr/0002-task-outbox-temporal-execution.md)
-- [0003 发布结果不明进入 manual_review，禁止自动重发](../adr/0003-manual-review-no-auto-resend.md)
+- [0003 发布结果未确认不重发](../adr/0003-manual-review-no-auto-resend.md)
 - [0004 双 Redis 实例：Core 与 Cache 分离](../adr/0004-dual-redis-instances.md)
 - [0005 Cloudflare R2 单账号单桶、多账号轮询与 90% 免费额度保护线](../adr/0005-r2-single-bucket-rotation-free-tier-guard.md)
 - [0006 单管理员与 /setup 初装令牌](../adr/0006-single-admin-setup-token.md)
@@ -46,8 +46,8 @@
 
 ### 服务拆分与请求流（批次 0–1）
 
-- 浏览器继续请求同源相对路径 `/api/...`，不引入 `NEXT_PUBLIC_API_URL` 跨域直连，CSP `connect-src 'self'` 与 cookie 同源属性不变。
-- `apps/web/next.config.ts` 使用 `fallback` rewrite 将 `/api/:path*` 代理到 `API_INTERNAL_URL`：开发默认 `http://127.0.0.1:3001`，生产默认 `http://api:3001`；构建时固化，可用 `API_INTERNAL_URL` 覆盖。Web 已无 `app/api` route，所有 `/api/*` 落到 API；不使用 `afterFiles`（会在动态路由前匹配并遮蔽旧动态 route，spike 已复现）。生产流量由 Caddy 将 `/api` 与 `/api/*` 直连 `api:3001`，该 rewrite 仅用于本地开发与直接访问 Web 的场景。
+- 浏览器继续请求同源相对路径 `/api/...`，不引入 `NEXT_PUBLIC_API_URL` 跨域直连，cookie 同源属性不变；生产页面 enforced CSP 仅含 `frame-ancestors`/`object-src`/`base-uri` 与 nonce `script-src`/`frame-src`/`worker-src`，`connect-src 'self' https://*.r2.cloudflarestorage.com` 仅在 Report-Only 观察策略中（`apps/web/src/server/security-headers.mjs`、`apps/web/src/proxy.ts`）。
+- `apps/web/next.config.ts` 使用 `fallback` rewrite 将 `/api/:path*` 代理到 `API_INTERNAL_URL`：开发默认 `http://127.0.0.1:3001`，生产默认 `http://api:3001`；构建时固化，可用 `API_INTERNAL_URL` 覆盖。Web 已无 `app/api` route，所有 `/api/*` 落到 API；不使用 `afterFiles`（会在动态路由前匹配并遮蔽旧动态 route，spike 已复现）。生产流量由 Caddy 直连 API，该 rewrite 仅用于本地开发与直接访问 Web。
 - `apps/api` 使用 NestJS 11.2.7、ESM、`tsc` 构建（`dist/main.js`），`bodyParser: false` + 全局 `express.raw({ type: "*/*", limit: API_BODY_LIMIT })` 保留原始字节；全局 `AccessGuard` 默认拒绝、`ApiExceptionFilter` 统一错误 envelope、`ApiResponseInterceptor` 统一成功 envelope、`WebResponseAdapter` 适配标准 `Request`/`Response`（流式、多 `Set-Cookie`、303、Range、CSV）。安全响应头由 API 中间件设置；Next `headers()` 仅作用于页面路径。
 - **批次 1（AuthModule）**：API 新增 AuthModule（9 个显式 auth 子路由、setup/site/client-errors/tour），公共层补齐 `AccessGuard`、`RateLimitService`、`WebErrorsService`、`RequestSamplesService`、`R2Service`、`SecurityHeadersMiddleware`、`WebResponseAdapter`；`packages/storage` 新增 `deliverTourFile`/`tourRange`，`packages/db` 新增 `findTourAsset`。Web 删除对应旧 route；`auth.ts`/`auth-guard.ts` 保留为共享包适配器供 SSR 使用，`tour.ts` 保留 `publicTour`。
 - **批次 2（AccountsModule）**：API 新增 AccountsModule（账号/分组/creator-info/同步/解绑与 OAuth start/callback 14 个 live 方法）及 `PlatformGateService`；`packages/accounts` 承载平台 OAuth/creator-info/YouTube 撤权共享逻辑，`packages/db` 新增账号同步/清理/流量/治理集合查询。OAuth 保持 HMAC state + HttpOnly cookie + 303/JSON 双模式 + 600 秒有效期；mock-only `POST /api/accounts/oauth/:platform/start` 不移植（404）。Web 删除账号/OAuth 旧 route 与专属 server 模块。
@@ -57,7 +57,7 @@
 - **批次 6（SettingsModule）**：API 新增 SettingsModule（profile/password/account/policies 5 个 live 方法）；`packages/shared` 新增 `storageSummary`，`packages/auth` 再导出 `hashPassword`/`verifyPassword`。保持资料/限额/用量/管理员 storageSummary、改密限流、删账号清理/会话撤销/缓存清理/YouTube 撤权、政策同意幂等与管理员保护。Web 删除设置旧 route 与专属 server 模块。
 - **批次 7（AiModule）**：API 新增 AiModule（availability/generate/candidates/drafts 4 个 live 方法；`AiService` 包装 `@tikhub/ai`，复用 `RateLimitService` 的 AI 限流）；保持协议/超时/重试/指标/日志与错误码。Web 删除 AI 旧 route 与 `ai-candidates.ts`。
 - **批次 8（AdminModule）**：API 新增 AdminModule（7 个控制器、34 个 live 方法：health/overview/ops/settings/storage-nodes/users/quota-tiers/tour）及 `AdminMonitorService`、`R2PreflightService`、`CaddyService`、`GatewayService` 等；`packages/storage` 新增 `preflight.ts`，`packages/db` 新增 `youtubeWebhookMetrics`；`AdminMonitorService` 由 API 启动（禁用/测试跳过），Web `instrumentation.ts` 不再启动告警监控。保持 34 方法契约、鉴权/Origin、CSV 导出与限流、tour Range/CSP、存储同步 202、凭据加密不回显、设置版本冲突、审计与告警；mock-only `PUT /api/admin/tour/:id` 不移植（404）。Web 删除管理端旧 route 与专属 server 模块。
-- **批次 9（WebhooksModule）**：API 新增 WebhooksModule（`WebhooksController` 3 个 live 方法：`POST /api/webhooks/tiktok`、`GET/POST /api/webhooks/youtube/:callbackId`）及 `TikTokWebhookService`、`YouTubeCallbackService`、`YouTubeSubscriptionService`、`WebhookMonitorService`、`YouTubeAtomService`；复用 `RequestSamplesService`。保持原始 body 验签（TikTok 64KiB/±300s、YouTube 128KiB/Atom/高水位/recheck）、200 空体/204/`Cache-Control: no-store`、错误 envelope 与 `TIKTOK_WEBHOOK_MODE`/`YOUTUBE_WEBHOOK_MODE`；`YouTubeSubscriptionService` 由 API 启动（禁用/测试或模式 `off` 跳过，2s 后 60s 循环，行锁 reserve、PubSubHubbub、platform gate、4 并发）。`AdminMonitorService` 与 `YouTubeSubscriptionService` 均在读取 env 前检查禁用/测试守卫。Web 删除 `app/api` 最后 2 个 route、`instrumentation.ts`、`tiktok-webhook.ts`、`youtube/**`、`webhook-monitor.ts`、`platform-oauth.ts`、`platform-gate.ts`、`mailer.ts`、`policy-record.ts`、`http.ts`、`web-errors.ts` 及旧测试；`apps/web/src/server` 仅保留页面适配与 Web 集成测试辅助；`next.config.ts` 仅保留页面 headers 与 `/api` rewrite；`apps/web/package.json` 移除 `@tikhub/accounts`、`saxes`（`saxes` 移至 API）。
+- **批次 9（WebhooksModule）**：API 新增 WebhooksModule（`WebhooksController` 3 个 live 方法：`POST /api/webhooks/tiktok`、`GET/POST /api/webhooks/youtube/:callbackId`）及 `TikTokWebhookService`、`YouTubeCallbackService`、`YouTubeSubscriptionService`、`WebhookMonitorService`、`YouTubeAtomService`；复用 `RequestSamplesService`。保持原始 body 验签（TikTok 64KiB/±300s、YouTube 128KiB/Atom/高水位/recheck）、200 空体/204/`Cache-Control: no-store`、错误 envelope 与 `TIKTOK_WEBHOOK_MODE`/`YOUTUBE_WEBHOOK_MODE`；`YouTubeSubscriptionService` 由 API 启动（禁用/测试或模式 `off` 跳过，2s 后 60s 循环，行锁 reserve、PubSubHubbub、platform gate、4 并发）。`AdminMonitorService` 与 `YouTubeSubscriptionService` 均在读取 env 前检查禁用/测试守卫。Web 删除 `app/api` 最后 2 个 route、`instrumentation.ts`、webhook/mailer/oauth/policy 等旧 server 模块及旧测试；`apps/web/src/server` 仅保留页面适配与 Web 集成测试辅助；`next.config.ts` 仅保留页面 headers 与 `/api` rewrite；`apps/web/package.json` 移除 `@tikhub/accounts`、`saxes`（`saxes` 移至 API）。
 - 代理配置：`experimental.proxyTimeout` 设为 `90_000` 毫秒；`experimental.proxyClientMaxBodySize` 设为 `20mb`，使 API 的 16mb 上限成为权威校验并返回 JSON 错误 envelope。
 - 工具链：Node 26.15.0、pnpm 12.29.0、TypeScript 6.0.3、NestJS 11.2.7、Express 5.2.1；Vitest 5.1.2 通过 `unplugin-swc` 仅对 `apps/api/**` 产出装饰器元数据。`biome.json` 对 `apps/api/**` 关闭 `useImportType`，避免构造注入元数据丢失。
 - 部署接入（最小变更路径）：`deploy/Dockerfile` 新增 `api` 目标，`deploy/production-layers.sh` 按 Web/Worker/API 三方分层，`deploy/docker-compose.yml` 新增 `api` 服务（共享 `setup_data` 卷，Web `depends_on` API healthy，Caddy 同时等待 Web 与 API 健康并把 `/api` 与 `/api/*` 直连 `api:3001`、其余代理 `web:3000`），`deploy/install.sh` 拉取/校验三个镜像并记录 `apiImage`，`.cnb.yml` 发布 `web`/`worker`/`api` 镜像并在检查流水线构建 API；migrate/seed/令牌/状态检查仍使用 Web 容器。
@@ -71,7 +71,7 @@ Worker 仅通过 Temporal 执行任务与周期维护，不保留其他执行引
 - **dispatcher-gated 排期发布**：Temporal dispatcher 只对 `status=queued AND dispatchAfter<=now() AND runAt<=now()` 的行启动 workflow（`workflowId = job:<jobId>:<deliveryId>`，`USE_EXISTING` + `ALLOW_DUPLICATE_FAILED_ONLY`）；改期/取消继续走现有数据库事务与 `deliveryId` 代次隔离，不引入 Web→Temporal 双写。
 - **周期维护**：Temporal Schedule `tikhub-maintenance` 每 15 秒触发 `maintenanceWorkflow`（overlap `SKIP`），执行 `maintain` 与 `sweepTourAssets`。
 - **结果未确认不重发**：发布 mutation activity `maximumAttempts: 1`；超时、心跳失败、worker 崩溃或取消由 workflow 的 `reconcileJobActivity` 在租约到期后调用 `failJob(LEASE_EXPIRED)`，结果未确认复用 `stopAmbiguousPublication` 转 `manual_review`。
-- **构建与部署**：`apps/worker` 构建生成 `dist/workflows.bundle.js`；`deploy/docker-compose.yml` 内置 `temporal`（`temporalio/server`）与一次性 `temporal-admin-tools` 服务，复用现有 PostgreSQL 的 `temporal` / `temporal_visibility` 数据库，仅内网访问、不启用 Elasticsearch、默认不启动 UI；`deploy/install.sh` 在启动 Temporal 前初始化 schema、健康后创建 namespace；`.cnb.yml` 发布 `web`/`worker`/`api` 三个镜像并在检查流水线构建 API。
+- **构建与部署**：`apps/worker` 构建生成 `dist/workflows.bundle.js`；`deploy/docker-compose.yml` 内置 `temporal`（`temporalio/server`）与一次性 `temporal-admin-tools` 服务，复用现有 PostgreSQL 的 `temporal` / `temporal_visibility` 数据库，仅内网访问、不启用 Elasticsearch、默认不启动 UI；`deploy/install.sh` 在启动 Temporal 前初始化 schema、健康后创建 namespace。
 
 ## 2. 安全、限额与发布底线
 
@@ -84,7 +84,7 @@ Worker 仅通过 Temporal 执行任务与周期维护，不保留其他执行引
 
 ## 3. Cloudflare R2 存储与免费额度保护
 
-- 仅使用 Cloudflare R2 Standard 私有桶，单账号单桶、多账号轮询（`lastSelectedAt`）。有文件、预占或清理任务时禁止切换账号或桶。
+- 仅使用 Cloudflare R2 Standard 私有桶，单账号单桶、多账号轮询（`lastSelectedAt`）。有文件、预占或清理任务时禁止切换账号或桶。计费周期通过 REST `/accounts/:id/subscriptions` 读取，账号令牌需具备 Billing Read；周期无法确认时按同步失败处理。
 - 对象传/读/删走官方 S3 兼容接口（浏览器 ≥ 16 MiB 启用 Multipart 分片上传，默认 8 MiB，24 小时内可续传）；用量统计走 Cloudflare GraphQL Analytics API。
 - Worker 从 R2 读取视频只允许 `Readable` 流或 HTTP `Range` 分片，禁止整文件读入内存。
 - 默认以 **90%** 免费额度作为暂停新写入保护线（存储 9 GB、Class A 90 万次、Class B 900 万次）：暂停时保留读取、发布和清理；空间释放或计费周期恢复且其余额度充足时自动恢复轮询。用量统计失败时暂时跳过新分配。

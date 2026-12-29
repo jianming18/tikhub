@@ -1,5 +1,7 @@
 # 发布结果不明进入 manual_review，禁止自动重发
 
+> 术语更新（2026-12-29）：标题保留历史用词；按 [GLOSSARY.md](../../GLOSSARY.md)，当前统一术语为“发布结果未确认（Manual Review）”。
+
 发布提交阶段先持久化；外部调用超时、心跳失败、worker 崩溃或取消时，不自动重发，而是在租约到期后把发布目标转为只读的 `manual_review`，提醒用户到平台核对。发布 mutation activity 只允许一次尝试，避免重复发帖。
 
 ## Considered Options

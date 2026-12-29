@@ -2,6 +2,10 @@
 
 浏览器继续请求同源 `/api/...`，由 Next.js 的 `fallback` rewrite 代理到 NestJS API；Web 不再保留 `app/api` route，也不引入跨域直连。生产入口随后改由 Caddy 将 `/api` 与 `/api/*` 直连 API，见 [ADR 0014](0014-caddy-direct-api-proxy.md)；Web 的 rewrite 保留用于本地开发。这样保持同源 cookie、CSP `connect-src 'self'` 与一键部署入口不变，同时让业务接口集中在 NestJS 中。
 
+## 更新（2026-12-29）
+
+正文保留决策时的历史表述。当前实现中，生产页面 enforced CSP（`Content-Security-Policy`）仅包含 `frame-ancestors 'none'`、`object-src 'none'`、`base-uri 'self'` 与 nonce `script-src`、`frame-src 'none'`、`worker-src 'self' blob:`；`connect-src 'self' https://*.r2.cloudflarestorage.com` 等完整指令仅出现在 Report-Only 观察策略（`Content-Security-Policy-Report-Only`）中，见 `apps/web/src/server/security-headers.mjs` 与 `apps/web/src/proxy.ts`。
+
 ## Considered Options
 
 - 保留 Next.js API route：与拆分目标冲突，业务逻辑继续散在页面应用里。

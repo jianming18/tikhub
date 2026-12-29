@@ -10,4 +10,5 @@
 ## Consequences
 
 - 对象传/读/删走 S3 兼容接口，用量统计走 Cloudflare GraphQL Analytics；统计失败时暂时跳过新分配。
+- 计费周期通过 Cloudflare REST `/accounts/:id/subscriptions` 读取，账号令牌需具备 Billing Read；周期无法确认或权限不足时按同步失败处理，不由 GraphQL 用量推断。
 - 存储节点分为可用、只读与停用；Worker 从 R2 读取视频只允许流式或 Range 分片。

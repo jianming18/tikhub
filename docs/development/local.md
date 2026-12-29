@@ -51,6 +51,8 @@ pnpm dev:api
 
 集成测试启动顺序（批次 1 起）：先执行 `tikhub_it_start` 与 `tikhub_it_reset_dbs`，再启动 API（`API_PORT=3001`，`DATABASE_URL` 可指向任一已迁移测试库），最后执行 `tikhub_it_web_start_all`；这些 `tikhub_it_*` 函数不在仓库内，位于开发机的 `/data/tools/integration-env.sh`。Web 服务器就绪检查会请求 `/api/setup/status`，该路径已由 API 提供；API 未启动时 Web 健康检查会因代理连接失败而超时。
 
+`tikhub_it_*` 默认单租户：固定端口（PostgreSQL `55432`、Redis Core `56379`、Redis Cache `56380`、Web 从 `3101` 起）、固定库名与容器名（`tikhub-it-pg`、`tikhub-it-redis-core`、`tikhub-it-redis-cache`），不可并发运行多套。需要并行时在 `source` 前覆盖 `TIKHUB_IT_*`：`TIKHUB_IT_REPO`、`TIKHUB_IT_PG_PORT`、`TIKHUB_IT_REDIS_CORE_PORT`、`TIKHUB_IT_REDIS_CACHE_PORT`、`TIKHUB_IT_WEB_PORT_BASE`、`TIKHUB_IT_PG_CONTAINER`、`TIKHUB_IT_REDIS_CORE_CONTAINER`、`TIKHUB_IT_REDIS_CACHE_CONTAINER`、`TIKHUB_IT_DATA_DIR`。
+
 API 集成测试按模块使用 `TIKHUB_*_TEST_DATABASE_URL` 指定隔离测试库（auth、oauth、upload、storage、publish、insights、personal、admin、governance、business、worker 等，变量名在对应测试文件中读取）；各批次测试场景与验收记录见[测试与验收入口](../verification/overview.md)。全量集成时 API 3001 使用 `TIKHUB_BUSINESS_TEST_DATABASE_URL` 与 `BETTER_AUTH_URL=http://127.0.0.1:3001`，供 `apps/web/src/server/business.integration.test.ts` 经 Web 代理验证个人设置并清理 fixtures；其余 Web 集成测试通过 `apps/web/src/server/test-auth.ts` 直接调用共享 `@tikhub/auth` 运行时完成登录/会话操作，避免多套件共用单一 API 进程时串库。
 
 ### Temporal 开发服务器（可选）

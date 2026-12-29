@@ -1,6 +1,6 @@
 # Temporal 服务运维
 
-> Worker 通过 Temporal 执行事务 Outbox 任务与周期维护；升级采用受控停旧启新，Web 与 API 不停。
+> Worker 通过 Temporal 执行事务 Outbox 任务与周期维护；仅手工升级 Temporal 组件时采用受控停旧启新，Web 与 API 不停；整体升级按[安装指南](install.md)暂停 Web/API。
 
 相关文档　[生产部署与安装指南](install.md) · [日常运维与故障排查指南](operations.md) · [系统架构总览](../architecture/overview.md)
 
@@ -19,8 +19,10 @@ docker compose run --rm -T --no-deps temporal-admin-tools temporal operator name
 
 ## 升级步骤
 
+以下步骤仅用于手工升级 Temporal 组件（Web 与 API 不停）；整体升级按[安装指南](install.md)由安装器暂停 Web、Worker 与 API，并完成迁移、Temporal 初始化与重启。
+
 1. 备份 PostgreSQL（含 `temporal` / `temporal_visibility` 库）与部署配置，记录 `deployment.json` 的 `revision`、`webImage`、`workerImage`、`apiImage`。
-2. 执行[对账 SQL](../../deploy/reconcile.sql)并保存输出。
+2. 执行[对账 SQL](#对账-sql)并保存输出。
 3. `docker compose stop worker`，等待日志 `Worker stopped` 或最多 50 秒；核对 `worker_heartbeats` 为 `stopped`。Web 与 API 保持运行，期间新任务继续写入 `task_outbox`。
 4. 再次对账；若有 `running` 且租约未到期的行，等待其完成或租约到期（最长 120 秒）。不要手工把发布目标改为 `published`。
 5. 按安装流程升级到包含 Temporal 的版本（安装器会初始化 schema、启动 Temporal 并创建 namespace），或对已有部署执行 `docker compose up -d --wait temporal` 后创建 namespace，再 `docker compose up -d --wait worker`。
@@ -48,10 +50,10 @@ Worker 仅使用 Temporal，不再提供引擎切换开关。需要回退到旧�
 
 ## 对账 SQL
 
-对账 SQL 位于 [deploy/reconcile.sql](../../deploy/reconcile.sql)，只读，可在升级前后与灰度期重复执行：
+对账 SQL 位于 [deploy/reconcile.sql](../../deploy/reconcile.sql)，只读，可在升级前后与灰度期重复执行。生产部署目录只含 `docker-compose.yml`、`Caddyfile`、`.env.example` 与 `.env`，不含 `reconcile.sql`：先从仓库或 CNB 获取文件；在仓库根可用 `docker compose --env-file <部署目录>/.env -f deploy/docker-compose.yml exec -T postgres sh -ec 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1' < deploy/reconcile.sql`，或复制到部署目录后执行：
 
 ```bash
-docker compose exec -T postgres sh -ec 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1' < deploy/reconcile.sql
+docker compose exec -T postgres sh -ec 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1' < reconcile.sql
 ```
 
 ## 备份与恢复
