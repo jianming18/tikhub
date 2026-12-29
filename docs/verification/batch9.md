@@ -48,7 +48,7 @@ webhook 无前端页面。1920×1080 简体中文真实模式，Web 3101 + API 3
 - JSON `Content-Type` 为 `application/json; charset=utf-8`（旧 Next route 为 `application/json`）；方法不匹配仍返回 404（旧 Next 405 + `Allow`）。
 - 超过全局 `API_BODY_LIMIT`（默认 16mb）的 webhook body 由 body-parser 映射为 `VALIDATION_ERROR` 400 `"Invalid form submission"`（旧 route 为 `"Invalid webhook payload"`/`"Invalid YouTube notification"`）；64KiB/128KiB 边界内行为一致。
 - 真实 TikTok/YouTube PubSubHubbub 回调与平台接口未联调；使用本地签名与 fetch 替身覆盖，不能用替身结果代替生产验收。
-- `deploy/`、`.cnb.yml`、`.cnb/` 未修改；生产 Compose 尚无 `api` 服务。
+- `deploy/`、`.cnb.yml`、`.cnb/` 未修改；生产 Compose 尚无 `api` 服务（后续已接入 `api` 服务）。
 
 ## Postiz 参考
 

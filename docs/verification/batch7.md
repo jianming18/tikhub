@@ -12,7 +12,6 @@
 - API 集成测试 `apps/api/src/modules/ai/ai.integration.test.ts` 7 个场景：鉴权/Origin/待同意边界；availability 读取；双协议 generate 与指标落库；校验/禁用/上游失败脱敏；AI 限流 6×200 + 第 7 次 429 与 Redis 不可用 503；candidates 校验与非法 copy；真实草稿记录（成功/空 copy/版本冲突/跨批次/外部批次）与失败隔离。
 - Web 管理端测试 `apps/api/src/modules/admin/admin-settings-ai.test.ts` 12 个用例：保留旧 `server/ai.test.ts` 中 admin settings AI 测试/模型列表用例（双协议连通性、上游错误脱敏、模型列表排序/新端点密钥/7 种上游失败）。
 - 限流单元测试 `apps/api/src/common/rate-limit.service.test.ts` 新增 AI 全局+owner tokenBucket 与不记录 auth limit 用例；Web `rate-limit.test.ts` 移除仅 AI 使用的 `limitAiRequest` 用例。
-- 全量集成：见下方“检查命令输出”。
 
 ## 契约对照
 

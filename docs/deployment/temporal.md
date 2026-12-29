@@ -22,7 +22,7 @@ docker compose run --rm -T --no-deps temporal-admin-tools temporal operator name
 1. 备份 PostgreSQL（含 `temporal` / `temporal_visibility` 库）与部署配置，记录 `deployment.json` 的 `revision`、`webImage`、`workerImage`、`apiImage`。
 2. 执行[对账 SQL](../../deploy/reconcile.sql)并保存输出。
 3. `docker compose stop worker`，等待日志 `Worker stopped` 或最多 50 秒；核对 `worker_heartbeats` 为 `stopped`。Web 与 API 保持运行，期间新任务继续写入 `task_outbox`。
-4. 再次对账；若有 `running` 且租约未到期的行，等待其完成或租约到期（最长 120 秒）。不要手工把发布记录改为 `published`。
+4. 再次对账；若有 `running` 且租约未到期的行，等待其完成或租约到期（最长 120 秒）。不要手工把发布目标改为 `published`。
 5. 按安装流程升级到包含 Temporal 的版本（安装器会初始化 schema、启动 Temporal 并创建 namespace），或对已有部署执行 `docker compose up -d --wait temporal` 后创建 namespace，再 `docker compose up -d --wait worker`。
 6. 核对 Worker 心跳 `running`、Temporal Worker 已轮询、`tikhub-maintenance` Schedule 已创建、dispatcher 开始处理到期行；再次执行对账 SQL，确认未来排期数量/时间一致、无活跃 dedupe 重复、各业务表均有活跃任务。
 

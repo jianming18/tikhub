@@ -1,10 +1,10 @@
 # 生产部署与安装指南
 
-> 首次安装生成独立 Redis 凭据。生产升级前阅读八服务部署与恢复。
+> 首次安装生成独立 Redis 凭据。生产升级前阅读[日常运维与故障排查指南](operations.md)的版本升级与回滚。
 
-相关文档　[系统架构总览](../architecture/overview.md) · 权限、认证与使用限额架构 · [本地开发指南](../development/local.md) · [日常运维与故障排查指南](operations.md)
+相关文档　[系统架构总览](../architecture/overview.md) · [本地开发指南](../development/local.md) · [日常运维与故障排查指南](operations.md)
 
-**现状**　[CNB 流水线](../../.cnb.yml)含推送 `main` 时自动运行的「代码检查」（lint、typecheck、内部包构建、test、knip、docs:check）和手动发布镜像两条。手动发布流水线与[安装器](../../deploy/install.sh)已配置，CNB 网页触发与线上部署仍需独立验收。
+**现状**　[CNB 流水线](../../.cnb.yml)含推送 `main` 时自动运行的「代码检查」（lint、typecheck、内部包构建、构建 Web 应用、构建 API 应用、test、knip、docs:check）和手动发布镜像两条。手动发布流水线与[安装器](../../deploy/install.sh)已配置，CNB 网页触发与线上部署仍需独立验收。
 
 ## 1. 部署前说明与服务器建议
 
@@ -12,7 +12,7 @@
 - **基础资源建议**　可从 2 vCPU、4 GB 内存与 40 GB SSD 起步，为 PostgreSQL 数据与 WAL、Core 的 AOF、镜像和构建缓存预留空间，按上传带宽与任务积压调整。
 - **操作系统**：主流 Linux 发行版（如 Debian / Ubuntu）。
 - **响应压缩** 初装 Caddyfile 与管理页下发的域名配置均由 Caddy 协商 zstd 或 gzip，转发到 Web 时移除压缩协商头。带哈希的 Next.js 静态资源沿用长期缓存头，登录与业务响应不设公共缓存。
-- [HTTPS 与 HSTS](../architecture/overview.md)
+- **HTTPS 与 HSTS**　绑定域名后由 Caddy 自动签发与续期证书并跳转 HTTPS；绑定后的 HTTPS 站点响应下发 `Strict-Transport-Security: max-age=86400`。详见[绑定站点域名与自动 HTTPS](#4-初装向导与部署后后台配置)。
 - **网络端口**：防火墙与安全组仅放行 `80/TCP` 与 `443/TCP`，**严禁对外暴露 PostgreSQL（5432）、`web`（3000）、`api`（3001）或 Caddy Admin API（2019）端口**。
 
 ## 2. 镜像发布与一键在线安装
@@ -83,7 +83,7 @@ curl -fsSL https://cnb.cool/mrzhang193/tikhub/-/git/raw/main/deploy/install.sh |
 | :--------------------- | :--------------------------------------------------------------------------------------------------------------------------- | :------------------------- | :------------------------------------------------------- |
 | `caddy`                | 初始监听 `:80` 代理至 `web:3000`；绑定域名后自动签发/续期 ACME 证书并跳转 HTTPS；提供内网 Admin API（`http://caddy:2019`）   | `80:80`、`443:443`         | `caddy_data`（证书与密钥）、`caddy_config`（运行期配置） |
 | `web`                  | 运行 Next.js 生产服务（页面与 `/api/*` 同源代理）                                                                            | 无（仅内网暴露给 `caddy`） | `setup_data`（初装令牌）                                 |
-| `api`                  | 运行 NestJS 业务接口（111 个 live 方法，`/api/*` 实际处理方）                                                                | 无（仅内网暴露给 `web`）   | `setup_data`（初装令牌）                                 |
+| `api`                  | 运行 NestJS 业务接口（`/api/*` 实际处理方；111 个 live 方法为旧 Next route 口径，API 实际注册 118 个路由）                   | 无（仅内网暴露给 `web`）   | `setup_data`（初装令牌）                                 |
 | `worker`               | 投递事务 Outbox、经 Temporal 执行业务任务与调度维护                                                                          | 无                         | 无                                                       |
 | `temporal`             | Temporal Server（`temporalio/server:1.33.0`），复用 `postgres` 的 `temporal`/`temporal_visibility` 库；无 ES/UI，仅内网 7233 | 无                         | 无（数据在 `postgres_data`）                             |
 | `temporal-admin-tools` | `temporalio/admin-tools:1.33.0`，一次性运维容器（`profiles: ["tools"]`），用于 schema 初始化、namespace 创建与排查           | 无                         | 无                                                       |
@@ -146,7 +146,7 @@ Worker 使用内置 Temporal 服务，服务运维与恢复见 [Temporal 服务�
    - 后台定时探测 `https://<你的站点域名>/api/setup/status`，仅在 TLS 证书有效且已初始化时自动关闭初始 IP `:80` 入口并在卡片显示关闭时间。
    - 证书生效后，将 `.env` 中的 `BETTER_AUTH_URL` 更新为 `https://<你的站点域名>`，并执行 `docker compose up -d web worker api` 重启生效；改用 `https://<你的站点域名>` 访问，系统自动切换为 `Secure` Cookie 并以站点主域名作为回调基准。
 3. **配置 Cloudflare R2 存储池**：
-   - 在存储管理中添加至少一个 `active` 状态的 [R2 节点](#r2-接入准备)（桶保持私有并配置站点域名的 `PUT`/`GET`/`HEAD` CORS），保存并测试连通性，另按分片上传要求验证桶权限、条件合并和中止操作；在调度策略中按需调整源文件保留天数。
+   - 在存储管理中添加至少一个 `active` 状态的 [R2 存储节点](#r2-接入准备)（桶保持私有并配置站点域名的 `PUT`/`GET`/`HEAD` CORS），保存并测试连通性，另按分片上传要求验证桶权限、条件合并和中止操作；在调度策略中按需调整源文件保留天数。
 4. **配置 TikTok / YouTube 平台应用密钥**：
    - 在「平台接入」复制基于站点主域名生成的 OAuth 回调地址，填入 TikTok Developer Portal 与 Google Cloud Console。
    - 在网站管理页保存 Client ID 与 Client Secret。后端加密保存密钥，管理页只显示是否已配置。
@@ -159,7 +159,7 @@ Worker 使用内置 Temporal 服务，服务运维与恢复见 [Temporal 服务�
    - **用户管理**　检查并调整默认新用户套餐（账号数、每日发布数、存储容量、单文件大小）。
    - **SMTP 邮件服务**　如需邮箱验证和密码找回，在「系统设置 → 邮件服务」填写 SMTP 配置，发送测试邮件，确认收件后启用并保存。
    - **OpenAI 兼容 AI 服务**　如需发布页文案辅助，在「系统设置 → AI 服务」填写 Base URL、API Key 与模型名称，选择协议，启用并保存。
-   - **调度策略**　在基础设置确认注册开关，在调度策略确认活跃用户窗口、同步周期、冷却期、任务保留期和 Worker 并发数。定时发布的最小提前量由排期规则固定。
+   - **调度策略**　在基础设置确认注册开关，在调度策略确认活跃用户窗口、同步周期、冷却期、任务保留期和 Worker 并发数。排期的最小提前量由排期规则固定。
 
 ## 5. 上线前安全核查清单
 
@@ -178,6 +178,6 @@ Worker 使用内置 Temporal 服务，服务运维与恢复见 [Temporal 服务�
 
 > 存储仅使用 Cloudflare R2。接入前核对迁移前提，真实云端验收范围见专项记录。
 
-1. 按R2 存储为每个 Cloudflare 账号预建一个私有 R2 Standard 桶，核对计费周期并配置站点域名 CORS（分片上传向浏览器暴露 ETag）。
+1. 按 R2 存储为每个 Cloudflare 账号预建一个私有 R2 Standard 桶，核对计费周期并配置站点域名 CORS（分片上传向浏览器暴露 ETag）。
 2. [R2 S3 兼容凭据](https://developers.cloudflare.com/r2/api/tokens/)限定目标桶 Object Read & Write。[账号令牌](https://developers.cloudflare.com/analytics/graphql-api/getting-started/authentication/api-token-auth/)仅授目标账号 Account Analytics Read，自动周期再授 Billing Read。按管理页流程接入，禁止记录密钥和签名 URL。
 3. 上线前完成真实单桶验证，确认监控和预算保护边界。

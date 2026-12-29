@@ -14,7 +14,7 @@
 
 在仓库根目录执行 `bash deploy/install-pull.test.sh`。[测试脚本](../../deploy/install-pull.test.sh)用临时 Docker 替身调用安装器的 `pull_image`，不修改主机配置。普通输出及带回车、清行和样式控制序列的输出都应返回精确的 `仓库名@sha256:摘要`。摘要缺失、过长、重复或拉取命令失败时必须拒绝使用镜像。
 
-测试分别设置无人值守和交互模式。只有安装 util-linux 的 `script` 才会覆盖伪终端路径，否则两轮都使用普通输出。真实仓库拉取、来源标签和两镜像修订号仍按[安装步骤](install.md#安装步骤)独立验收。
+测试分别设置无人值守和交互模式。只有安装 util-linux 的 `script` 才会覆盖伪终端路径，否则两轮都使用普通输出。真实仓库拉取、来源标签和三镜像修订号仍按[安装步骤](install.md#安装步骤)独立验收。
 
 ## 运行依赖
 
@@ -48,7 +48,7 @@ bash deploy/install.sh --local-web-image tikhub-web:local --local-worker-image t
 
 ## 验收
 
-1. 在空测试目录安装后执行 `docker compose --project-directory /data/tmp/tikhub-install ps`，确认八个服务健康（`temporal-admin-tools` 为一次性 profile 服务，不常驻）。访问 `http://127.0.0.1/login` 和 `http://127.0.0.1/api/setup/status`。
+1. 在空测试目录安装后执行 `docker compose --project-directory <部署目录> ps`，确认八个服务健康（`temporal-admin-tools` 为一次性 profile 服务，不常驻）。访问 `http://127.0.0.1/login` 和 `http://127.0.0.1/api/setup/status`。
 2. 在安全终端首次安装时确认令牌单独显示，部署目录的 `.env` 没有 `SETUP_TOKEN`。创建管理员前重跑安装，核对配置、数据和令牌保留，安装输出不再显示令牌值。
 3. 按[初装指南](setup.md)验证错误令牌可重试、创建成功后文件消失、再次安装不再显示初装地址或生成令牌。核对 Web 重建后向导仍关闭。
 4. 配置公开页展示后验证首页演示图和视频均可加载。
@@ -60,8 +60,8 @@ docker run --rm --network none tikhub-worker:local sh -ec '
   ffprobe -loglevel error -show_entries stream=codec_name,width,height /tmp/test.mp4'
 ```
 
-4. 使用 `docker image inspect --format '{{json .RootFS.Layers}}' tikhub-worker:local` 保存本地层摘要。只改 Worker 业务代码后重新构建并比较，检查公共依赖和媒体层是否复用。
-5. 线上发布后，按平台读取三个镜像清单的 `layers`，对相同 `digest` 只累计一次 `size`。升级量只统计本地缺少的层。构建缓存、压缩方式及系统包版本都会影响复用和体积，实际拉取需在目标服务器验证。
+6. 使用 `docker image inspect --format '{{json .RootFS.Layers}}' tikhub-worker:local` 保存本地层摘要。只改 Worker 业务代码后重新构建并比较，检查公共依赖和媒体层是否复用。
+7. 线上发布后，按平台读取三个镜像清单的 `layers`，对相同 `digest` 只累计一次 `size`。升级量只统计本地缺少的层。构建缓存、压缩方式及系统包版本都会影响复用和体积，实际拉取需在目标服务器验证。
 
 ## 本地实测范围
 

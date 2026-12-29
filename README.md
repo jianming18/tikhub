@@ -8,14 +8,14 @@ Tikhub 为 TikTok 和 YouTube 创作者提供视频发布与数据分析。站�
 
 用户依次连接账号、上传素材、提交发布，再到总览查看表现。
 
-| 页面           | 路径        | 主要操作                                                                         |
-| -------------- | ----------- | -------------------------------------------------------------------------------- |
-| 总览与数据分析 | `/overview` | 查看指标覆盖范围、待办与发布日历，进入 `/overview?view=analytics` 分析作品和周报 |
-| 视频发布       | `/publish`  | 编辑单条或批量草稿，预检后确认提交，管理排期并核对公开结果                       |
-| 素材管理       | `/media`    | 上传、预览和整理视频，对照各账号的发布记录                                       |
-| 账号管理       | `/accounts` | 连接和分组账号，核对授权、同步状态与 API 请求统计                                |
-| 个人设置       | `/settings` | 管理资料、显示时区、模板、通知和登录设备，查看额度                               |
-| 网站管理       | `/admin`    | 仅管理员可用，管理用户、存储、任务与系统配置，查看运营数据和日志                 |
+| 页面           | 路径        | 主要操作                                                                        |
+| -------------- | ----------- | ------------------------------------------------------------------------------- |
+| 总览与数据分析 | `/overview` | 查看平台状态摘要与账号/作品洞察，进入 `/overview?view=analytics` 分析作品和周报 |
+| 视频发布       | `/publish`  | 编辑单条素材的跨平台发布目标，预检后确认提交，管理排期并核对公开结果            |
+| 素材管理       | `/media`    | 上传、预览和整理素材，对照各平台账号的发布目标                                  |
+| 账号管理       | `/accounts` | 连接和分组账号，核对授权、同步状态与 API 请求统计                               |
+| 个人设置       | `/settings` | 修改昵称与密码，查看使用限额                                                    |
+| 网站管理       | `/admin`    | 仅管理员可用，管理用户、存储、任务与系统配置，查看运营数据和日志                |
 
 ### 核心范围边界
 
@@ -41,12 +41,12 @@ pnpm dev
 
 ## 技术栈与项目结构
 
-- **网站与 API**　Web 使用 Next.js（App Router）+ React；API 使用 NestJS 11（`apps/api`，承载 111 个 live 业务接口，Web 通过同源 `/api` 代理转发）；通用 UI 使用 Tailwind v4 + `apps/web/src/components/shadcn/`（固定灰度），图表使用 `recharts`，图标库使用 `@tabler/icons-react`，规范见[前端规范](apps/web/AGENTS.md)。
+- **网站与 API**　Web 使用 Next.js（App Router）+ React；API 使用 NestJS 11（`apps/api`，承载 111 个 live 方法；旧 Next route 口径，API 实际注册 118 个路由；Web 通过同源 `/api` 代理转发）；通用 UI 使用 Tailwind v4 + `apps/web/src/components/shadcn/`，图表使用 `recharts`，图标库使用 `@tabler/icons-react`，规范见[前端规范](apps/web/AGENTS.md)。
 - **认证**　Better Auth（接入 PostgreSQL + Drizzle，仅启用邮箱密码注册登录）。
 - **数据库与异步任务**　PostgreSQL + Drizzle 保存业务事实与事务 Outbox，Worker 经 Temporal 执行任务与周期维护。双 Redis 实例（Core 与 Cache）分工见[系统架构关键决策](docs/architecture/overview.md)。
-- **视频存储**　仅使用 **Cloudflare R2**（单账号单桶、多账号轮询），通过 Cloudflare 官方 API（R2 官方 S3 兼容接口直传/读写删 + GraphQL API 用量统计）对接。真实模式下，浏览器对 16 MiB 及以上的视频采用分片上传，中断后 24 小时内可续传。
+- **素材存储**　仅使用 **Cloudflare R2**（单账号单桶、多账号轮询），通过 Cloudflare 官方 API（R2 官方 S3 兼容接口直传/读写删 + GraphQL API 用量统计）对接。真实模式下，浏览器对 16 MiB 及以上的素材采用分片上传，中断后 24 小时内可续传。
 - **部署**　Docker Compose（Caddy、Web、API、Worker、PostgreSQL、双 Redis、Temporal；CNB 发布 Web/Worker/API 三个镜像）。
-- **平台与媒体**　TikTok 使用普通 OAuth 和官方 REST API。YouTube 频道与作品查询使用 Google 官方 SDK 的 Data API v3，频道日报使用 Analytics API v2。Worker 使用 ffprobe 和 FFmpeg 探测视频、生成缩略图和提取 YouTube 发布封面。
+- **平台与媒体**　TikTok 使用普通 OAuth 和官方 REST API。YouTube 频道与作品查询使用 Google 官方 SDK 的 Data API v3，频道日报使用 Analytics API v2。Worker 使用 ffprobe 和 FFmpeg 探测素材、生成缩略图和提取 YouTube 发布封面。
 - **外部平台边界**　TikTok、YouTube 的授权、发布与数据读取受平台应用审核、API 配额与政策限制；AI 文案辅助依赖管理员配置的第三方 OpenAI 兼容服务。
 
 `apps/` 和 `packages/` 下共有十一个工作区。[部署目录](deploy/)包含安装脚本、生产依赖分层脚本、Dockerfile、Compose 和 Caddy 配置。
@@ -54,7 +54,7 @@ pnpm dev
 ```text
 apps/
   web/       Next.js 网站（公开页、认证与初装、六个业务页面与页面级 SSR 适配）
-  api/       NestJS 业务接口（111 个 live 方法，/api/*）
+  api/       NestJS 业务接口（111 个 live 方法，/api/*；旧 Next route 口径，API 实际注册 118 个路由）
   worker/    发布与数据同步等异步任务
 packages/
   redis/     Redis 连接、锁、限流、会话辅助存储和缓存

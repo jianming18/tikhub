@@ -53,7 +53,7 @@ API 使用 `apiEnvSchema`（在 `webEnvSchema` 基础上扩展）校验配置，
 | `API_DISABLE_BACKGROUND_JOBS` | 否   | 设为 `true` 时关闭 API 后台循环（测试/特殊环境显式关闭），默认 `false`                                                     |
 | `API_INTERNAL_URL`            | 否   | 仅 Web 使用：Next `fallback` rewrite 的 API 目标；开发默认 `http://127.0.0.1:3001`，生产默认 `http://api:3001`，构建时固化 |
 
-Worker 使用站点设置的域名为通知邮件生成链接，未配置站点域名时读取 `BETTER_AUTH_URL`。部署模板向 Web、API 和 Worker 提供同一个 URL。Worker 连接 `TEMPORAL_ADDRESS` 指定的 Temporal Server 并创建 `tikhub-maintenance` Schedule。Web 与 API 不读取 `TEMPORAL_*`；API 复用 Web 的站点与认证配置，Compose 已把 `setup_data` 卷（`SETUP_TOKEN_FILE`）挂载到 Web 与 API。本地启动方式见[本地开发指南](local.md#temporal-开发服务器可选)。
+Worker 使用站点设置的域名为认证邮件与管理员告警邮件生成链接，未配置站点域名时读取 `BETTER_AUTH_URL`。部署模板向 Web、API 和 Worker 提供同一个 URL。Worker 连接 `TEMPORAL_ADDRESS` 指定的 Temporal Server 并创建 `tikhub-maintenance` Schedule。Web 与 API 不读取 `TEMPORAL_*`；API 复用 Web 的站点与认证配置，Compose 已把 `setup_data` 卷（`SETUP_TOKEN_FILE`）挂载到 Web 与 API。本地启动方式见[本地开发指南](local.md#temporal-开发服务器可选)。
 
 Next 代理配置在 `apps/web/next.config.ts`：`experimental.proxyTimeout` 为 `90_000` 毫秒（Next 默认 30 秒），`experimental.proxyClientMaxBodySize` 为 `20mb`（Next 默认 10MB），使 API 的 `API_BODY_LIMIT` 成为权威校验。`API_INTERNAL_URL` 只影响 Next 服务端 rewrite，不暴露给浏览器。
 

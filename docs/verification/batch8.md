@@ -30,7 +30,7 @@
 | `POST /api/admin/settings/ai/test`                   | `AdminSettingsController.aiTest`            | 200 测试结果；错误脱敏                                                                                                 |
 | `POST /api/admin/settings/platform/check`            | `AdminSettingsController.platformCheck`     | 200 检查结果；平台错误映射                                                                                             |
 | `POST /api/admin/settings/smtp/test`                 | `AdminSettingsController.smtpTest`          | 200/错误映射；不泄露密码                                                                                               |
-| `GET /api/admin/storage-nodes`                       | `AdminStorageController.list`               | 200 节点列表；凭据不回显                                                                                               |
+| `GET /api/admin/storage-nodes`                       | `AdminStorageController.list`               | 200 存储节点列表；凭据不回显                                                                                           |
 | `POST /api/admin/storage-nodes`                      | `AdminStorageController.create`             | 200；预检失败/重复账号/校验错误；审计                                                                                  |
 | `PATCH /api/admin/storage-nodes/:id`                 | `AdminStorageController.update`             | 200；凭据/桶变更需预检；审计                                                                                           |
 | `DELETE /api/admin/storage-nodes/:id`                | `AdminStorageController.remove`             | 200 `null`；有文件/预占阻止；审计                                                                                      |
@@ -49,7 +49,7 @@
 - API 集成测试：`apps/api/src/modules/admin/admin.integration.test.ts` 37 个用例（进程内启动 Nest 应用，覆盖 34 个方法、鉴权/Origin、设置全量/保存/runtime/site→Caddy/冲突/凭据加密不回显/AI/SMTP/平台检查、存储 CRUD/preflight/test/sync 202/recalibrate、用户/套餐 CRUD/管理员保护/删除清理与缓存失效、tour 预览 Range/CSP/审计、tour POST/PUT、告警订阅、request samples、monitor 逻辑、site_availability、YouTube 撤权、metrics/logs、public site/metadata 页面、governance 指标/日志）；`apps/api/src/modules/admin/admin-logs.integration.test.ts` 3 个用例。
 - Web 测试：`site-availability.integration.test.ts` 保留 session lifecycle 1 个用例；`subscriptionCases` 与 Webhook 集成用例在批次 9 迁入 API 集成测试。旧 `admin`/`logs`/`insights`/`governance` 管理端/`site-availability` 管理端/`youtube-revocation` 断言迁入 API 集成测试。
 - 全量集成：`source /data/tools/integration-env.sh && TIKHUB_TEMPORAL_ADDRESS=127.0.0.1:7233 pnpm test --maxWorkers=2`，133 个文件 / 705 个用例全部通过（79.80s）。运行条件：API 3001 使用 `TIKHUB_BUSINESS_TEST_DATABASE_URL` + `BETTER_AUTH_URL=http://127.0.0.1:3001` + `API_DISABLE_BACKGROUND_JOBS=true`，Temporal dev server 7233，Web 3101–3106。
-- 质量门禁：`pnpm run lint`、`pnpm run typecheck`、`pnpm run knip`、`pnpm run docs:check` 均通过；`pnpm --filter "./packages/*" run build`、`pnpm --filter @tikhub/api build`、`API_INTERNAL_URL=http://127.0.0.1:3001 pnpm --filter @tikhub/web build`、`pnpm --filter @tikhub/worker build` 均通过；Web 构建路由仅剩 `/api/webhooks/tiktok`、`/api/webhooks/youtube/[callbackId]`。
+- 质量门禁：`pnpm run lint`、`pnpm run typecheck`、`pnpm run knip`、`pnpm run docs:check` 均通过；`pnpm --filter "./packages/*" run build`、`pnpm --filter @tikhub/api build`、`API_INTERNAL_URL=http://127.0.0.1:3001 pnpm --filter @tikhub/web build`、`pnpm --filter @tikhub/worker build` 均通过；Web 构建路由仅剩 `/api/webhooks/tiktok`、`/api/webhooks/youtube/[callbackId]`（批次 9 已删除）。
 
 ## 代理验证
 
@@ -72,7 +72,7 @@ Web 3101 → API 3001 对比 42 个用例全部通过（`~/.capy/artifacts/capta
 - 真实 Cloudflare R2、Caddy、TikTok/YouTube 平台接口、SMTP、OpenAI 兼容接口未联调；分别使用本地 S3/SMTP/fetch 替身或测试 fixture 覆盖，不能用替身结果代替生产验收。
 - 浏览器导览预览图片使用 Playwright 路由替身；真实 R2 对象读取与 Range 由 API 集成测试和代理验证的本地 S3 替身覆盖。
 - 未单独运行旧 Web route 与新 API 的双进程契约对照（旧 route 已删除）；契约由迁移后的 API 集成测试、Web 集成测试与代理对照覆盖。
-- `deploy/`、`.cnb.yml`、`.cnb/` 未修改；生产 Compose 尚无 `api` 服务，接入前管理端接口需 API 服务运行。
+- `deploy/`、`.cnb.yml`、`.cnb/` 未修改；生产 Compose 尚无 `api` 服务，接入前管理端接口需 API 服务运行（后续已接入 `api` 服务）。
 
 ## Postiz 参考
 

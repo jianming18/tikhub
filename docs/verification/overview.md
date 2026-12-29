@@ -16,7 +16,7 @@ pnpm --filter @tikhub/api typecheck
 
 - 纯文档改动：运行 `pnpm run docs:check` 与 `git diff --check`。
 - 集成测试需要 PostgreSQL 与双 Redis（Core/Cache），Temporal 集成测试另需 Temporal 开发服务器（`TIKHUB_TEMPORAL_ADDRESS`）；本机可通过 Docker（`postgres:18.3`、`redis:8.2.3-alpine`）与 Temporal CLI 隔离运行。
-- 本机测试、构建与缓存目录统一放在 `/data` 下。
+- 本机测试、构建与缓存目录统一放在仓库外（当前开发机约定为 `/data` 下）。
 - `apps/api` 测试由根 `vitest.config.ts` 的 `unplugin-swc` 插件转换，覆盖 NestJS DI/装饰器元数据、路由、全局过滤器/拦截器/守卫、raw body、流式/多 `Set-Cookie`/303/204、`WebResponseAdapter`、`parseBody`/`queryInput`/`readBoundedBody` 与 API env；`pnpm test --maxWorkers=2` 自动包含。
 
 ## 2. 浏览器回归脚本（真实模式）
@@ -46,22 +46,22 @@ pnpm --filter @tikhub/api typecheck
 - **Vitest 装饰器元数据**：`unplugin-swc` + `@swc/core` 仅对 `apps/api/**` 启用，`emitDecoratorMetadata` 生效；`biome.json` 对 `apps/api/**` 关闭 `useImportType`，避免 `design:paramtypes` 退化。
 - **Knip**：`knip.json` 增加 `apps/api` entry `src/main.ts` 后无 NestJS 装饰器/依赖误报；`@public` 未使用。
 - **fresh clone typecheck**：`next.config.ts` 顶层不能加载未构建 workspace 包；`securityHeaders` 改为 `headers()` 内动态导入 `security-headers.mjs`，保持 `tourPolicy` 单一实现，fresh clone 无 `dist` 时 typecheck 通过。
-- **Next 代理**：临时 API spike 路由验证 raw body、多 `Set-Cookie`、303、Range 200/206/416、HEAD、CSV BOM/CRLF、`X-Tikhub-Client-IP`/`Origin`/`Cookie`/`Accept` 透传、错误 envelope、安全头、30 并发 keep-alive、客户端断开取消流与 35 秒流式响应；现有 `app/api/**` route 优先命中。
+- **Next 代理**：临时 API spike 路由验证 raw body、多 `Set-Cookie`、303、Range 200/206/416、HEAD、CSV BOM/CRLF、`X-Tikhub-Client-IP`/`Origin`/`Cookie`/`Accept` 透传、错误 envelope、安全头、30 并发 keep-alive、客户端断开取消流与 35 秒流式响应；当时现有 `app/api/**` route 优先命中（批次 9 已删除最后的 Web route，所有 `/api/*` 均落到 API）。
 - **rewrite 阶段修正**：Next `afterFiles` 在动态路由前匹配，会遮蔽 `/api/auth/[...all]` 等动态 route；改用 `fallback` 后静态与动态 route 优先命中，仅未匹配 `/api/*` 落到 API。集成测试需同时启动 API（未匹配路径由 API 返回 404 envelope）；`tikhub_it_up` 使用 `next start` 读取构建产物，需先以 `API_INTERNAL_URL=http://127.0.0.1:3001` 构建 Web；批次 1 起 Web 就绪检查 `/api/setup/status` 由 API 提供，需先启动 API 3001 再执行 `tikhub_it_web_start_all`。
 - **代理配置修正**：`proxyTimeout` 单位为毫秒，`90` 会在约 90ms 断开流式响应，实际设为 `90_000`；`proxyClientMaxBodySize` 默认 10MB，设为 `20mb` 后 12MB/16MB 原样到达 API，17MB 由 API 返回 `VALIDATION_ERROR` 400。
 - **Host 行为**：Next 代理把 `x-forwarded-host` 设为原始 `Host`，上游 `Host` 改为目标地址；API `WebResponseAdapter` 优先用 `x-forwarded-host` 归一化 `host`，`authOrigin`/`client-errors` 逻辑不变。`x-forwarded-proto` 由上游透传；`x-tikhub-next` 不经过 `/api`，API 不依赖该头。
 - **方法不匹配**：Nest/Express 默认返回 404 `NOT_FOUND` envelope，Next 原 route 为 405 + `Allow`；批次 1 未新增路由方法表中间件，保留为已知差异（未知 auth 子路径与 `POST /api/setup/mock-state` 均返回 404 `NOT_FOUND`）。
 - **回退结论**：Next `fallback` 代理满足当前硬要求，保持默认方案；Caddy `/api/*` 直连继续作为可选二期。
 
-## 4. 批次 1 验收记录（AuthModule：8 个 live 方法）
+## 4. 批次 1 验收记录（AuthModule：8 个 live 方法，旧 Next route 口径）
 
-- **迁移范围**：`GET/POST /api/auth/[...all]`（9 个显式子路由：config/get-session/reset-password/:token/verify-email/sign-up/email/sign-in/email/request-password-reset/reset-password/sign-out）、`GET /api/setup/status`、`GET /api/setup/preflight`、`POST /api/setup/admin`、`GET /api/site/status`、`GET /api/tour/:id`、`POST /api/client-errors`；`POST /api/setup/mock-state` 不移植（404）。
+- **迁移范围**：`GET/POST /api/auth/[...all]`（9 个显式子路由：config/get-session/reset-password/:token/verify-email/sign-up/email/sign-in/email/request-password-reset/reset-password/sign-out）、`GET /api/setup/status`、`GET /api/setup/preflight`、`POST /api/setup/admin`、`GET /api/site/status`、`GET /api/tour/:id`、`POST /api/client-errors`；`POST /api/setup/mock-state` 不移植（404）。8 个 live 方法为旧 Next route 口径（2 个 auth catch-all + 6 个路由），API 实际注册 15 个路由。
 - **API 集成测试**：`apps/api/src/modules/auth/auth.integration.test.ts` 在进程内启动 Nest 应用，覆盖初装令牌/事务/并发/清理、注册/登录/退出/验证/重置密码、SMTP 收件器、限流 429、站点公告 `no-store`、client-errors、tour Range/HEAD/CSP、cookie/安全头与页面重定向/登录态。
 - **单元测试**：`AccessGuard`、`RateLimitService`、`ClientErrorsService`、`WebResponseAdapter`/`ApiExceptionFilter`/`ApiResponseInterceptor`、`packages/auth` setup/setup-token、`packages/storage` `tourRange`/`deliverTourFile`。
 - **Web 集成测试**：`auth.integration.test.ts` 迁入 `apps/api`；`site-availability`、`business`、`insights`、`personal-settings`、`admin` 通过 `test-auth.ts` 直接调用共享 `@tikhub/auth` 完成登录/会话，避免共用单一 API 进程串库。
 - **Temporal 集成**：25 个用例通过；修正夹具 `publish_records.quota_utc_date` 与 `scheduled_at` 的 UTC 日期一致性。
 - **代理验证**：以 `API_INTERNAL_URL=http://127.0.0.1:3001` 构建 Web，API 3001 + Web 3101 验证 setup/auth/site/client-errors/tour（Range/HEAD/CSP）、`Set-Cookie`、`Referrer-Policy` 与 `Cache-Control` 经 `fallback` rewrite 原样透传。
-- **浏览器实测**：1920×1080 简体中文真实模式：`/setup` 创建管理员 → 登录/退出 → 忘记密码 → 公开页 → 六个业务页与 `/admin`；控制台无新增错误（仅基线已知 `Overview.unlimited` 缺失 key）。
+- **浏览器实测**：1920×1080 简体中文真实模式：`/setup` 创建管理员 → 登录/退出 → 忘记密码 → 公开页 → 六个业务页与 `/admin`；控制台无新增错误（仅基线已知 `Overview.unlimited` 缺失 key，已在后续修复）。
 - **已知差异/未验边界**：方法不匹配仍为 404；真实 R2/SMTP/TikTok/YouTube/OpenAI 未联调，tour 使用本地 S3 替身。
 
 ## 5. 批次 2 验收记录（AccountsModule：14 个 live 方法）
@@ -76,7 +76,7 @@ pnpm --filter @tikhub/api typecheck
 ## 6. 批次 3 验收记录（MediaModule：27 个 live 方法）
 
 - **迁移范围**：`GET/POST /api/media*` 与 `/api/publish/covers/*` 共 27 个 live 方法（素材列表/详情/检查、直传与 multipart 上传、重试/完成/取消/预览、缩略图批量签名、文件夹与标签 CRUD、组织/批量移动/批量标签/批量删除、封面预签名/完成）；mock-only 的 `PUT /api/media/:id/thumbnail` 不移植（404）。
-- **API 集成测试**：`media.integration.test.ts` 使用 `TIKHUB_UPLOAD_TEST_DATABASE_URL`（11 场景，覆盖 27 方法、mock-only 404、契约/审计/配额/封面/清理）；`storage.integration.test.ts` 使用 `TIKHUB_STORAGE_TEST_DATABASE_URL`（19 场景，存储池与 multipart 故障）；单测 `media-thumbnail`/`video-container`/`media-bulk-delete`。
+- **API 集成测试**：`media.integration.test.ts` 使用 `TIKHUB_UPLOAD_TEST_DATABASE_URL`（11 场景，覆盖 27 方法、mock-only 404、契约/审计/限额/封面/清理）；`storage.integration.test.ts` 使用 `TIKHUB_STORAGE_TEST_DATABASE_URL`（19 场景，存储池与 multipart 故障）；单测 `media-thumbnail`/`video-container`/`media-bulk-delete`。
 - **Web 集成测试**：`business`、`governance`、`publish-targets`、`site-availability`、`web-errors` 移除已迁移媒体 route 的断言/调用，媒体断言迁入 API 集成测试；`governance.integration.test.ts` 保留 publication history 的 `blocked` 媒体行与 owner 范围断言。
 - **代理验证**：Web 3101 → API 3001 共 25 项通过（`proxy-verify.json`），覆盖错误 envelope、文件夹/标签 CRUD、presign/complete、缩略图签名、body 边界与登录限流。
 - **浏览器实测**：1920×1080 简体中文真实模式，`/media` 空态、上传、搜索、网格/列表、详情、删除、批量删除与 `/publish` 上传/选择已有素材共 9 步通过；0 非预期控制台/页面错误、0 失败请求（Next 预取 `ERR_ABORTED` 单独计数）。
@@ -85,7 +85,7 @@ pnpm --filter @tikhub/api typecheck
 ## 7. 批次 4 验收记录（PublishModule：8 个 live 方法）
 
 - **迁移范围**：`GET/POST /api/publish`、`GET/PATCH /api/publish/:id`、`POST /api/publish/:id/cancel`、`POST /api/publish/:id/retry`、`GET /api/publish/calendar`、`GET /api/publish/export` 共 8 个 live 方法；`GET /api/publish/export` 保持管理员 `scope=all` 升级、CSV BOM/CRLF、5 次/60 秒限流与 `Retry-After`，`scope=all` 参数仍按旧 `publishExportQuerySchema` strict 校验返回 400（与旧 route 一致）。
-- **API 集成测试**：`apps/api/src/modules/publish/publish.integration.test.ts` 使用 `TIKHUB_PUBLISH_TEST_DATABASE_URL`（24 个场景，含 `history-cases.ts`、`publish-creator-cases.ts`），覆盖鉴权/管理员 `scope=all`/待同意政策/Origin、列表/详情/提交/改期/编辑/取消/重试、日历筛选与分页、导出 CSV 与限流、配额/状态机/错误 envelope；单元测试 `publish-scheduling.test.ts`、`publish-target-validation.test.ts`。
+- **API 集成测试**：`apps/api/src/modules/publish/publish.integration.test.ts` 使用 `TIKHUB_PUBLISH_TEST_DATABASE_URL`（24 个场景，含 `history-cases.ts`、`publish-creator-cases.ts`），覆盖鉴权/管理员 `scope=all`/待同意政策/Origin、列表/详情/提交/改期/编辑/取消/重试、日历筛选与分页、导出 CSV 与限流、限额/状态机/错误 envelope；单元测试 `publish-scheduling.test.ts`、`publish-target-validation.test.ts`。
 - **Web 集成测试**：`business`、`governance`、`insights` 移除已迁移发布 route 的断言/调用，发布断言迁入 API 集成测试；`insights.integration.test.ts` 导出测试改为 `videos` + `weekly` 两报告（6 请求 5 成功 + 1 次 429，61 秒后重试 200）。
 - **契约对照**：删除旧 route 前对比旧 Web route 与 API 的 8 个方法、错误 envelope 与导出限流（5×200 + 429），证据 `~/.capy/artifacts/captain-captain/logs/batch4-browser/contract-comparison.json`；JSON `Content-Type` 归一化，CSV 头/BOM/字节一致。
 - **代理验证**：Web 3101 → API 3001 共 13 项通过（`proxy-verify.json`），覆盖 401/400/403/404 envelope、list/get/calendar、导出 CSV（BOM/头/字节一致）、导出限流（代理/直连均 5×200 + 429）与 submit/reschedule/cancel/retry 写操作（独立资源或归一化字段，全部 200 且直连 GET 校验）。
