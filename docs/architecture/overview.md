@@ -9,16 +9,33 @@
 - 平台适配器：`packages/platforms/src/`
 - 共享运行时：`packages/{shared,db,redis,auth,accounts,storage,ai}/src/`
 
+## 决策记录
+
+已拍板的架构决策拆到 `docs/adr/`，本页保留架构不变量与批次记录：
+
+- [0001 Web 只做页面与 SSR 适配，NestJS 承接全部业务接口](../adr/0001-web-pages-nestjs-api-split.md)
+- [0002 task_outbox 是唯一账本，Temporal 负责投递与执行](../adr/0002-task-outbox-temporal-execution.md)
+- [0003 发布结果不明进入 manual_review，禁止自动重发](../adr/0003-manual-review-no-auto-resend.md)
+- [0004 双 Redis 实例：Core 与 Cache 分离](../adr/0004-dual-redis-instances.md)
+- [0005 Cloudflare R2 单账号单桶、多账号轮询与 90% 免费额度保护线](../adr/0005-r2-single-bucket-rotation-free-tier-guard.md)
+- [0006 单管理员与 /setup 初装令牌](../adr/0006-single-admin-setup-token.md)
+- [0007 平台适配器只做协议与参数映射](../adr/0007-platform-adapter-protocol-only.md)
+- [0008 依赖方向与共享包边界](../adr/0008-dependency-direction-shared-packages.md)
+- [0009 凭据加密与不回显](../adr/0009-credential-encryption.md)
+- [0010 额度在 PostgreSQL 行锁内校验并原子预占](../adr/0010-quota-row-lock-reservation.md)
+- [0011 部署最小变更路径](../adr/0011-minimal-deploy-path.md)
+- [0012 文档唯一真理原则](../adr/0012-docs-single-source-of-truth.md)
+
 ## 1. 服务与存储分工
 
-| 组件                       | 唯一职责                                                                                                                                                                                                                                                                                                                                      |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **PostgreSQL**             | 业务事实、权限、有效会话、加密凭据、配额、排期、事务 Outbox（`task_outbox`）、执行历史、告警与审计                                                                                                                                                                                                                                            |
-| **Redis Core**             | Better Auth 辅助存储、限流、分布式锁、平台门控。启用 AOF、`noeviction`                                                                                                                                                                                                                                                                        |
-| **Redis Cache**            | 可重建的查询缓存（关闭持久化、`allkeys-lfu`）。与 Core 分实例、独立凭据与内存上限                                                                                                                                                                                                                                                             |
-| **Web (`apps/web`)**       | 页面/组件/i18n、页面级 SSR 适配、`proxy.ts`（CSP nonce、`/admin` 预检）与页面安全响应头；无 `app/api` route，`/api/*` 经同源 rewrite 代理到 API                                                                                                                                                                                               |
-| **API (`apps/api`)**       | NestJS 11.2.7 业务接口（全局前缀 `api`）；批次 1–9 已承接 111 个 live 方法：AuthModule（8）、AccountsModule（14，mock-only 1 个 404）、MediaModule（27，mock-only 1 个 404）、PublishModule（8）、OverviewModule（8）、SettingsModule（5）、AiModule（4）、AdminModule（34，mock-only 1 个 404）与 WebhooksModule（3）；4 个 mock-only 不注册 |
-| **Worker (`apps/worker`)** | Outbox 投递、Temporal 执行、周期维护、平台发布/同步、R2 清理与用量采集、ffprobe/FFmpeg 探测与取帧                                                                                                                                                                                                                                             |
+| 组件                       | 唯一职责                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **PostgreSQL**             | 业务事实、权限、有效会话、加密凭据、配额、排期、事务 Outbox（`task_outbox`）、执行历史、告警与审计                                                                                                                                                                                                                                                                                                                                                                                   |
+| **Redis Core**             | Better Auth 辅助存储、限流、分布式锁、平台门控。启用 AOF、`noeviction`                                                                                                                                                                                                                                                                                                                                                                                                               |
+| **Redis Cache**            | 可重建的查询缓存（关闭持久化、`allkeys-lfu`）。与 Core 分实例、独立凭据与内存上限                                                                                                                                                                                                                                                                                                                                                                                                    |
+| **Web (`apps/web`)**       | 页面/组件/i18n、页面级 SSR 适配、`proxy.ts`（CSP nonce、`/admin` 预检）与页面安全响应头；无 `app/api` route，`/api/*` 经同源 rewrite 代理到 API                                                                                                                                                                                                                                                                                                                                      |
+| **API (`apps/api`)**       | NestJS 11.2.7 业务接口（全局前缀 `api`）；批次 1–9 已承接 111 个 live 方法（旧 Next route 方法口径；API 实际注册 118 个路由，AuthModule 的 9 个 auth 子路由在原应用计为 2 个 catch-all 方法）：AuthModule（8，mock-only 1 个 404）、AccountsModule（14，mock-only 1 个 404）、MediaModule（27，mock-only 1 个 404）、PublishModule（8）、OverviewModule（8）、SettingsModule（5）、AiModule（4）、AdminModule（34，mock-only 1 个 404）与 WebhooksModule（3）；4 个 mock-only 不注册 |
+| **Worker (`apps/worker`)** | Outbox 投递、Temporal 执行、周期维护、平台发布/同步、R2 清理与用量采集、ffprobe/FFmpeg 探测与取帧                                                                                                                                                                                                                                                                                                                                                                                    |
 
 - Temporal task queue 按任务池拆分（`tikhub-main`、`tikhub-publish`、`tikhub-sync`、`tikhub-cleanup`、`tikhub-media`、`tikhub-independent`、`tikhub-maintenance`），并发由 Worker 进程内限流器与运行期配置控制。
 - 仅在事务提交后由 Temporal dispatcher 把 `{ id, deliveryId }` 启动为 workflow `job:<jobId>:<deliveryId>`；执行端在主库核对代次与状态，避免双层重试。
@@ -48,7 +65,7 @@
 Worker 仅通过 Temporal 执行任务与周期维护，不保留其他执行引擎或回滚开关。
 
 - **唯一账本**：`task_outbox` 是任务状态机与唯一事实来源，API 写业务事务与 Outbox，不直接调用 Temporal；Web 仅页面 SSR 读取；Temporal 负责投递、执行、超时、心跳、并发与可观测。
-- **复用业务逻辑**：9 种 job handler 与 `claim` / `withLease` / `settle` / `failJob` / `recoverLeases` / `maintain` 原样复用；业务重试、退避、耗尽与 `manual_review` 规则仍由 `failJob` 单点决定。
+- **复用业务逻辑**：9 种 job handler 与 `claim` / `withLease` / `settle` / `failJob` / `recoverLeases` / `maintain` 原样复用；业务重试、退避、耗尽与 `manual_review` 规则仍由 `failJob` 单点决定。其中 `send_notification` 只排空停用用户订阅邮件前已入队的任务，不再有新入队。
 - **dispatcher-gated 定时发布**：Temporal dispatcher 只对 `status=queued AND dispatchAfter<=now() AND runAt<=now()` 的行启动 workflow（`workflowId = job:<jobId>:<deliveryId>`，`USE_EXISTING` + `ALLOW_DUPLICATE_FAILED_ONLY`）；改期/取消继续走现有数据库事务与 `deliveryId` 代次隔离，不引入 Web→Temporal 双写。
 - **周期维护**：Temporal Schedule `tikhub-maintenance` 每 15 秒触发 `maintenanceWorkflow`（overlap `SKIP`），执行 `maintain` 与 `sweepTourAssets`。
 - **结果不明不重发**：发布 mutation activity `maximumAttempts: 1`；超时、心跳失败、worker 崩溃或取消由 workflow 的 `reconcileJobActivity` 在租约到期后调用 `failJob(LEASE_EXPIRED)`，结果不明复用 `stopAmbiguousPublication` 转 `manual_review`。

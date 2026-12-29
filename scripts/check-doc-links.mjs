@@ -145,7 +145,7 @@ function checkDocument(file, doc) {
   if (file !== "README.md" && !isAgentsFile && !indexed.has(file))
     report(file, 1, "missing from README 文档地图");
   if (
-    !["README.md", "AGENTS.md", "DESIGN.md"].includes(file) &&
+    !["README.md", "AGENTS.md", "DESIGN.md", "GLOSSARY.md"].includes(file) &&
     !isAgentsFile &&
     !categories.has(dirname(file).replaceAll("\\", "/"))
   )
