@@ -75,14 +75,15 @@ export function jsonMutation(
   return { ...jsonPost(data), method };
 }
 
+// key 是缓存键的附加项：刷新计数或会话用户 id；同一 path 下 key 变化视为新查询。
 export function workspaceQueryOptions<T extends z.ZodType>(
   path: string | null,
   schema: T,
-  revision = 0,
+  key: string | number = 0,
   method: "GET" | "POST" = "GET",
 ) {
   return {
-    queryKey: ["workspace", method, path, revision] as const,
+    queryKey: ["workspace", method, path, key] as const,
     queryFn: async ({ signal }: { signal: AbortSignal }) => {
       try {
         return await workspaceRequest(path as string, schema, {
@@ -100,23 +101,23 @@ export function prefetchWorkspaceQuery<T extends z.ZodType>(
   queryClient: QueryClient,
   path: string,
   schema: T,
-  revision = 0,
+  key: string | number = 0,
   method: "GET" | "POST" = "GET",
 ) {
   void queryClient.prefetchQuery(
-    workspaceQueryOptions(path, schema, revision, method),
+    workspaceQueryOptions(path, schema, key, method),
   );
 }
 
 export function useWorkspaceQuery<T extends z.ZodType>(
   path: string | null,
   schema: T,
-  revision = 0,
+  key: string | number = 0,
   method: "GET" | "POST" = "GET",
   onRefreshError: "clear" | "retain" = "clear",
 ) {
   const query = useQuery<z.output<T>, WorkspaceError>({
-    ...workspaceQueryOptions(path, schema, revision, method),
+    ...workspaceQueryOptions(path, schema, key, method),
     enabled: !!path,
     placeholderData:
       onRefreshError === "retain"
