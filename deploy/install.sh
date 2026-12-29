@@ -211,6 +211,53 @@ ensure_temporal_namespace() {
   ' </dev/null
 }
 
+env_has_value() {
+  awk -v key="$1" '
+    {
+      line = $0
+      sub(/^[[:space:]]+/, "", line)
+      if (index(line, key) != 1) next
+      line = substr(line, length(key) + 1)
+      if (line !~ /^[[:space:]]*=/) next
+      sub(/^[[:space:]]*=[[:space:]]*/, "", line)
+      sub(/[[:space:]]+$/, "", line)
+      if (length(line) >= 2 && substr(line, 1, 1) == substr(line, length(line), 1) &&
+          (substr(line, 1, 1) == "\"" || substr(line, 1, 1) == "\047"))
+        line = substr(line, 2, length(line) - 2)
+      present = length(line) > 0
+    }
+    END { exit present ? 0 : 1 }
+  ' "$2"
+}
+
+update_env_file() {
+  local env_file="$1" target="$2" web="$3" worker="$4" api="$5"
+  local core= cache=
+  if ! env_has_value REDIS_CORE_PASSWORD "$env_file"; then
+    core=$(openssl rand -hex 32)
+  fi
+  if ! env_has_value REDIS_CACHE_PASSWORD "$env_file"; then
+    cache=$(openssl rand -hex 32)
+  fi
+  awk -v web="$web" -v worker="$worker" -v api="$api" \
+    -v fill_core="${core:+1}" -v fill_cache="${cache:+1}" '
+    !/^(TIKHUB_(WEB|WORKER|API)_IMAGE|SETUP_TOKEN)=/ &&
+    !(fill_core && /^[[:space:]]*REDIS_CORE_PASSWORD[[:space:]]*=/) &&
+    !(fill_cache && /^[[:space:]]*REDIS_CACHE_PASSWORD[[:space:]]*=/) {print}
+    END {
+      print "TIKHUB_WEB_IMAGE=" web
+      print "TIKHUB_WORKER_IMAGE=" worker
+      print "TIKHUB_API_IMAGE=" api
+    }
+  ' "$env_file" > "$target"
+  if [[ -n "$core" ]]; then
+    printf 'REDIS_CORE_PASSWORD=%s\n' "$core" >> "$target"
+  fi
+  if [[ -n "$cache" ]]; then
+    printf 'REDIS_CACHE_PASSWORD=%s\n' "$cache" >> "$target"
+  fi
+}
+
 # Bash parses the installation body before any command can read from the script pipe.
 main() {
   repository=docker.cnb.cool/mrzhang193/tikhub
@@ -332,10 +379,7 @@ WORKER_CLEANUP_CONCURRENCY=3
 WORKER_MEDIA_CONCURRENCY=1
 ENV
   else
-    awk -v web="$web_image" -v worker="$worker_image" -v api="$api_image" '
-      !/^(TIKHUB_(WEB|WORKER|API)_IMAGE|SETUP_TOKEN)=/ {print}
-      END {print "TIKHUB_WEB_IMAGE=" web; print "TIKHUB_WORKER_IMAGE=" worker; print "TIKHUB_API_IMAGE=" api}
-    ' "$env_file" > "$stage/env"
+    update_env_file "$env_file" "$stage/env" "$web_image" "$worker_image" "$api_image"
   fi
 
   progress "正在校验部署配置，目标目录为 $install_dir"
