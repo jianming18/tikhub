@@ -4,7 +4,12 @@ import { type OverviewData, overviewSchema } from "@tikhub/shared";
 import { useEffect, useState } from "react";
 import { fetchApi } from "@/lib/api-fetch";
 import type { WorkspaceError } from "@/lib/workspace-api";
-import { nextUtcHour, retryDelay } from "./ticker-schedule";
+import {
+  currentHourPending,
+  nextUtcHour,
+  retryDelay,
+  settleDelay,
+} from "./ticker-schedule";
 
 type TickerState = {
   data: OverviewData | null;
@@ -32,8 +37,10 @@ export function useTickerData(userId: string | null): TickerState {
     let controller: AbortController | undefined;
     let attempt = 0;
     let target: number | null = null;
-    let targetKind: "hour" | "retry" = "hour";
+    let targetKind: "hour" | "retry" | "settle" = "hour";
     let running = false;
+    let settleAttempt = 0;
+    let settleHour: number | null = null;
 
     const clearTimer = () => {
       if (timer !== undefined) {
@@ -41,7 +48,7 @@ export function useTickerData(userId: string | null): TickerState {
         timer = undefined;
       }
     };
-    const schedule = (at: number, kind: "hour" | "retry") => {
+    const schedule = (at: number, kind: "hour" | "retry" | "settle") => {
       clearTimer();
       target = at;
       targetKind = kind;
@@ -83,6 +90,30 @@ export function useTickerData(userId: string | null): TickerState {
         if (result.ok) {
           attempt = 0;
           const next = nextUtcHour(Date.now());
+          const currentHour = Date.parse(
+            result.data.hours.find((hour) => hour.current)?.hour ?? "",
+          );
+          if (currentHourPending(result.data)) {
+            if (settleHour !== currentHour) {
+              settleHour = currentHour;
+              settleAttempt = 0;
+            }
+            if (settleAttempt < 3) {
+              const at = Date.now() + settleDelay(settleAttempt);
+              settleAttempt += 1;
+              setState({
+                data: result.data,
+                error: null,
+                loading: false,
+                nextAt: next,
+              });
+              schedule(at, "settle");
+              return;
+            }
+          } else {
+            settleHour = currentHour;
+            settleAttempt = 0;
+          }
           setState({
             data: result.data,
             error: null,

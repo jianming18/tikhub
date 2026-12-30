@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { HOUR_MS, nextUtcHour, retryDelay } from "./ticker-schedule";
+import {
+  HOUR_MS,
+  nextUtcHour,
+  retryDelay,
+  settleDelay,
+} from "./ticker-schedule";
 
 describe("ticker schedule", () => {
   it("aligns the next refresh to the next UTC hour", () => {
@@ -18,6 +23,12 @@ describe("ticker schedule", () => {
   it("backs off at 30s, 1m, 2m, then 5m", () => {
     expect([0, 1, 2, 3, 4].map(retryDelay)).toEqual([
       30_000, 60_000, 120_000, 300_000, 300_000,
+    ]);
+  });
+
+  it("rechecks a pending current hour at 30s, 1m, then 2m", () => {
+    expect([0, 1, 2, 3].map(settleDelay)).toEqual([
+      30_000, 60_000, 120_000, 120_000,
     ]);
   });
 });

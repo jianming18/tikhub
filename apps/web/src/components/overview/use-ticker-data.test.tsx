@@ -24,11 +24,15 @@ vi.mock("@/lib/api-fetch", () => ({
   }),
 }));
 
-function data(views: number): OverviewData {
+function data(
+  views: number,
+  options: { hourStart?: string; updatedAt?: string } = {},
+): OverviewData {
   return {
     hours: Array.from({ length: 24 }, (_, index) => ({
       hour: new Date(
-        Date.parse("2026-12-29T07:00:00.000Z") + index * 3_600_000,
+        Date.parse(options.hourStart ?? "2026-12-29T07:00:00.000Z") +
+          index * 3_600_000,
       ).toISOString(),
       current: index === 23,
       views,
@@ -44,7 +48,7 @@ function data(views: number): OverviewData {
       newViews: 10,
       change: { value: 1, percent: 10 },
       totalNewViews: 240,
-      updatedAt: "2026-12-30T06:35:00.000Z",
+      updatedAt: options.updatedAt ?? "2026-12-30T06:35:00.000Z",
     },
     platforms: {
       tiktok: {
@@ -182,6 +186,42 @@ describe("useTickerData", () => {
     expect(attr("data-views")).toBe("300");
     expect(attr("data-next")).toBe(
       String(Date.parse("2026-12-30T08:00:00.000Z")),
+    );
+  });
+
+  it("rechecks limited times when the current hour is not collected yet", async () => {
+    vi.setSystemTime(new Date("2026-12-30T07:00:00.000Z"));
+    state.data = data(100, {
+      hourStart: "2026-12-29T08:00:00.000Z",
+      updatedAt: "2026-12-30T06:35:00.000Z",
+    });
+    await render();
+    expect(state.calls).toBe(1);
+    expect(attr("data-next")).toBe(
+      String(Date.parse("2026-12-30T08:00:00.000Z")),
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30_000);
+    });
+    expect(state.calls).toBe(2);
+    state.data = data(110, {
+      hourStart: "2026-12-29T08:00:00.000Z",
+      updatedAt: "2026-12-30T07:00:05.000Z",
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+    expect(state.calls).toBe(3);
+    expect(attr("data-views")).toBe("110");
+    expect(attr("data-next")).toBe(
+      String(Date.parse("2026-12-30T08:00:00.000Z")),
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3_600_000 - 90_000);
+    });
+    expect(state.calls).toBe(4);
+    expect(attr("data-next")).toBe(
+      String(Date.parse("2026-12-30T09:00:00.000Z")),
     );
   });
 

@@ -10,6 +10,7 @@ import {
 } from "@tikhub/db";
 import { fetchVideoViews } from "@tikhub/platforms";
 import {
+  oauthPermissions,
   platformSchema,
   publishStatusSchema,
   socialAccountStatusSchema,
@@ -33,10 +34,7 @@ const publishedJoin = and(
   eq(publishRecords.platformPostId, snapshots.platformVideoId),
 );
 
-const publishedSnapshot = and(
-  isNotNull(snapshots.viewCount),
-  sql`coalesce(${snapshots.platformPublishedAt}, ${publishRecords.publishedAt}) >= now() - make_interval(days => ${viewWindowDays})`,
-);
+const effectivePublishedAt = sql<Date | null>`coalesce(${snapshots.platformPublishedAt}, ${publishRecords.publishedAt})`;
 
 function viewCount(value: bigint | string | null) {
   if (value === null) return null;
@@ -70,6 +68,7 @@ async function recentPublishedIds(
         eq(publishRecords.platform, account.platform),
         eq(publishRecords.status, publishStatusSchema.enum.published),
         isNotNull(publishRecords.platformPostId),
+        sql`${effectivePublishedAt} >= ${cutoff}`,
       ),
     )
     .orderBy(publishRecords.id, desc(snapshots.collectedAt));
@@ -102,23 +101,32 @@ async function backfillRows(
       ),
     );
   const present = new Set(existing.map((row) => row.hourStart.getTime()));
+  const earliestExisting = Math.min(
+    ...existing.map((row) => row.hourStart.getTime()),
+  );
   const buckets: Date[] = [];
   for (let index = 0; index < backfillHours; index++) {
     const hour = new Date(windowStart.getTime() + index * hourMs);
-    if (!present.has(hour.getTime())) buckets.push(hour);
+    if (!present.has(hour.getTime()) && hour.getTime() < earliestExisting)
+      buckets.push(hour);
   }
   if (!buckets.length) return [];
 
+  const earliestCutoff = new Date(
+    buckets[0].getTime() - viewWindowDays * dayMs,
+  );
   const base = and(
     eq(snapshots.userId, account.userId),
     eq(snapshots.socialAccountId, account.id),
-    publishedSnapshot,
+    isNotNull(snapshots.viewCount),
+    sql`${effectivePublishedAt} >= ${earliestCutoff}`,
   );
   const before = await db
     .selectDistinctOn([snapshots.platformVideoId], {
       videoId: snapshots.platformVideoId,
       views: snapshots.viewCount,
       collectedAt: snapshots.collectedAt,
+      publishedAt: effectivePublishedAt,
     })
     .from(snapshots)
     .innerJoin(publishRecords, publishedJoin)
@@ -129,6 +137,7 @@ async function backfillRows(
       videoId: snapshots.platformVideoId,
       views: snapshots.viewCount,
       collectedAt: snapshots.collectedAt,
+      publishedAt: effectivePublishedAt,
     })
     .from(snapshots)
     .innerJoin(publishRecords, publishedJoin)
@@ -141,17 +150,26 @@ async function backfillRows(
     )
     .orderBy(asc(snapshots.collectedAt));
 
-  const latest = new Map<string, { views: bigint; collectedAt: Date }>();
+  const latest = new Map<
+    string,
+    { views: bigint; collectedAt: Date; publishedAt: Date | null }
+  >();
   const apply = (row: {
     videoId: string;
     views: bigint | string | null;
     collectedAt: Date;
+    publishedAt: Date | string | null;
   }) => {
     const views = viewCount(row.views);
     if (views === null) return;
+    const publishedAt = row.publishedAt ? new Date(row.publishedAt) : null;
     const current = latest.get(row.videoId);
     if (!current || current.collectedAt <= row.collectedAt)
-      latest.set(row.videoId, { views, collectedAt: row.collectedAt });
+      latest.set(row.videoId, {
+        views,
+        collectedAt: row.collectedAt,
+        publishedAt,
+      });
   };
   for (const row of before) apply(row);
   let cursor = 0;
@@ -164,13 +182,17 @@ async function backfillRows(
       apply(row);
       cursor++;
     }
-    if (!latest.size) continue;
+    const cutoff = new Date(hour.getTime() - viewWindowDays * dayMs);
     let total = 0n;
     let updatedAt = new Date(0);
+    let included = 0;
     for (const entry of latest.values()) {
+      if (!entry.publishedAt || entry.publishedAt < cutoff) continue;
       total += entry.views;
+      included++;
       if (entry.collectedAt > updatedAt) updatedAt = entry.collectedAt;
     }
+    if (!included) continue;
     rows.push({
       socialAccountId: account.id,
       hourStart: hour,
@@ -200,13 +222,14 @@ async function sumRecentViews(
       batch,
       signal,
     );
-    for (const value of views.values()) {
-      if (value === null) continue;
+    for (const id of batch) {
+      const value = views.get(id);
+      if (value === null || value === undefined) continue;
       total += value;
       available++;
     }
   }
-  return available ? total : null;
+  return available === ids.length ? total : null;
 }
 
 export async function refreshHourlyViews(
@@ -250,7 +273,17 @@ export async function refreshHourlyViews(
       job,
       account,
       master,
-      async (token, _snapshot, _scopes) => {
+      async (token, snapshot, scopes) => {
+        const requiredScope =
+          account.platform === platformSchema.enum.tiktok
+            ? oauthPermissions.tiktok.videos
+            : oauthPermissions.youtube.channel;
+        if (!scopes?.includes(requiredScope)) {
+          await withLease(db, job, async (tx) => {
+            await settle(tx, job, jobState.cancelled);
+          });
+          return;
+        }
         signal.throwIfAborted();
         const fetchedAt = new Date();
         const ids = await recentPublishedIds(
@@ -258,33 +291,49 @@ export async function refreshHourlyViews(
           account,
           new Date(fetchedAt.getTime() - viewWindowDays * dayMs),
         );
-        const views = ids.length
-          ? await sumRecentViews(token, account, ids, signal)
-          : null;
         const now = new Date();
         const backfill = await backfillRows(db, account, now);
-        const current =
-          views === null
-            ? null
-            : {
-                socialAccountId: account.id,
-                hourStart: utcHourStart(now),
-                views,
-                collectedAt: now,
-              };
+        let current: typeof socialAccountViewsHourly.$inferInsert | null = null;
+        if (!ids.length) {
+          const [history] = await db
+            .select({ hourStart: socialAccountViewsHourly.hourStart })
+            .from(socialAccountViewsHourly)
+            .where(eq(socialAccountViewsHourly.socialAccountId, account.id))
+            .limit(1);
+          if (history || backfill.length) {
+            current = {
+              socialAccountId: account.id,
+              hourStart: utcHourStart(now),
+              views: 0n,
+              collectedAt: now,
+            };
+          }
+        } else {
+          const views = await sumRecentViews(token, account, ids, signal);
+          if (views !== null) {
+            current = {
+              socialAccountId: account.id,
+              hourStart: utcHourStart(now),
+              views,
+              collectedAt: now,
+            };
+          }
+        }
         await withLease(db, job, async (tx) => {
           const [latest] = await tx
             .select({
               status: socialAccounts.status,
               paused: socialAccounts.paused,
+              grantedScopes: socialAccounts.grantedScopes,
             })
             .from(socialAccounts)
-            .where(eq(socialAccounts.id, account.id))
+            .where(and(eq(socialAccounts.id, account.id), snapshot))
             .for("share");
           if (
             !latest ||
             latest.paused ||
-            latest.status !== socialAccountStatusSchema.enum.active
+            latest.status !== socialAccountStatusSchema.enum.active ||
+            !latest.grantedScopes?.includes(requiredScope)
           ) {
             await settle(tx, job, jobState.cancelled);
             return;

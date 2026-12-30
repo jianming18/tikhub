@@ -54,8 +54,8 @@ afterEach(async () => {
 
 const values: TickerValues = { views: 1000, tiktok: null, youtube: 500 };
 
-async function render() {
-  await act(async () => root.render(<Probe values={values} />));
+async function render(current: TickerValues = values) {
+  await act(async () => root.render(<Probe values={current} />));
 }
 
 function value(key: string) {
@@ -84,6 +84,16 @@ describe("useVirtualTicker", () => {
     expect(value("tiktok")).toBe("null");
     await act(async () => vi.advanceTimersByTime(800));
     expect(value("views")).toBe("1000");
+    expect(flash("views")).toBe("");
+  });
+
+  it("keeps zero and small values stable when no whole-unit offset fits within 0.5%", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    await render({ views: 0, tiktok: 1, youtube: 150 });
+    await act(async () => vi.advanceTimersByTime(10_000));
+    expect(value("views")).toBe("0");
+    expect(value("tiktok")).toBe("1");
+    expect(value("youtube")).toBe("150");
     expect(flash("views")).toBe("");
   });
 

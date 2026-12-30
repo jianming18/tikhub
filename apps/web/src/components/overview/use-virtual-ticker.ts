@@ -41,7 +41,11 @@ export function useVirtualTicker(values: TickerValues) {
       if (available.length) {
         const key = available[Math.floor(Math.random() * available.length)];
         const real = values[key] as number;
-        const max = Math.max(1, Math.floor(Math.abs(real) * 0.005));
+        const max = Math.floor(Math.abs(real) * 0.005);
+        if (max < 1) {
+          schedule();
+          return;
+        }
         const raw = Math.max(
           1,
           Math.round(Math.abs(real) * (0.002 + Math.random() * 0.003)),
