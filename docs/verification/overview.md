@@ -128,4 +128,4 @@ pnpm --filter @tikhub/api typecheck
 ## 15. 总览涨跌大屏验收记录
 
 - **范围**：分析 7 接口迁 `/api/analytics/*` 与 `/analytics`；`/overview` 只保留 24 小时涨跌大屏；新增 `social_account_views_hourly`（迁移 0057）与 `refresh_hourly_views`；图表 `lightweight-charts@5.4.0`（ADR 0015）。
-- **验证**：API 集成 19、Worker 集成 35、前端 overview 20 用例与全量 140 文件/636 用例通过（含审查修复）；typecheck、lint、knip、docs:check、API/Web 构建通过；1920×1080 浏览器实测骨架/数据/图表/浮层/「进行中」标记/虚拟跳动/减弱动效/失败骨架与 `/analytics` 通过，0 控制台错误，证据 `~/.capy/work/overview-evidence/`。全量集成 26 文件按环境跳过。
+- **验证**：API 集成 19、Worker 集成 37、前端 overview 20 用例与全量 140 文件/636 用例通过（含审查修复）；typecheck、lint、knip、docs:check、API/Web 构建通过；1920×1080 浏览器实测骨架/数据/图表/浮层/「进行中」标记/虚拟跳动/减弱动效/失败骨架与 `/analytics` 通过，0 控制台错误，证据 `~/.capy/work/overview-evidence/`。全量集成 26 文件按环境跳过。

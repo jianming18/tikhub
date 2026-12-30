@@ -101,15 +101,14 @@ async function backfillRows(
   const earliestExisting = earliest
     ? earliest.hourStart.getTime()
     : Number.POSITIVE_INFINITY;
-  const buckets: Date[] = [];
-  for (let index = 0; index < backfillHours; index++) {
+  const buckets: { hour: Date; beforeFirst: boolean }[] = [];
+  for (let index = 0; index < backfillHours - 1; index++) {
     const hour = new Date(windowStart.getTime() + index * hourMs);
-    if (hour.getTime() < earliestExisting) buckets.push(hour);
+    buckets.push({ hour, beforeFirst: hour.getTime() < earliestExisting });
   }
-  if (!buckets.length) return [];
 
   const earliestCutoff = new Date(
-    buckets[0].getTime() - viewWindowDays * dayMs,
+    buckets[0].hour.getTime() - viewWindowDays * dayMs,
   );
   const base = and(
     eq(snapshots.userId, account.userId),
@@ -170,7 +169,8 @@ async function backfillRows(
   for (const row of before) apply(row);
   let cursor = 0;
   const rows: (typeof socialAccountViewsHourly.$inferInsert)[] = [];
-  for (const hour of buckets) {
+  for (const bucket of buckets) {
+    const hour = bucket.hour;
     const hourEnd = new Date(hour.getTime() + hourMs);
     while (cursor < during.length) {
       const row = during[cursor];
@@ -192,6 +192,7 @@ async function backfillRows(
       included++;
       if (entry.collectedAt > updatedAt) updatedAt = entry.collectedAt;
     }
+    if (!bucket.beforeFirst && included > 0) continue;
     rows.push({
       socialAccountId: account.id,
       hourStart: hour,

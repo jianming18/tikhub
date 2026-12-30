@@ -526,11 +526,17 @@ export function hourlyViewsTests(
     const currentHour = utcHourStart(now);
     const windowStart = new Date(currentHour.getTime() - 23 * hourMs);
     const earlier = new Date(currentHour.getTime() - 24 * hourMs);
-    const old = new Date(now.getTime() - 20 * 86_400_000);
+    const publishedAt = new Date(earlier.getTime() - 2 * hourMs);
+    const snapshotAt = new Date(earlier.getTime() - hourMs);
     await db
       .insert(publishRecords)
       .values(
-        published(accountId, "cross-window-post", "cross-window-video", old),
+        published(
+          accountId,
+          "cross-window-post",
+          "cross-window-video",
+          publishedAt,
+        ),
       );
     await db.insert(socialAccountViewsHourly).values({
       socialAccountId: accountId,
@@ -544,8 +550,8 @@ export function hourlyViewsTests(
       socialAccountId: accountId,
       platformVideoId: "cross-window-video",
       publishRecordId: id("cross-window-post"),
-      metricDate: utcDay(new Date(windowStart.getTime() - hourMs)),
-      collectedAt: new Date(windowStart.getTime() - hourMs),
+      metricDate: utcDay(snapshotAt),
+      collectedAt: snapshotAt,
       viewCount: 150n,
       dataStatus: "available",
       metricStates: {
@@ -553,7 +559,79 @@ export function hourlyViewsTests(
         likes: "platform_unavailable",
         comments: "platform_unavailable",
       },
-      platformPublishedAt: old,
+      platformPublishedAt: publishedAt,
+    });
+    const get = vi.fn(async (_input: URL | string, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as {
+        filters: { video_ids: string[] };
+      };
+      return Response.json({
+        error: { code: "ok" },
+        data: {
+          videos: body.filters.video_ids.map((videoId) => ({
+            id: videoId,
+            view_count: 150,
+          })),
+        },
+      });
+    });
+    vi.stubGlobal("fetch", get);
+    try {
+      const settled = await runJob(accountId);
+      expect(settled.status).toBe(jobState.succeeded);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    const rows = await db
+      .select()
+      .from(socialAccountViewsHourly)
+      .where(eq(socialAccountViewsHourly.socialAccountId, accountId));
+    const byHour = new Map(
+      rows.map((row) => [row.hourStart.getTime(), row.views]),
+    );
+    expect(byHour.get(earlier.getTime())).toBe(999n);
+    expect(byHour.get(windowStart.getTime())).toBeUndefined();
+    expect(byHour.get(currentHour.getTime())).toBe(150n);
+  });
+
+  it("writes zero at the first expired hour even after a measured snapshot", async () => {
+    const accountId = await seedAccount(
+      "hourly-expiry-measured",
+      platform.tiktok,
+    );
+    const now = new Date();
+    const currentHour = utcHourStart(now);
+    const measured = new Date(currentHour.getTime() - 12 * hourMs);
+    const publishedAt = new Date(
+      measured.getTime() - 15 * 86_400_000 + 30 * 60_000,
+    );
+    await db
+      .insert(publishRecords)
+      .values(
+        published(accountId, "measured-post", "measured-video", publishedAt),
+      );
+    await db.insert(socialAccountViewsHourly).values({
+      socialAccountId: accountId,
+      hourStart: measured,
+      views: 100n,
+      collectedAt: new Date(measured.getTime() + 10 * 60_000),
+    });
+    await db.insert(videoPerformanceSnapshots).values({
+      userId: id("user"),
+      platform: platform.tiktok,
+      socialAccountId: accountId,
+      platformVideoId: "measured-video",
+      publishRecordId: id("measured-post"),
+      metricDate: utcDay(new Date(measured.getTime() + 5 * 60_000)),
+      collectedAt: new Date(measured.getTime() + 5 * 60_000),
+      viewCount: 100n,
+      dataStatus: "available",
+      metricStates: {
+        views: "available",
+        likes: "platform_unavailable",
+        comments: "platform_unavailable",
+      },
+      platformPublishedAt: publishedAt,
     });
     const get = vi.fn(async () =>
       Response.json({ error: { code: "ok" }, data: { videos: [] } }),
@@ -573,9 +651,65 @@ export function hourlyViewsTests(
     const byHour = new Map(
       rows.map((row) => [row.hourStart.getTime(), row.views]),
     );
-    expect(byHour.get(earlier.getTime())).toBe(999n);
-    expect(byHour.get(windowStart.getTime())).toBeUndefined();
+    expect(byHour.get(measured.getTime())).toBe(100n);
+    expect(byHour.get(new Date(measured.getTime() + hourMs).getTime())).toBe(
+      0n,
+    );
     expect(byHour.get(currentHour.getTime())).toBe(0n);
+  });
+
+  it("ignores platform-unavailable records during historical backfill", async () => {
+    const accountId = await seedAccount(
+      "hourly-unavailable-backfill",
+      platform.tiktok,
+    );
+    const now = new Date();
+    const currentHour = utcHourStart(now);
+    const snapshotAt = new Date(currentHour.getTime() - 3 * hourMs);
+    const publishedAt = new Date(now.getTime() - 2 * 86_400_000);
+    await db.insert(publishRecords).values({
+      ...published(
+        accountId,
+        "unavailable-backfill-post",
+        "unavailable-backfill-video",
+        publishedAt,
+      ),
+      platformUnavailable: true,
+    });
+    await db.insert(videoPerformanceSnapshots).values({
+      userId: id("user"),
+      platform: platform.tiktok,
+      socialAccountId: accountId,
+      platformVideoId: "unavailable-backfill-video",
+      publishRecordId: id("unavailable-backfill-post"),
+      metricDate: utcDay(snapshotAt),
+      collectedAt: snapshotAt,
+      viewCount: 500n,
+      dataStatus: "available",
+      metricStates: {
+        views: "available",
+        likes: "platform_unavailable",
+        comments: "platform_unavailable",
+      },
+      platformPublishedAt: publishedAt,
+    });
+    const get = vi.fn(async () =>
+      Response.json({ error: { code: "ok" }, data: { videos: [] } }),
+    );
+    vi.stubGlobal("fetch", get);
+    try {
+      const settled = await runJob(accountId);
+      expect(settled.status).toBe(jobState.succeeded);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(get).not.toHaveBeenCalled();
+    expect(
+      await db
+        .select()
+        .from(socialAccountViewsHourly)
+        .where(eq(socialAccountViewsHourly.socialAccountId, accountId)),
+    ).toEqual([]);
   });
 
   it("enqueues one hourly job per active unpaused account and prunes rows older than 15 days", async () => {

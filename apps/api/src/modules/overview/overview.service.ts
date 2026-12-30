@@ -70,20 +70,18 @@ export class OverviewService {
         .where(and(scope, lt(hourly.hourStart, rangeStart)))
         .orderBy(hourly.socialAccountId, desc(hourly.hourStart)),
       db
-        .select({ socialAccountId: hourly.socialAccountId })
+        .select({ id: socialAccounts.id })
         .from(socialAccounts)
         .innerJoin(users, eq(users.id, socialAccounts.userId))
-        .leftJoin(
-          hourly,
-          and(
-            eq(hourly.socialAccountId, socialAccounts.id),
-            eq(hourly.hourStart, currentHour),
-          ),
-        )
         .where(accountScope),
     ]);
+    const collectedNow = new Set(
+      recent
+        .filter((row) => row.hourStart.getTime() === currentHour.getTime())
+        .map((row) => row.socialAccountId),
+    );
     const currentHourPending = expected.some(
-      (row) => row.socialAccountId === null,
+      (row) => !collectedNow.has(row.id),
     );
     return aggregateTicker(
       [...recent, ...earlier] as TickerSnapshot[],
