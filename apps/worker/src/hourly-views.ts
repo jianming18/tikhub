@@ -116,6 +116,41 @@ async function backfillRows(
     isNotNull(snapshots.viewCount),
     sql`${effectivePublishedAt} >= ${earliestCutoff}`,
   );
+  const workRows = await db
+    .selectDistinctOn([publishRecords.id], {
+      videoId: publishRecords.platformPostId,
+      publishedAt: publishRecords.publishedAt,
+      snapshotPublishedAt: snapshots.platformPublishedAt,
+    })
+    .from(publishRecords)
+    .leftJoin(
+      snapshots,
+      and(
+        eq(snapshots.publishRecordId, publishRecords.id),
+        eq(snapshots.userId, publishRecords.userId),
+        eq(snapshots.socialAccountId, publishRecords.socialAccountId),
+      ),
+    )
+    .where(
+      and(
+        eq(publishRecords.userId, account.userId),
+        eq(publishRecords.socialAccountId, account.id),
+        eq(publishRecords.platform, account.platform),
+        eq(publishRecords.status, publishStatusSchema.enum.published),
+        eq(publishRecords.platformUnavailable, false),
+        isNotNull(publishRecords.platformPostId),
+        sql`coalesce(${snapshots.platformPublishedAt}, ${publishRecords.publishedAt}) >= ${earliestCutoff}`,
+      ),
+    )
+    .orderBy(publishRecords.id, desc(snapshots.collectedAt));
+  const publishedWorks = workRows
+    .map((row) => ({
+      videoId: row.videoId,
+      publishedAt: row.snapshotPublishedAt ?? row.publishedAt,
+    }))
+    .filter((row): row is { videoId: string; publishedAt: Date } =>
+      Boolean(row.videoId && row.publishedAt),
+    );
   const before = await db
     .selectDistinctOn([snapshots.platformVideoId], {
       videoId: snapshots.platformVideoId,
@@ -178,8 +213,10 @@ async function backfillRows(
       apply(row);
       cursor++;
     }
-    if (!latest.size) continue;
     const cutoff = new Date(hour.getTime() - viewWindowDays * dayMs);
+    const eligibleWorks = publishedWorks.filter(
+      (work) => work.publishedAt >= cutoff && work.publishedAt < hourEnd,
+    );
     let total = 0n;
     let updatedAt = new Date(0);
     let latestCollectedAt = new Date(0);
@@ -192,12 +229,24 @@ async function backfillRows(
       included++;
       if (entry.collectedAt > updatedAt) updatedAt = entry.collectedAt;
     }
-    if (!bucket.beforeFirst && included > 0) continue;
+    if (bucket.beforeFirst) {
+      if (!latest.size) continue;
+      if (included === 0 && eligibleWorks.length > 0) continue;
+      rows.push({
+        socialAccountId: account.id,
+        hourStart: hour,
+        views: included ? total : 0n,
+        collectedAt: included ? updatedAt : latestCollectedAt,
+      });
+      continue;
+    }
+    if (included > 0 || eligibleWorks.length > 0) continue;
     rows.push({
       socialAccountId: account.id,
       hourStart: hour,
-      views: included ? total : 0n,
-      collectedAt: included ? updatedAt : latestCollectedAt,
+      views: 0n,
+      collectedAt:
+        latestCollectedAt.getTime() > 0 ? latestCollectedAt : hourEnd,
     });
   }
   return rows;

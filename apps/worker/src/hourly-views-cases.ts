@@ -401,6 +401,27 @@ export function hourlyViewsTests(
         platform: platform.youtube,
       },
     ]);
+    const currentHour = utcHourStart();
+    const snapshotAt = new Date(currentHour.getTime() - 2 * hourMs);
+    await db.insert(videoPerformanceSnapshots).values(
+      ["partial-a", "partial-b"].map((key) => ({
+        userId: id("user"),
+        platform: platform.youtube,
+        socialAccountId: accountId,
+        platformVideoId: `${key.replace("partial-", "partial-video-")}`,
+        publishRecordId: id(key),
+        metricDate: utcDay(snapshotAt),
+        collectedAt: snapshotAt,
+        viewCount: 10n,
+        dataStatus: "available",
+        metricStates: {
+          views: "available",
+          likes: "platform_unavailable",
+          comments: "platform_unavailable",
+        },
+        platformPublishedAt: recent,
+      })),
+    );
     const get = vi.fn(async (input: URL | string) => {
       const url = new URL(String(input));
       const requested = url.searchParams
@@ -421,12 +442,150 @@ export function hourlyViewsTests(
     } finally {
       vi.unstubAllGlobals();
     }
+    const rows = await db
+      .select()
+      .from(socialAccountViewsHourly)
+      .where(eq(socialAccountViewsHourly.socialAccountId, accountId));
+    const byHour = new Map(
+      rows.map((row) => [row.hourStart.getTime(), row.views]),
+    );
+    expect(byHour.get(snapshotAt.getTime())).toBe(20n);
+    expect(byHour.get(currentHour.getTime())).toBeUndefined();
+  });
+
+  it("does not zero gap hours when another eligible work has no snapshot", async () => {
+    const accountId = await seedAccount(
+      "hourly-gap-unmeasured",
+      platform.tiktok,
+    );
+    const currentHour = utcHourStart();
+    const measured = new Date(currentHour.getTime() - 12 * hourMs);
+    const expiredPublishedAt = new Date(
+      measured.getTime() - 15 * 86_400_000 + 30 * 60_000,
+    );
+    const livePublishedAt = new Date(measured.getTime() - 24 * hourMs);
+    await db
+      .insert(publishRecords)
+      .values([
+        published(accountId, "gap-a", "gap-a-video", expiredPublishedAt),
+        published(accountId, "gap-b", "gap-b-video", livePublishedAt),
+      ]);
+    await db.insert(socialAccountViewsHourly).values({
+      socialAccountId: accountId,
+      hourStart: measured,
+      views: 150n,
+      collectedAt: new Date(measured.getTime() + 10 * 60_000),
+    });
+    await db.insert(videoPerformanceSnapshots).values({
+      userId: id("user"),
+      platform: platform.tiktok,
+      socialAccountId: accountId,
+      platformVideoId: "gap-a-video",
+      publishRecordId: id("gap-a"),
+      metricDate: utcDay(new Date(measured.getTime() + 5 * 60_000)),
+      collectedAt: new Date(measured.getTime() + 5 * 60_000),
+      viewCount: 100n,
+      dataStatus: "available",
+      metricStates: {
+        views: "available",
+        likes: "platform_unavailable",
+        comments: "platform_unavailable",
+      },
+      platformPublishedAt: expiredPublishedAt,
+    });
+    const requested: string[][] = [];
+    const get = vi.fn(async (_input: URL | string, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as {
+        filters: { video_ids: string[] };
+      };
+      requested.push(body.filters.video_ids);
+      return Response.json({
+        error: { code: "ok" },
+        data: {
+          videos: body.filters.video_ids.map((videoId) => ({
+            id: videoId,
+            view_count: 50,
+          })),
+        },
+      });
+    });
+    vi.stubGlobal("fetch", get);
+    try {
+      const settled = await runJob(accountId);
+      expect(settled.status).toBe(jobState.succeeded);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(requested).toEqual([["gap-b-video"]]);
+    const rows = await db
+      .select()
+      .from(socialAccountViewsHourly)
+      .where(eq(socialAccountViewsHourly.socialAccountId, accountId));
+    const byHour = new Map(
+      rows.map((row) => [row.hourStart.getTime(), row.views]),
+    );
+    expect(byHour.get(measured.getTime())).toBe(150n);
     expect(
-      await db
-        .select()
-        .from(socialAccountViewsHourly)
-        .where(eq(socialAccountViewsHourly.socialAccountId, accountId)),
-    ).toEqual([]);
+      byHour.get(new Date(measured.getTime() + hourMs).getTime()),
+    ).toBeUndefined();
+    expect(
+      byHour.get(new Date(currentHour.getTime() - hourMs).getTime()),
+    ).toBeUndefined();
+    expect(byHour.get(currentHour.getTime())).toBe(50n);
+  });
+
+  it("zero-fills expired hours from publish records even without snapshots", async () => {
+    const accountId = await seedAccount(
+      "hourly-expiry-no-snapshot",
+      platform.tiktok,
+    );
+    const currentHour = utcHourStart();
+    const measured = new Date(currentHour.getTime() - 12 * hourMs);
+    const publishedAt = new Date(
+      measured.getTime() - 15 * 86_400_000 + 30 * 60_000,
+    );
+    await db
+      .insert(publishRecords)
+      .values(
+        published(
+          accountId,
+          "no-snapshot-post",
+          "no-snapshot-video",
+          publishedAt,
+        ),
+      );
+    await db.insert(socialAccountViewsHourly).values({
+      socialAccountId: accountId,
+      hourStart: measured,
+      views: 100n,
+      collectedAt: new Date(measured.getTime() + 10 * 60_000),
+    });
+    const get = vi.fn(async () =>
+      Response.json({ error: { code: "ok" }, data: { videos: [] } }),
+    );
+    vi.stubGlobal("fetch", get);
+    try {
+      const settled = await runJob(accountId);
+      expect(settled.status).toBe(jobState.succeeded);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(get).not.toHaveBeenCalled();
+    const rows = await db
+      .select()
+      .from(socialAccountViewsHourly)
+      .where(eq(socialAccountViewsHourly.socialAccountId, accountId));
+    const byHour = new Map(
+      rows.map((row) => [row.hourStart.getTime(), row.views]),
+    );
+    expect(byHour.get(measured.getTime())).toBe(100n);
+    expect(byHour.get(new Date(measured.getTime() + hourMs).getTime())).toBe(
+      0n,
+    );
+    expect(byHour.get(new Date(currentHour.getTime() - hourMs).getTime())).toBe(
+      0n,
+    );
+    expect(byHour.get(currentHour.getTime())).toBe(0n);
   });
 
   it("cancels instead of restoring hourly rows when credentials change during collection", async () => {
