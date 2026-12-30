@@ -388,6 +388,140 @@ export function hourlyViewsTests(
     expect(byHour.get(currentHour.getTime())).toBe(0n);
   });
 
+  it("skips a zero first-run backfill total when an eligible work has no snapshot", async () => {
+    const accountId = await seedAccount(
+      "hourly-zero-unmeasured",
+      platform.tiktok,
+    );
+    const currentHour = utcHourStart();
+    const recent = new Date(Date.now() - 2 * 86_400_000);
+    await db
+      .insert(publishRecords)
+      .values([
+        published(accountId, "zero-a", "zero-a-video", recent),
+        published(accountId, "zero-b", "zero-b-video", recent),
+      ]);
+    const snapshotAt = new Date(currentHour.getTime() - 2 * hourMs);
+    await db.insert(videoPerformanceSnapshots).values({
+      userId: id("user"),
+      platform: platform.tiktok,
+      socialAccountId: accountId,
+      platformVideoId: "zero-a-video",
+      publishRecordId: id("zero-a"),
+      metricDate: utcDay(snapshotAt),
+      collectedAt: snapshotAt,
+      viewCount: 0n,
+      dataStatus: "available",
+      metricStates: {
+        views: "available",
+        likes: "platform_unavailable",
+        comments: "platform_unavailable",
+      },
+      platformPublishedAt: recent,
+    });
+    const get = vi.fn(async (_input: URL | string, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as {
+        filters: { video_ids: string[] };
+      };
+      return Response.json({
+        error: { code: "ok" },
+        data: {
+          videos: body.filters.video_ids.map((videoId) => ({
+            id: videoId,
+            view_count: 0,
+          })),
+        },
+      });
+    });
+    vi.stubGlobal("fetch", get);
+    try {
+      const settled = await runJob(accountId);
+      expect(settled.status).toBe(jobState.succeeded);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    const rows = await db
+      .select()
+      .from(socialAccountViewsHourly)
+      .where(eq(socialAccountViewsHourly.socialAccountId, accountId));
+    const byHour = new Map(
+      rows.map((row) => [row.hourStart.getTime(), row.views]),
+    );
+    expect(byHour.get(snapshotAt.getTime())).toBeUndefined();
+    expect(
+      byHour.get(new Date(snapshotAt.getTime() + hourMs).getTime()),
+    ).toBeUndefined();
+    expect(byHour.get(currentHour.getTime())).toBe(0n);
+  });
+
+  it("writes zero first-run backfill when every eligible work is measured at zero", async () => {
+    const accountId = await seedAccount(
+      "hourly-zero-measured",
+      platform.tiktok,
+    );
+    const currentHour = utcHourStart();
+    const recent = new Date(Date.now() - 2 * 86_400_000);
+    await db
+      .insert(publishRecords)
+      .values([
+        published(accountId, "zero-all-a", "zero-all-a-video", recent),
+        published(accountId, "zero-all-b", "zero-all-b-video", recent),
+      ]);
+    const snapshotAt = new Date(currentHour.getTime() - 2 * hourMs);
+    await db.insert(videoPerformanceSnapshots).values(
+      ["zero-all-a", "zero-all-b"].map((key) => ({
+        userId: id("user"),
+        platform: platform.tiktok,
+        socialAccountId: accountId,
+        platformVideoId: `${key}-video`,
+        publishRecordId: id(key),
+        metricDate: utcDay(snapshotAt),
+        collectedAt: snapshotAt,
+        viewCount: 0n,
+        dataStatus: "available",
+        metricStates: {
+          views: "available",
+          likes: "platform_unavailable",
+          comments: "platform_unavailable",
+        },
+        platformPublishedAt: recent,
+      })),
+    );
+    const get = vi.fn(async (_input: URL | string, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as {
+        filters: { video_ids: string[] };
+      };
+      return Response.json({
+        error: { code: "ok" },
+        data: {
+          videos: body.filters.video_ids.map((videoId) => ({
+            id: videoId,
+            view_count: 0,
+          })),
+        },
+      });
+    });
+    vi.stubGlobal("fetch", get);
+    try {
+      const settled = await runJob(accountId);
+      expect(settled.status).toBe(jobState.succeeded);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    const rows = await db
+      .select()
+      .from(socialAccountViewsHourly)
+      .where(eq(socialAccountViewsHourly.socialAccountId, accountId));
+    const byHour = new Map(
+      rows.map((row) => [row.hourStart.getTime(), row.views]),
+    );
+    expect(byHour.get(snapshotAt.getTime())).toBe(0n);
+    expect(byHour.get(new Date(snapshotAt.getTime() + hourMs).getTime())).toBe(
+      0n,
+    );
+    expect(byHour.get(currentHour.getTime())).toBe(0n);
+  });
+
   it("skips the current snapshot when the platform response omits requested videos", async () => {
     const accountId = await seedAccount("hourly-partial", platform.youtube);
     const recent = new Date(Date.now() - 86_400_000);

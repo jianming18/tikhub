@@ -231,7 +231,10 @@ async function backfillRows(
     }
     if (bucket.beforeFirst) {
       if (!latest.size) continue;
-      if (included === 0 && eligibleWorks.length > 0) continue;
+      const missingEligible = eligibleWorks.some(
+        (work) => !latest.has(work.videoId),
+      );
+      if (total === 0n && missingEligible) continue;
       rows.push({
         socialAccountId: account.id,
         hourStart: hour,
