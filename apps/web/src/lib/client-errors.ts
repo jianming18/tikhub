@@ -18,7 +18,8 @@ let flushing = false;
 export function resolveClientErrorPage(pathname?: string): ClientErrorPage {
   const path =
     pathname ?? (typeof window !== "undefined" ? window.location.pathname : "");
-  if (path.startsWith("/overview")) return "overview";
+  if (path.startsWith("/overview") || path.startsWith("/analytics"))
+    return "overview";
   if (path.startsWith("/accounts")) return "accounts";
   if (path.startsWith("/publish/calendar")) return "calendar";
   if (path.startsWith("/publish")) return "publish";

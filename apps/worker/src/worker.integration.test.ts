@@ -41,6 +41,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { accountHistoryTests } from "./account-history-cases.js";
 import { syncAccount } from "./accounts.js";
+import { hourlyViewsTests } from "./hourly-views-cases.js";
 import { inspectMedia } from "./inspect-media.js";
 import { failJob, recoverLeases } from "./job-registry.js";
 import { maintain, pruneAdminLogs, readScheduler } from "./maintenance.js";
@@ -626,6 +627,7 @@ describe.runIf(Boolean(databaseUrl))("Worker with PostgreSQL and S3", () => {
   publicationCompletionCases(db, id, master);
   publishBudgetCases(db, id, master);
   accountHistoryTests(db, id, master, env);
+  hourlyViewsTests(db, id, master, env);
   it("retries only the pinned thumbnail and keeps the accepted video on final refusal", async () => {
     const userId = id("user"),
       accountId = id("cover-channel"),

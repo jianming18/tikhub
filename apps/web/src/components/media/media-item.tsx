@@ -14,7 +14,7 @@ import { CheckField } from "@/components/shadcn/workspace-fields";
 import { cn } from "@/lib/cn";
 import { useDisplayDates } from "@/lib/display-preferences";
 import { formatBytes } from "@/lib/overview-format";
-import { PlatformMark } from "../overview/platform-mark";
+import { PlatformMark } from "../analytics/platform-mark";
 import { formatDuration } from "./media-duration";
 import { aspectRatio, MediaStatusIcon } from "./media-specs";
 import { cachedThumbnail, loadThumbnailUrl } from "./thumbnail-loader";

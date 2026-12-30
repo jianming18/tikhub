@@ -135,3 +135,49 @@
     animation-iteration-count: 1;
   }
 }
+
+@keyframes ticker-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+@keyframes ticker-flash-up {
+  0% {
+    color: var(--color-positive);
+  }
+  100% {
+    color: inherit;
+  }
+}
+@keyframes ticker-flash-down {
+  0% {
+    color: var(--color-negative);
+  }
+  100% {
+    color: inherit;
+  }
+}
+.ticker-marquee-track {
+  animation: ticker-marquee 48s linear infinite;
+}
+.ticker-marquee:hover .ticker-marquee-track {
+  animation-play-state: paused;
+}
+.ticker-flash-up {
+  animation: ticker-flash-up 800ms ease;
+}
+.ticker-flash-down {
+  animation: ticker-flash-down 800ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ticker-marquee-track {
+    animation: none;
+  }
+  .ticker-flash-up,
+  .ticker-flash-down {
+    animation: none;
+  }
+}

@@ -4,6 +4,7 @@ import { getTranslations } from "next-intl/server";
 export async function workspaceMetadata(
   page:
     | "overview"
+    | "analytics"
     | "publish"
     | "calendar"
     | "media"

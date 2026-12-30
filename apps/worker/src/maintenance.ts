@@ -3,8 +3,10 @@ import {
   adminAuditLogs,
   authorizationCheckRetrySql,
   type Db,
+  deleteHourlyViewsBefore,
   enqueue,
   expireYoutubeRevocations,
+  hourlyViewsKey,
   jobState,
   jobs,
   jobType,
@@ -28,6 +30,7 @@ import {
   socialAccountStatusSchema,
   storagePolicySchema,
   userStatusSchema,
+  utcHour,
 } from "@tikhub/shared";
 import { and, eq, inArray, or, sql } from "drizzle-orm";
 import { recoverLeases } from "./job-registry.js";
@@ -136,6 +139,8 @@ export async function maintain(db: Db, settings: Settings) {
       });
   });
   await queueAuthorizationChecks(db, settings.activeWindowDays);
+  await queueHourlyViews(db);
+  await deleteHourlyViewsBefore(db, new Date(Date.now() - 15 * 86_400_000));
   return pruneAdminLogs(db);
 }
 
@@ -213,6 +218,38 @@ export async function pruneAdminLogs(db: Db, limit = 50_000_000) {
         });
     }
     return { deletedLogs };
+  });
+}
+
+async function queueHourlyViews(db: Db) {
+  const hour = utcHour();
+  await db.transaction(async (tx) => {
+    const accounts = await tx
+      .select({ id: socialAccounts.id, userId: users.id })
+      .from(socialAccounts)
+      .innerJoin(users, eq(users.id, socialAccounts.userId))
+      .where(
+        and(
+          eq(socialAccounts.paused, false),
+          eq(socialAccounts.status, socialAccountStatusSchema.enum.active),
+          eq(users.status, userStatusSchema.enum.active),
+          sql`not exists (${tx
+            .select({ id: jobs.id })
+            .from(jobs)
+            .where(
+              sql`${jobs.dedupeKey} = 'hourly_views:' || ${socialAccounts.id} || ':' || ${hour}`,
+            )}) `,
+        ),
+      )
+      .orderBy(socialAccounts.id)
+      .limit(200)
+      .for("update", { of: socialAccounts, skipLocked: true });
+    for (const { id, userId } of accounts)
+      await enqueue(tx, {
+        type: jobType.refresh_hourly_views,
+        dedupeKey: hourlyViewsKey(id, hour),
+        payload: { socialAccountId: id, userId, hour },
+      });
   });
 }
 

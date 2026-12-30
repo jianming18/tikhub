@@ -14,7 +14,7 @@ import { getVideo, getVideos, listVideoSummaries } from "./videos.js";
 import { getWeeklyReport, readWeeklyReport } from "./weekly.js";
 
 @Injectable()
-export class InsightsService {
+export class AnalyticsService {
   constructor(
     private readonly database: DatabaseService,
     private readonly cache: CacheService,

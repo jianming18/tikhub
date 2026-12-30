@@ -81,7 +81,7 @@ async function flush() {
 
 async function renderExport() {
   await act(async () => {
-    root.render(<ReportExport url="/api/overview/videos/export" />);
+    root.render(<ReportExport url="/api/analytics/videos/export" />);
   });
 }
 

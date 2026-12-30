@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+  oauthPermissions,
   type Platform,
   type PlatformSample,
   platformSchema,
@@ -7,7 +8,7 @@ import {
   utcDay,
   youtubeAnalyticsScope,
 } from "@tikhub/shared";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, lt, sql } from "drizzle-orm";
 import type { Db } from "./client.js";
 import type { Transaction } from "./queue.js";
 import {
@@ -15,6 +16,7 @@ import {
   platformRequests,
   socialAccountMetricsDaily,
   type socialAccounts,
+  socialAccountViewsHourly,
   videoPerformanceSnapshots,
   youtubeDailyReports,
   youtubeSubscriptions,
@@ -115,6 +117,35 @@ export async function saveVideoSnapshots(
     });
 }
 
+export async function saveHourlyViewSnapshot(
+  db: Writer,
+  row: typeof socialAccountViewsHourly.$inferInsert,
+) {
+  const t = socialAccountViewsHourly;
+  await db
+    .insert(t)
+    .values(row)
+    .onConflictDoUpdate({
+      target: [t.socialAccountId, t.hourStart],
+      set: { views: row.views, collectedAt: row.collectedAt },
+      setWhere: sql`${t.collectedAt} <= ${row.collectedAt.toISOString()}`,
+    });
+}
+
+export async function backfillHourlyViewSnapshots(
+  db: Writer,
+  rows: (typeof socialAccountViewsHourly.$inferInsert)[],
+) {
+  if (!rows.length) return;
+  await db.insert(socialAccountViewsHourly).values(rows).onConflictDoNothing();
+}
+
+export async function deleteHourlyViewsBefore(db: Db, before: Date) {
+  await db
+    .delete(socialAccountViewsHourly)
+    .where(lt(socialAccountViewsHourly.hourStart, before));
+}
+
 type MetricEvent = typeof adminMetricEvents.$inferInsert;
 export async function recordMetricEvents(db: Writer, events: MetricEvent[]) {
   if (events.length)
@@ -153,6 +184,14 @@ export async function clearUnauthorizedInsights(
     await tx
       .delete(socialAccountMetricsDaily)
       .where(eq(socialAccountMetricsDaily.socialAccountId, account.id));
+  if (
+    revoked ||
+    (tiktok && scopes && !scopes.includes("video.list")) ||
+    (!tiktok && scopes && !scopes.includes(oauthPermissions.youtube.channel))
+  )
+    await tx
+      .delete(socialAccountViewsHourly)
+      .where(eq(socialAccountViewsHourly.socialAccountId, account.id));
 }
 
 export function platformRecorder(

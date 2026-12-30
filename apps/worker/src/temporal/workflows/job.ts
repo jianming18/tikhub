@@ -40,6 +40,7 @@ const activityProxies: Record<JobType, JobActivities> = {
   poll_publish_status: jobActivityProxy("poll_publish_status"),
   set_youtube_cover: jobActivityProxy("set_youtube_cover"),
   sync_account: jobActivityProxy("sync_account"),
+  refresh_hourly_views: jobActivityProxy("refresh_hourly_views"),
   cleanup_object: jobActivityProxy("cleanup_object"),
   revoke_youtube: jobActivityProxy("revoke_youtube"),
   r2_usage_sync: jobActivityProxy("r2_usage_sync"),
@@ -111,6 +112,10 @@ export async function setYoutubeCoverWorkflow(input: unknown) {
 
 export async function syncAccountWorkflow(input: unknown) {
   return runJobWorkflow("sync_account", input);
+}
+
+export async function refreshHourlyViewsWorkflow(input: unknown) {
+  return runJobWorkflow("refresh_hourly_views", input);
 }
 
 export async function cleanupObjectWorkflow(input: unknown) {

@@ -30,7 +30,7 @@ describe("client-errors", () => {
   });
   it.each([
     ["/overview", "overview"],
-    ["/overview?view=analytics", "overview"],
+    ["/analytics", "overview"],
     ["/accounts", "accounts"],
     ["/publish/calendar", "calendar"],
     ["/publish", "publish"],

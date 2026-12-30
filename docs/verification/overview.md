@@ -42,11 +42,11 @@ pnpm --filter @tikhub/api typecheck
 - **Vitest 装饰器元数据**：`unplugin-swc` + `@swc/core` 仅对 `apps/api/**` 启用，`emitDecoratorMetadata` 生效；`biome.json` 对该目录关闭 `useImportType`。
 - **Knip**：`knip.json` 增加 `apps/api` entry `src/main.ts` 后无 NestJS 装饰器/依赖误报；`@public` 未使用。
 - **fresh clone typecheck**：`next.config.ts` 顶层不能加载未构建 workspace 包；`securityHeaders` 改为 `headers()` 内动态导入 `security-headers.mjs`，fresh clone 无 `dist` 时 typecheck 通过。
-- **Next 代理**：临时 API spike 路由验证 raw body、多 `Set-Cookie`、303、Range 200/206/416、HEAD、CSV BOM/CRLF、`X-Tikhub-Client-IP`/`Origin`/`Cookie`/`Accept` 透传、错误 envelope、安全头、并发 keep-alive、断开取消与流式响应；批次 9 已删除最后的 Web route，所有 `/api/*` 均落到 API。
-- **rewrite 阶段修正**：Next `afterFiles` 在动态路由前匹配，会遮蔽 `/api/auth/[...all]` 等动态 route；改用 `fallback` 后静态与动态 route 优先命中，仅未匹配 `/api/*` 落到 API。集成测试需同时启动 API（未匹配路径由 API 返回 404 envelope）；`tikhub_it_up` 使用 `next start` 读取构建产物，需先以 `API_INTERNAL_URL=http://127.0.0.1:3001` 构建 Web 并先启动 API 3001。
-- **代理配置修正**：`proxyTimeout` 单位为毫秒，`90` 会提前断开流式响应，实际设为 `90_000`；`proxyClientMaxBodySize` 默认 10MB，设为 `20mb` 后 12MB/16MB 原样到达 API，17MB 由 API 返回 `VALIDATION_ERROR` 400。
-- **Host 行为**：Next 代理把 `x-forwarded-host` 设为原始 `Host`，上游 `Host` 改为目标地址；API `WebResponseAdapter` 优先用 `x-forwarded-host` 归一化 `host`，`authOrigin`/`client-errors` 逻辑不变。`x-forwarded-proto` 由上游透传；`x-tikhub-next` 不经过 `/api`，API 不依赖该头。
-- **方法不匹配**：Nest/Express 默认返回 404 `NOT_FOUND` envelope，Next 原 route 为 405 + `Allow`；保留为已知差异（未知 auth 子路径与 mock-only 路径均返回 404）。
+- **Next 代理**：临时 API spike 验证 raw body、多 `Set-Cookie`、303、Range、HEAD、CSV、请求头透传、错误 envelope、安全头与流式响应；批次 9 已删除 Web route，所有 `/api/*` 落到 API。
+- **rewrite 阶段修正**：`afterFiles` 会遮蔽动态 route，改用 `fallback` 后仅未匹配 `/api/*` 落到 API；`next start` 集成需先以 `API_INTERNAL_URL` 构建并启动 API 3001。
+- **代理配置**：`proxyTimeout` 设为 `90_000`，`proxyClientMaxBodySize` 设为 `20mb`，17MB 由 API 返回 `VALIDATION_ERROR` 400。
+- **Host 行为**：API `WebResponseAdapter` 优先用 `x-forwarded-host` 归一化 `host`；`x-forwarded-proto` 由上游透传。
+- **方法不匹配**：Nest/Express 返回 404 `NOT_FOUND` envelope（原 Next route 为 405 + `Allow`），保留为已知差异。
 - **回退结论**：Next `fallback` 代理保留用于本地开发；生产 Caddy `/api` 直连已实施，见 §13 与 [ADR 0014](../adr/0014-caddy-direct-api-proxy.md)。
 
 ## 4. 批次 1 验收记录（AuthModule：8 个 live 方法，旧 Next route 口径）
@@ -91,7 +91,7 @@ pnpm --filter @tikhub/api typecheck
 ## 8. 批次 5 验收记录（OverviewModule：8 个 live 方法）
 
 - **迁移范围**：`/api/overview`、`/accounts`、`/trends`、`/videos`、`/videos/export`、`/weekly-report`、`/weekly-report/export`、`/videos/:socialAccountId/:platformVideoId`；`accounts` 管理员专属，其余保持 `scope=all` 管理员升级；缓存键/TTL（180s/60s）/owner 失效与导出 5 次/60 秒限流、`Retry-After`、CSV BOM/CRLF 不变。
-- **测试与验证**：API `overview.integration.test.ts` 21 场景 + 单元 10；契约对照 37/37；代理验证 36 用例 + 限流；浏览器实测覆盖 `/overview` 与 `/overview?view=analytics`。已知差异：JSON `Content-Type` 字符集、方法不匹配 404、缓存键顺序；真实 R2/平台未联调。
+- **测试与验证**：API `overview.integration.test.ts` 21 场景 + 单元 10；契约对照 37/37；代理验证 36 用例 + 限流；浏览器实测覆盖 `/overview` 与数据分析子视图（后续拆分见 §15）。已知差异：JSON `Content-Type` 字符集、方法不匹配 404、缓存键顺序；真实 R2/平台未联调。
 
 ## 9. 批次 6 验收记录（SettingsModule：5 个 live 方法）
 
@@ -124,3 +124,8 @@ pnpm --filter @tikhub/api typecheck
 ## 14. 验收边界
 
 验收分层、开发门禁与上线前硬门槛以[验收口径](acceptance.md)为准；自动化测试中的故障模拟不等价于生产验收。交付时说明改动文件、已验证项、未验证边界与跳过原因。
+
+## 15. 总览涨跌大屏验收记录
+
+- **范围**：分析 7 接口迁 `/api/analytics/*` 与 `/analytics`；`/overview` 只保留 24 小时涨跌大屏；新增 `social_account_views_hourly`（迁移 0057）与 `refresh_hourly_views`；图表 `lightweight-charts@5.4.0`（ADR 0015）。
+- **验证**：API 单测 3、API 集成 19、Worker 集成 29、前端 overview 测试与全量 140 文件/636 用例通过；typecheck、lint、knip、docs:check、API/Web 构建通过；1920×1080 浏览器实测骨架/数据/图表/浮层/「进行中」标记/虚拟跳动/减弱动效/失败骨架与 `/analytics` 通过，0 控制台错误，证据 `~/.capy/work/overview-evidence/`。全量集成 26 文件因外部环境跳过。

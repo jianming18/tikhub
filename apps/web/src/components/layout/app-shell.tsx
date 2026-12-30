@@ -7,7 +7,7 @@ import {
 } from "@tabler/icons-react";
 import { authSuccessSchema, userRoleSchema } from "@tikhub/shared";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useState } from "react";
 import { Button } from "@/components/shadcn/button";
@@ -25,7 +25,7 @@ import { cn } from "@/lib/cn";
 import { useDevSession } from "@/lib/dev-session";
 import type { WorkspaceError } from "@/lib/workspace-api";
 import { useDisclosure } from "@/lib/workspace-hooks";
-import { AnalyticsExport } from "../overview/analytics-export";
+import { AnalyticsExport } from "../analytics/analytics-export";
 import { Brand } from "./brand";
 import { CommandPalette } from "./command-palette";
 import { ForbiddenView } from "./forbidden-view";
@@ -38,8 +38,7 @@ import { SiteNotices } from "./site-notices";
 export function AppShell({ children }: { children: ReactNode }) {
   const t = useTranslations("Shell");
   const pathname = usePathname();
-  const analytics =
-    useSearchParams().get("view") === "analytics" && pathname === "/overview";
+  const analytics = pathname === "/analytics";
   const settings = pathname === "/settings";
   const personal = useTranslations("PersonalSettings");
   const adminPage = pathname === "/admin";
@@ -47,8 +46,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const media = pathname === "/media";
   const mediaText = useTranslations("Media");
   const publish = useTranslations("Publish");
-  const a = useTranslations("Analytics");
-  const overview = !analytics && pathname === "/overview";
+  const overview = pathname === "/overview";
   const page = [...navigationGroups.workspace, ...navigationGroups.system].find(
     (item) => item.href === pathname,
   );
@@ -130,16 +128,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               !media &&
               pathname !== "/publish" && (
                 <p className="font-semibold truncate m-0 text-sm">
-                  {analytics || overview ? (
-                    <>
-                      <span>{analytics ? a("title") : t("dashboard")}</span>
-                      <span className="hidden">
-                        {t(analytics ? "nav.analytics" : "nav.overview")}
-                      </span>
-                    </>
-                  ) : (
-                    t(`nav.${page.key}`)
-                  )}
+                  {t(`nav.${page.key}`)}
                 </p>
               )}
           </div>

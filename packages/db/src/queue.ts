@@ -21,6 +21,8 @@ export type Transaction = Parameters<Parameters<Db["transaction"]>[0]>[0];
 export const jobState = jobStatusSchema.enum;
 export const jobType = jobTypeSchema.enum;
 export const syncKey = (id: string) => `sync:account:${id}`;
+export const hourlyViewsKey = (accountId: string, hour: string) =>
+  `hourly_views:${accountId}:${hour}`;
 export const publishKey = (id: string) => `publish:${id}`;
 export const queuedPublishJob = and(
   eq(jobs.dedupeKey, sql`'publish:' || ${publishRecords.id}`),

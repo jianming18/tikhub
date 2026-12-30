@@ -140,7 +140,8 @@ export async function withAccountToken<T>(
   } catch (error) {
     // A cached access token can expire early. Let the next read-only attempt rotate it under the account lock.
     if (
-      job.type === jobType.sync_account &&
+      (job.type === jobType.sync_account ||
+        job.type === jobType.refresh_hourly_views) &&
       usedCachedToken &&
       revoked(error) &&
       error.code !== "invalid_grant"

@@ -6,6 +6,7 @@ import { CommonModule } from "./common/common.module.js";
 import { AccountsModule } from "./modules/accounts/accounts.module.js";
 import { AdminModule } from "./modules/admin/admin.module.js";
 import { AiModule } from "./modules/ai/ai.module.js";
+import { AnalyticsModule } from "./modules/analytics/analytics.module.js";
 import { AuthModule } from "./modules/auth/auth.module.js";
 import { MediaModule } from "./modules/media/media.module.js";
 import { OverviewModule } from "./modules/overview/overview.module.js";
@@ -20,6 +21,7 @@ import { WebhooksModule } from "./modules/webhooks/webhooks.module.js";
     AccountsModule,
     MediaModule,
     PublishModule,
+    AnalyticsModule,
     OverviewModule,
     SettingsModule,
     AiModule,

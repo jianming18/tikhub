@@ -15,7 +15,7 @@ export const navigationGroups = {
     { href: "/publish", key: "publish", icon: IconSend },
     { href: "/calendar", key: "calendar", icon: IconCalendar },
     { href: "/media", key: "media", icon: IconPhoto },
-    { href: "/overview?view=analytics", key: "analytics", icon: IconChartBar },
+    { href: "/analytics", key: "analytics", icon: IconChartBar },
     { href: "/accounts", key: "accounts", icon: IconUsersGroup },
   ],
   system: [

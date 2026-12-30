@@ -28,6 +28,7 @@ const jobLimiterKeys = {
   poll_publish_status: "publish",
   set_youtube_cover: "publish",
   sync_account: "sync",
+  refresh_hourly_views: "sync",
   cleanup_object: "cleanup",
   revoke_youtube: "revoke_youtube",
   r2_usage_sync: "r2_usage_sync",

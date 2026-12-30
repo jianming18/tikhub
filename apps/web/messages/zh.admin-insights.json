@@ -139,6 +139,7 @@
     "pause_account": "停用平台账号",
     "resume_account": "恢复平台账号",
     "sync_account": "同步平台账号",
+    "refresh_hourly_views": "采集小时播放量",
     "unlink_account": "撤权平台账号",
     "create_storage_node": "创建存储节点",
     "update_storage_node": "更新存储节点",

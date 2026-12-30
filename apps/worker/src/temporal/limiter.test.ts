@@ -22,6 +22,7 @@ describe("Temporal pool limiter", () => {
     expect(limiterKeyForJobType("poll_publish_status")).toBe("publish");
     expect(limiterKeyForJobType("set_youtube_cover")).toBe("publish");
     expect(limiterKeyForJobType("sync_account")).toBe("sync");
+    expect(limiterKeyForJobType("refresh_hourly_views")).toBe("sync");
     expect(limiterKeyForJobType("cleanup_object")).toBe("cleanup");
     expect(limiterKeyForJobType("inspect_media")).toBe("media");
     expect(limiterKeyForJobType("revoke_youtube")).toBe("revoke_youtube");

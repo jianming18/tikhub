@@ -19,6 +19,12 @@ import { youtubeWebhookMetricsSchema } from "./youtube-webhook.js";
 export const utcDaySchema = z.iso.date();
 const dayMs = 86_400_000;
 export const utcDay = (date = new Date()) => date.toISOString().slice(0, 10);
+export const utcHourStart = (date = new Date()) => {
+  const hour = new Date(date);
+  hour.setUTCMinutes(0, 0, 0);
+  return hour;
+};
+export const utcHour = (date = new Date()) => utcHourStart(date).toISOString();
 export const shiftDay = (date: string, days: number) =>
   utcDay(new Date(Date.parse(date) + days * dayMs));
 // Monday of the UTC week that contains `date` (YYYY-MM-DD).
