@@ -17,7 +17,7 @@ import {
   utcHourStart,
   WORKER_FAILURE_CODES,
 } from "@tikhub/shared";
-import { and, asc, desc, eq, gt, gte, isNotNull, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNotNull, lte, sql } from "drizzle-orm";
 import { ReauthorizationRequired, withAccountToken } from "./accounts.js";
 import { type Job, settle, withLease } from "./queue.js";
 
@@ -31,6 +31,7 @@ const publishedJoin = and(
   eq(publishRecords.userId, snapshots.userId),
   eq(publishRecords.socialAccountId, snapshots.socialAccountId),
   eq(publishRecords.status, publishStatusSchema.enum.published),
+  eq(publishRecords.platformUnavailable, false),
   eq(publishRecords.platformPostId, snapshots.platformVideoId),
 );
 
@@ -67,6 +68,7 @@ async function recentPublishedIds(
         eq(publishRecords.socialAccountId, account.id),
         eq(publishRecords.platform, account.platform),
         eq(publishRecords.status, publishStatusSchema.enum.published),
+        eq(publishRecords.platformUnavailable, false),
         isNotNull(publishRecords.platformPostId),
         sql`${effectivePublishedAt} >= ${cutoff}`,
       ),
@@ -90,25 +92,19 @@ async function backfillRows(
   const windowStart = new Date(
     currentHour.getTime() - (backfillHours - 1) * hourMs,
   );
-  const existing = await db
+  const [earliest] = await db
     .select({ hourStart: socialAccountViewsHourly.hourStart })
     .from(socialAccountViewsHourly)
-    .where(
-      and(
-        eq(socialAccountViewsHourly.socialAccountId, account.id),
-        gte(socialAccountViewsHourly.hourStart, windowStart),
-        lte(socialAccountViewsHourly.hourStart, currentHour),
-      ),
-    );
-  const present = new Set(existing.map((row) => row.hourStart.getTime()));
-  const earliestExisting = Math.min(
-    ...existing.map((row) => row.hourStart.getTime()),
-  );
+    .where(eq(socialAccountViewsHourly.socialAccountId, account.id))
+    .orderBy(asc(socialAccountViewsHourly.hourStart))
+    .limit(1);
+  const earliestExisting = earliest
+    ? earliest.hourStart.getTime()
+    : Number.POSITIVE_INFINITY;
   const buckets: Date[] = [];
   for (let index = 0; index < backfillHours; index++) {
     const hour = new Date(windowStart.getTime() + index * hourMs);
-    if (!present.has(hour.getTime()) && hour.getTime() < earliestExisting)
-      buckets.push(hour);
+    if (hour.getTime() < earliestExisting) buckets.push(hour);
   }
   if (!buckets.length) return [];
 
@@ -182,22 +178,25 @@ async function backfillRows(
       apply(row);
       cursor++;
     }
+    if (!latest.size) continue;
     const cutoff = new Date(hour.getTime() - viewWindowDays * dayMs);
     let total = 0n;
     let updatedAt = new Date(0);
+    let latestCollectedAt = new Date(0);
     let included = 0;
     for (const entry of latest.values()) {
+      if (entry.collectedAt > latestCollectedAt)
+        latestCollectedAt = entry.collectedAt;
       if (!entry.publishedAt || entry.publishedAt < cutoff) continue;
       total += entry.views;
       included++;
       if (entry.collectedAt > updatedAt) updatedAt = entry.collectedAt;
     }
-    if (!included) continue;
     rows.push({
       socialAccountId: account.id,
       hourStart: hour,
-      views: total,
-      collectedAt: updatedAt,
+      views: included ? total : 0n,
+      collectedAt: included ? updatedAt : latestCollectedAt,
     });
   }
   return rows;

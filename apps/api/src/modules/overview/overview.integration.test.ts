@@ -328,6 +328,7 @@ describe.runIf(run)("OverviewModule ticker API with PostgreSQL", () => {
         change: { value: 10, percent: (10 / 60) * 100 },
         totalNewViews: 220,
         updatedAt: collected(0).toISOString(),
+        currentHourPending: false,
       });
       expect(data.platforms).toEqual({
         tiktok: {
@@ -343,6 +344,26 @@ describe.runIf(run)("OverviewModule ticker API with PostgreSQL", () => {
           totalNewViews: 70,
         },
       });
+
+      const pending = await seedAccount(
+        "ticker-owner-pending",
+        ids.owner,
+        platform.tiktok,
+      );
+      accountIds.push(pending);
+      const pendingOwner = overviewSchema.parse(
+        (await (await request("/api/overview", ids.owner)).json()).data,
+      );
+      expect(pendingOwner.summary.currentHourPending).toBe(true);
+      expect(pendingOwner.summary.views).toBe(330);
+      await db
+        .insert(socialAccountViewsHourly)
+        .values(hourly(pending, hour(0), 0n, collected(0)));
+      const readyOwner = overviewSchema.parse(
+        (await (await request("/api/overview", ids.owner)).json()).data,
+      );
+      expect(readyOwner.summary.currentHourPending).toBe(false);
+      expect(readyOwner.summary.views).toBe(330);
 
       const visitor = await request("/api/overview", ids.visitor);
       expect(visitor.status).toBe(200);
@@ -366,6 +387,7 @@ describe.runIf(run)("OverviewModule ticker API with PostgreSQL", () => {
         change: { value: null, percent: null },
         totalNewViews: null,
         updatedAt: collected(0).toISOString(),
+        currentHourPending: false,
       });
 
       const admin = await request("/api/overview", ids.admin);
@@ -401,7 +423,7 @@ describe.runIf(run)("OverviewModule ticker API with PostgreSQL", () => {
     }
   });
 
-  it("returns empty buckets for a user without accounts or snapshots", async () => {
+  it("returns empty buckets for a user without snapshots and tracks first-hour completion", async () => {
     const response = await request("/api/overview", ids.empty);
     expect(response.status).toBe(200);
     expect(response.headers.get("x-content-type-options")).toBe("nosniff");
@@ -419,8 +441,33 @@ describe.runIf(run)("OverviewModule ticker API with PostgreSQL", () => {
       change: { value: null, percent: null },
       totalNewViews: null,
       updatedAt: null,
+      currentHourPending: false,
     });
     expect(data.platforms.tiktok.views).toBeNull();
     expect(data.platforms.youtube.views).toBeNull();
+
+    const pending = await seedAccount(
+      "ticker-empty-pending",
+      ids.empty,
+      platform.tiktok,
+    );
+    try {
+      const pendingResponse = await request("/api/overview", ids.empty);
+      const pendingData = overviewSchema.parse(
+        (await pendingResponse.json()).data,
+      );
+      expect(pendingData.summary.views).toBeNull();
+      expect(pendingData.summary.updatedAt).toBeNull();
+      expect(pendingData.summary.currentHourPending).toBe(true);
+      await db
+        .insert(socialAccountViewsHourly)
+        .values(hourly(pending, utcHourStart(), 7n, new Date()));
+      const readyResponse = await request("/api/overview", ids.empty);
+      const readyData = overviewSchema.parse((await readyResponse.json()).data);
+      expect(readyData.summary.views).toBe(7);
+      expect(readyData.summary.currentHourPending).toBe(false);
+    } finally {
+      await db.delete(socialAccounts).where(eq(socialAccounts.id, pending));
+    }
   });
 });

@@ -121,6 +121,7 @@ function fixture(): OverviewData {
       change: { value: 1_500, percent: 8.4 },
       totalNewViews: 224_600,
       updatedAt: "2026-12-30T06:00:05.000Z",
+      currentHourPending: false,
     },
     platforms: {
       tiktok: {

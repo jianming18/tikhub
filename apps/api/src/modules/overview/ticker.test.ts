@@ -40,6 +40,7 @@ describe("aggregateTicker", () => {
       change: { value: null, percent: null },
       totalNewViews: null,
       updatedAt: null,
+      currentHourPending: false,
     });
     expect(result.platforms.tiktok.views).toBeNull();
     expect(result.platforms.youtube.totalNewViews).toBeNull();
@@ -101,6 +102,7 @@ describe("aggregateTicker", () => {
       change: { value: 10, percent: (10 / 30) * 100 },
       totalNewViews: 140,
       updatedAt: "2026-12-30T06:10:00.000Z",
+      currentHourPending: false,
     });
     expect(result.platforms).toEqual({
       tiktok: {
@@ -115,6 +117,34 @@ describe("aggregateTicker", () => {
         change: { value: 10, percent: (10 / 30) * 100 },
         totalNewViews: 70,
       },
+    });
+  });
+
+  it("reports the decline at the hour whose snapshot drops to zero", () => {
+    const result = aggregateTicker(
+      [snapshot("a", "tiktok", -12, 100n), snapshot("a", "tiktok", -11, 0n)],
+      now,
+    );
+    expect(result.hours[11]).toMatchObject({
+      hour: hour(-12).toISOString(),
+      views: 100,
+      newViews: null,
+    });
+    expect(result.hours[12]).toMatchObject({
+      hour: hour(-11).toISOString(),
+      views: 0,
+      newViews: -100,
+      change: { value: null, percent: null },
+    });
+    expect(result.hours[13]).toMatchObject({
+      hour: hour(-10).toISOString(),
+      views: 0,
+      newViews: 0,
+      change: { value: 100, percent: null },
+    });
+    expect(result.hours.at(-1)).toMatchObject({
+      views: 0,
+      newViews: 0,
     });
   });
 

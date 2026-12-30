@@ -39,6 +39,7 @@ export const overviewSchema = z.object({
     change: changeSchema,
     totalNewViews: nullableDelta,
     updatedAt: z.iso.datetime().nullable(),
+    currentHourPending: z.boolean(),
   }),
   platforms: z.object({
     tiktok: platformSummarySchema,

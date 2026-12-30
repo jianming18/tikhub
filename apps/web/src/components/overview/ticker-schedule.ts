@@ -17,9 +17,5 @@ export function settleDelay(attempt: number) {
 }
 
 export function currentHourPending(data: OverviewData) {
-  const current = data.hours.find((hour) => hour.current);
-  if (!current || data.summary.views === null || !data.summary.updatedAt) {
-    return false;
-  }
-  return Date.parse(data.summary.updatedAt) < Date.parse(current.hour);
+  return data.summary.currentHourPending;
 }

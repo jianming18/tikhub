@@ -26,7 +26,11 @@ vi.mock("@/lib/api-fetch", () => ({
 
 function data(
   views: number,
-  options: { hourStart?: string; updatedAt?: string } = {},
+  options: {
+    hourStart?: string;
+    updatedAt?: string;
+    currentHourPending?: boolean;
+  } = {},
 ): OverviewData {
   return {
     hours: Array.from({ length: 24 }, (_, index) => ({
@@ -49,6 +53,7 @@ function data(
       change: { value: 1, percent: 10 },
       totalNewViews: 240,
       updatedAt: options.updatedAt ?? "2026-12-30T06:35:00.000Z",
+      currentHourPending: options.currentHourPending ?? false,
     },
     platforms: {
       tiktok: {
@@ -194,6 +199,7 @@ describe("useTickerData", () => {
     state.data = data(100, {
       hourStart: "2026-12-29T08:00:00.000Z",
       updatedAt: "2026-12-30T06:35:00.000Z",
+      currentHourPending: true,
     });
     await render();
     expect(state.calls).toBe(1);
@@ -207,6 +213,7 @@ describe("useTickerData", () => {
     state.data = data(110, {
       hourStart: "2026-12-29T08:00:00.000Z",
       updatedAt: "2026-12-30T07:00:05.000Z",
+      currentHourPending: false,
     });
     await act(async () => {
       await vi.advanceTimersByTimeAsync(60_000);

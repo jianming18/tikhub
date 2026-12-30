@@ -60,6 +60,7 @@ function record<T>(value: (key: Platform) => T) {
 export function aggregateTicker(
   snapshots: TickerSnapshot[],
   now: Date,
+  currentHourPending = false,
 ): OverviewData {
   const currentHour = utcHourStart(now);
   const windowStart = new Date(
@@ -210,6 +211,7 @@ export function aggregateTicker(
       },
       totalNewViews: number(totalNew((bucket) => bucket.newViews)),
       updatedAt: updatedAt?.toISOString() ?? null,
+      currentHourPending,
     },
     platforms: record(platformSummary),
   };

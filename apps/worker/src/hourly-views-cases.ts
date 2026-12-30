@@ -384,7 +384,7 @@ export function hourlyViewsTests(
     ).toBe(100n);
     expect(
       byHour.get(new Date(currentHour.getTime() - 11 * hourMs).getTime()),
-    ).toBeUndefined();
+    ).toBe(0n);
     expect(byHour.get(currentHour.getTime())).toBe(0n);
   });
 
@@ -476,6 +476,106 @@ export function hourlyViewsTests(
           .where(eq(socialAccountViewsHourly.socialAccountId, accountId)),
       ).toEqual([]);
     }
+  });
+
+  it("excludes platform-unavailable records from the hourly coverage check", async () => {
+    const accountId = await seedAccount("hourly-unavailable", platform.tiktok);
+    const recent = new Date(Date.now() - 86_400_000);
+    await db.insert(publishRecords).values([
+      published(accountId, "unavailable-live", "live-video", recent),
+      {
+        ...published(accountId, "unavailable-gone", "gone-video", recent),
+        platformUnavailable: true,
+      },
+    ]);
+    const requested: string[][] = [];
+    const get = vi.fn(async (_input: URL | string, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as {
+        filters: { video_ids: string[] };
+      };
+      requested.push(body.filters.video_ids);
+      return Response.json({
+        error: { code: "ok" },
+        data: {
+          videos: body.filters.video_ids.map((videoId) => ({
+            id: videoId,
+            view_count: 42,
+          })),
+        },
+      });
+    });
+    vi.stubGlobal("fetch", get);
+    try {
+      const settled = await runJob(accountId);
+      expect(settled.status).toBe(jobState.succeeded);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(requested).toEqual([["live-video"]]);
+    const rows = await db
+      .select()
+      .from(socialAccountViewsHourly)
+      .where(eq(socialAccountViewsHourly.socialAccountId, accountId));
+    expect(rows).toHaveLength(1);
+    expect(rows[0].views).toBe(42n);
+  });
+
+  it("does not backfill across an existing hourly snapshot before the window", async () => {
+    const accountId = await seedAccount("hourly-cross-window", platform.tiktok);
+    const now = new Date();
+    const currentHour = utcHourStart(now);
+    const windowStart = new Date(currentHour.getTime() - 23 * hourMs);
+    const earlier = new Date(currentHour.getTime() - 24 * hourMs);
+    const old = new Date(now.getTime() - 20 * 86_400_000);
+    await db
+      .insert(publishRecords)
+      .values(
+        published(accountId, "cross-window-post", "cross-window-video", old),
+      );
+    await db.insert(socialAccountViewsHourly).values({
+      socialAccountId: accountId,
+      hourStart: earlier,
+      views: 999n,
+      collectedAt: new Date(earlier.getTime() + 10 * 60_000),
+    });
+    await db.insert(videoPerformanceSnapshots).values({
+      userId: id("user"),
+      platform: platform.tiktok,
+      socialAccountId: accountId,
+      platformVideoId: "cross-window-video",
+      publishRecordId: id("cross-window-post"),
+      metricDate: utcDay(new Date(windowStart.getTime() - hourMs)),
+      collectedAt: new Date(windowStart.getTime() - hourMs),
+      viewCount: 150n,
+      dataStatus: "available",
+      metricStates: {
+        views: "available",
+        likes: "platform_unavailable",
+        comments: "platform_unavailable",
+      },
+      platformPublishedAt: old,
+    });
+    const get = vi.fn(async () =>
+      Response.json({ error: { code: "ok" }, data: { videos: [] } }),
+    );
+    vi.stubGlobal("fetch", get);
+    try {
+      const settled = await runJob(accountId);
+      expect(settled.status).toBe(jobState.succeeded);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(get).not.toHaveBeenCalled();
+    const rows = await db
+      .select()
+      .from(socialAccountViewsHourly)
+      .where(eq(socialAccountViewsHourly.socialAccountId, accountId));
+    const byHour = new Map(
+      rows.map((row) => [row.hourStart.getTime(), row.views]),
+    );
+    expect(byHour.get(earlier.getTime())).toBe(999n);
+    expect(byHour.get(windowStart.getTime())).toBeUndefined();
+    expect(byHour.get(currentHour.getTime())).toBe(0n);
   });
 
   it("enqueues one hourly job per active unpaused account and prunes rows older than 15 days", async () => {
