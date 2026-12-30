@@ -99,7 +99,7 @@ export function CommandPalette({
             </CommandItem>
             <CommandItem
               value={`${t("nav.analytics")} analytics`}
-              onSelect={() => navigate("/overview?view=analytics")}
+              onSelect={() => navigate("/analytics")}
             >
               <IconChartBar size={16} aria-hidden />
               <span>{t("nav.analytics")}</span>

@@ -1,51 +1,38 @@
 "use client";
 
-import { ERROR_CODES, overviewSchema } from "@tikhub/shared";
-import { useSearchParams } from "next/navigation";
+import { ERROR_CODES } from "@tikhub/shared";
 import { useTranslations } from "next-intl";
-import { PageHeader } from "@/components/shadcn/sections";
 import { BusinessError } from "@/components/workspace/workspace-ui";
 import { useDevSession } from "@/lib/dev-session";
-import { useWorkspaceQuery } from "@/lib/workspace-api";
-import { AnalyticsDashboard } from "./analytics-dashboard";
-import { DashboardInsights } from "./dashboard-insights";
+import { OverviewSkeleton } from "./overview-skeleton";
+import { TickerDashboard } from "./ticker-dashboard";
+import { useTickerData } from "./use-ticker-data";
 
 export function OverviewDashboard() {
+  const t = useTranslations("Overview.ticker");
   const { userId } = useDevSession();
-  const analytics = useSearchParams().get("view") === "analytics";
-  if (analytics && userId) return <AnalyticsDashboard key={userId} />;
-  return <OverviewHome analytics={analytics} />;
-}
-function OverviewHome({ analytics }: { analytics: boolean }) {
-  const t = useTranslations("Overview");
-  const { userId } = useDevSession();
-  const a = useTranslations("Analytics");
-  const overview = useWorkspaceQuery(
-    userId ? "/api/overview" : null,
-    overviewSchema,
-    userId ?? 0,
-  );
+  const ticker = useTickerData(userId);
   if (!userId) {
     return (
       <div className="flex min-w-0 flex-col gap-2">
-        <PageHeader
-          title={analytics ? a("title") : t("title")}
-          description={analytics ? undefined : t("description")}
-        />
+        <h1 className="sr-only">{t("title")}</h1>
         <BusinessError error={ERROR_CODES.UNAUTHORIZED} />
       </div>
     );
   }
   return (
-    <div className="gap-6 flex min-w-0 flex-col">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <h1 className="sr-only">{t("title")}</h1>
-      <DashboardInsights
-        data={overview.data}
-        key={userId}
-        summary={
-          overview.error ? <BusinessError error={overview.error} /> : null
-        }
-      />
+      {!ticker.data || ticker.data.summary.views === null ? (
+        <OverviewSkeleton />
+      ) : (
+        <TickerDashboard
+          key={userId}
+          data={ticker.data}
+          error={ticker.error}
+          nextAt={ticker.nextAt}
+        />
+      )}
     </div>
   );
 }

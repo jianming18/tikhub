@@ -9,7 +9,7 @@ import {
   userRoleSchema,
 } from "@tikhub/shared";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Hint } from "@/components/shadcn/workspace-elements";
 import { cn } from "@/lib/cn";
@@ -49,8 +49,6 @@ export function Sidebar({
   const t = useTranslations("Shell");
   const pathname = usePathname();
   const queryClient = useQueryClient();
-  const analytics =
-    useSearchParams().get("view") === "analytics" && pathname === "/overview";
   const { role } = useDevSession();
   return (
     <nav
@@ -63,9 +61,8 @@ export function Sidebar({
             ({ href, key, icon: Icon, ...entry }) => {
               if ("adminOnly" in entry && role !== userRoleSchema.enum.admin)
                 return null;
-              const active = analytics
-                ? key === "analytics"
-                : pathname === href || pathname.startsWith(`${href}/`);
+              const active =
+                pathname === href || pathname.startsWith(`${href}/`);
               const label = t(`nav.${key}`);
               const prefetchData = () =>
                 prefetchSidebarEntry(queryClient, href);

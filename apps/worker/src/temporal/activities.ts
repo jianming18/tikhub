@@ -232,6 +232,7 @@ export function createActivityHandlers(deps: TemporalActivityDeps) {
     pollPublishStatusActivity: execute("poll_publish_status"),
     setYoutubeCoverActivity: execute("set_youtube_cover"),
     syncAccountActivity: execute("sync_account"),
+    refreshHourlyViewsActivity: execute("refresh_hourly_views"),
     cleanupObjectActivity: execute("cleanup_object"),
     revokeYoutubeActivity: execute("revoke_youtube"),
     r2UsageSyncActivity: execute("r2_usage_sync"),

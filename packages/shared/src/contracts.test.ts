@@ -77,6 +77,7 @@ const enumCases = [
       "poll_publish_status",
       "set_youtube_cover",
       "sync_account",
+      "refresh_hourly_views",
       "cleanup_object",
       "revoke_youtube",
       "r2_usage_sync",

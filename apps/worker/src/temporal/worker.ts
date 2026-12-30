@@ -77,7 +77,10 @@ export async function createTemporalWorkers(deps: WorkerDeps) {
     ),
     activityWorker(
       taskQueues.sync,
-      { syncAccountActivity: activities.syncAccountActivity },
+      {
+        syncAccountActivity: activities.syncAccountActivity,
+        refreshHourlyViewsActivity: activities.refreshHourlyViewsActivity,
+      },
       100,
     ),
     activityWorker(

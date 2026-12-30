@@ -39,7 +39,7 @@
 | 读 Webhook / 回调请求体 | `@tikhub/shared/server` 的 `readBoundedBody`（API 经 `WebResponseAdapter` 传入标准 `Request`）                               | 手写 `arrayBuffer()` 加长度判断                                     |
 | YouTube Data API        | `packages/platforms` 的 `dataApi`（`googleapis`）；仅可续传上传保留手写                                                      | 手写 `fetch` 调 Data API                                            |
 | 调度配置合并            | `@tikhub/shared` 的 `resolveScheduler`                                                                                       | Web、Worker 各自合并环境变量与库中配置                              |
-| 图表                    | `apps/web/src/components/shadcn/chart.tsx`（基于 `recharts`）                                                                | 再包一层只改属性名的外壳                                            |
+| 图表（分析/管理页）     | `apps/web/src/components/shadcn/chart.tsx`（基于 `recharts`）；总览涨跌大屏用 `lightweight-charts@5.4.0`（ADR 0015）         | 再包一层只改属性名的外壳；大屏外再引入其他图表库                    |
 | 浏览器验收脚本          | `scripts/browser-harness.mjs` 的 `browserTarget`、`browserAccount`、`signIn`                                                 | 复制脚本开头样板                                                    |
 | 环境变量                | 各包 `env.ts` / `apps/web/src/lib/config.ts` / `apps/api/src/config/env.ts`                                                  | 散读 `process.env`（`noProcessEnv` 会报错）                         |
 | 顶栏插槽响应式判断      | `apps/web/src/lib/workspace-hooks.ts` 的 `DESKTOP_TOOLBAR_QUERY`、`useMediaQueryState`                                       | 在 `ToolbarSlot` 页面使用默认 `false` 的 `useMediaQuery`            |

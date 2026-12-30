@@ -13,12 +13,12 @@ import {
 } from "@tikhub/shared/server";
 import type { z } from "zod";
 import { RateLimitService } from "../../common/rate-limit.service.js";
-import { InsightsService } from "./insights.service.js";
+import { AnalyticsService } from "./analytics.service.js";
 
 @Injectable()
 export class ReportsService {
   constructor(
-    private readonly insights: InsightsService,
+    private readonly insights: AnalyticsService,
     private readonly rateLimit: RateLimitService,
   ) {}
 

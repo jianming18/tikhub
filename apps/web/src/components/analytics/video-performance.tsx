@@ -63,7 +63,7 @@ export function VideoDrawer({
   const analytics = useTranslations("Analytics");
   const { timestamp } = useDisplayDates();
   const path = video
-    ? `/api/overview/videos/${encodeURIComponent(video.socialAccountId)}/${encodeURIComponent(video.platformVideoId)}${query ? `?${query}` : ""}`
+    ? `/api/analytics/videos/${encodeURIComponent(video.socialAccountId)}/${encodeURIComponent(video.platformVideoId)}${query ? `?${query}` : ""}`
     : null;
   const details = useWorkspaceQuery(path, videoDetailSchema);
   const current = details.data?.video ?? video;

@@ -50,7 +50,7 @@ try {
     return disabled;
   }
   let mode = "error";
-  await page.route("**/api/overview/videos?*", async (route) => {
+  await page.route("**/api/analytics/videos?*", async (route) => {
     if (mode === "error") {
       const url = route.request().url();
       aborted.set(url, (aborted.get(url) ?? 0) + 1);
@@ -64,9 +64,9 @@ try {
     await route.fulfill({ response, json });
   });
   const failedRequest = page.waitForEvent("requestfailed", (request) =>
-    request.url().includes("/api/overview/videos?"),
+    request.url().includes("/api/analytics/videos?"),
   );
-  await page.goto(`${origin}/overview?view=analytics`);
+  await page.goto(`${origin}/analytics`);
   await failedRequest;
   assert.equal(
     await page.getByRole("button", { name: /^(重试|重新加载)$/ }).count(),
@@ -87,7 +87,7 @@ try {
   mode = "empty";
   const emptyResponse = page.waitForResponse(
     (response) =>
-      response.url().includes("/api/overview/videos?") &&
+      response.url().includes("/api/analytics/videos?") &&
       response.status() === 200,
   );
   await page.reload();

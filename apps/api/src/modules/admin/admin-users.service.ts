@@ -164,6 +164,7 @@ export class AdminUsersService {
                 jobType.publish_video,
                 jobType.set_youtube_cover,
                 jobType.sync_account,
+                jobType.refresh_hourly_views,
               ]),
               sql`(${jobs.payload}->>'publishRecordId' in (${records}) or ${jobs.payload}->>'socialAccountId' in (${tx.select({ id: socialAccounts.id }).from(socialAccounts).where(eq(socialAccounts.userId, id))}))`,
             ),

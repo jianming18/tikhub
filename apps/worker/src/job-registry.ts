@@ -18,6 +18,7 @@ import {
 } from "@tikhub/shared";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { syncAccount } from "./accounts.js";
+import { refreshHourlyViews } from "./hourly-views.js";
 import { inspectMedia } from "./inspect-media.js";
 import {
   failPendingNotification,
@@ -69,6 +70,10 @@ export const jobRegistry: Record<Job["type"], Registration> = {
     onExhausted: failCover,
   },
   [jobType.sync_account]: { pool: "sync", handler: syncAccount },
+  [jobType.refresh_hourly_views]: {
+    pool: "sync",
+    handler: refreshHourlyViews,
+  },
   [jobType.cleanup_object]: {
     pool: "cleanup",
     handler: cleanupObject,

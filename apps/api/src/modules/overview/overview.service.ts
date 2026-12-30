@@ -1,59 +1,92 @@
 import { Injectable } from "@nestjs/common";
-import { queueDueSync, readSchedulingPolicy, socialAccounts } from "@tikhub/db";
+import {
+  socialAccountViewsHourly as hourly,
+  socialAccounts,
+  users,
+} from "@tikhub/db";
 import {
   type OverviewData,
   type ProfileUser,
+  socialAccountStatusSchema,
   userRoleSchema,
+  userStatusSchema,
+  utcHourStart,
 } from "@tikhub/shared";
-import { eq } from "drizzle-orm";
+import { and, desc, eq, gte, lt, lte, ne } from "drizzle-orm";
 import { DatabaseService } from "../../common/database.service.js";
-import { getApiEnv } from "../../config/env.js";
-import { SessionService } from "../auth/session.service.js";
-import { platformServices } from "./dashboard.js";
+import { aggregateTicker, type TickerSnapshot } from "./ticker.js";
+
+const hourMs = 3_600_000;
+const baselineHours = 2;
 
 @Injectable()
 export class OverviewService {
-  constructor(
-    private readonly database: DatabaseService,
-    private readonly sessions: SessionService,
-  ) {}
-
-  private async scheduleSync(owner: string) {
-    const db = this.database.getDb();
-    const policy = await readSchedulingPolicy(db);
-    await queueDueSync(
-      owner,
-      policy.activeWindowDays,
-      policy.syncCooldownHours,
-      db,
-    );
-  }
+  constructor(private readonly database: DatabaseService) {}
 
   async getOverview(user: ProfileUser): Promise<OverviewData> {
     const db = this.database.getDb();
-    const { platform, status, paused, userId } = socialAccounts;
-    const [accounts] = await Promise.all([
-      db
-        .select({ platform, status, paused })
-        .from(socialAccounts)
-        .where(
-          user.role === userRoleSchema.enum.admin
-            ? undefined
-            : eq(userId, user.id),
-        ),
-      this.scheduleSync(user.id),
-    ]);
-    return {
-      dashboard: {
-        services: await platformServices(
-          {
-            db,
-            master: getApiEnv().ENCRYPTION_MASTER_KEY,
-            siteOrigin: () => this.sessions.siteOrigin(),
-          },
-          accounts,
-        ),
-      },
+    const now = new Date();
+    const currentHour = utcHourStart(now);
+    const windowStart = new Date(currentHour.getTime() - 23 * hourMs);
+    const rangeStart = new Date(windowStart.getTime() - baselineHours * hourMs);
+    const scope = and(
+      ne(socialAccounts.status, socialAccountStatusSchema.enum.disconnected),
+      user.role === userRoleSchema.enum.admin
+        ? undefined
+        : eq(socialAccounts.userId, user.id),
+      lte(hourly.hourStart, currentHour),
+    );
+    const columns = {
+      socialAccountId: hourly.socialAccountId,
+      platform: socialAccounts.platform,
+      hourStart: hourly.hourStart,
+      views: hourly.views,
+      collectedAt: hourly.collectedAt,
     };
+    const accountScope = and(
+      eq(socialAccounts.paused, false),
+      eq(socialAccounts.status, socialAccountStatusSchema.enum.active),
+      eq(users.status, userStatusSchema.enum.active),
+      user.role === userRoleSchema.enum.admin
+        ? undefined
+        : eq(socialAccounts.userId, user.id),
+    );
+    const [recent, earlier, expected] = await Promise.all([
+      db
+        .select(columns)
+        .from(hourly)
+        .innerJoin(
+          socialAccounts,
+          eq(socialAccounts.id, hourly.socialAccountId),
+        )
+        .where(and(scope, gte(hourly.hourStart, rangeStart))),
+      db
+        .selectDistinctOn([hourly.socialAccountId], columns)
+        .from(hourly)
+        .innerJoin(
+          socialAccounts,
+          eq(socialAccounts.id, hourly.socialAccountId),
+        )
+        .where(and(scope, lt(hourly.hourStart, rangeStart)))
+        .orderBy(hourly.socialAccountId, desc(hourly.hourStart)),
+      db
+        .select({ id: socialAccounts.id })
+        .from(socialAccounts)
+        .innerJoin(users, eq(users.id, socialAccounts.userId))
+        .where(accountScope),
+    ]);
+    const collectedNow = new Set(
+      recent
+        .filter((row) => row.hourStart.getTime() === currentHour.getTime())
+        .map((row) => row.socialAccountId),
+    );
+    const currentHourPending = expected.some(
+      (row) => !collectedNow.has(row.id),
+    );
+    return aggregateTicker(
+      [...recent, ...earlier] as TickerSnapshot[],
+      now,
+      currentHourPending,
+    );
   }
 }

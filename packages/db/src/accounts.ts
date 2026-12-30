@@ -171,6 +171,7 @@ export async function removeAccountData(
     sql`(
       (${jobs.type} in (${jobType.publish_video}, ${jobType.poll_publish_status},${jobType.set_youtube_cover}) and
         ${jobs.payload}->>'publishRecordId' in (${tx.select({ id: publishRecords.id }).from(publishRecords).where(recordsFilter)}))
+      or (${jobs.type} = ${jobType.refresh_hourly_views} and ${jobs.payload}->>'socialAccountId' in (${tx.select({ id: socialAccounts.id }).from(socialAccounts).where(accountFilter)}))
       or (${jobs.type} = ${jobType.sync_account} and ${
         accounts.length
           ? inArray(

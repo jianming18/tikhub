@@ -16,6 +16,10 @@ export {
   submitMedia,
 } from "./publishing.js";
 export { observePlatformRequests, reservePublishInit } from "./traffic.js";
-export { fetchPublicPage, fetchVideoMetrics } from "./video-metrics.js";
+export {
+  fetchPublicPage,
+  fetchVideoMetrics,
+  fetchVideoViews,
+} from "./video-metrics.js";
 export { revokeYoutubeToken } from "./youtube.js";
 export { fetchYoutubeDays } from "./youtube-reports.js";

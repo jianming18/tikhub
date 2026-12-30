@@ -86,7 +86,7 @@ export function AnalyticsDashboard() {
     accountListSchema,
   );
   const adminAccounts = useWorkspaceQuery(
-    isAdmin ? "/api/overview/accounts" : null,
+    isAdmin ? "/api/analytics/accounts" : null,
     analyticsAccountListSchema,
   );
   const accounts = isAdmin ? adminAccounts : personalAccounts;
@@ -101,7 +101,7 @@ export function AnalyticsDashboard() {
   const scoped = filtered.filter((a) => !account || a.id === account);
   const [editing, setEditing] = useState(false);
   const trends = useWorkspaceQuery(
-    role ? `/api/overview/trends?${query}&accounts=end` : null,
+    role ? `/api/analytics/trends?${query}&accounts=end` : null,
     trendResultSchema,
   );
   const format = useFormatter();
@@ -360,7 +360,7 @@ function Ranking({
   const t = useTranslations("Analytics"),
     i = useTranslations("Insights");
   const result = useWorkspaceQuery(
-    `/api/overview/videos?${videos}&pageSize=10&page=${page}`,
+    `/api/analytics/videos?${videos}&pageSize=10&page=${page}`,
     videosResultSchema,
   );
   const [opened, setOpened] = useState<VideoSummary | null>(null);
@@ -379,7 +379,7 @@ function Ranking({
     n == null ? "—" : f.number(n / 100, "percent");
   const today = utcDay();
   const weekStart = weekStartOf(today);
-  const weeklyUrl = `/api/overview/weekly-report/export?${scope ? `${scope}&` : ""}weekStart=${weekStart}`;
+  const weeklyUrl = `/api/analytics/weekly-report/export?${scope ? `${scope}&` : ""}weekStart=${weekStart}`;
   const selectedList = [...selected.values()];
   const toggleVideo = (v: VideoSummary) => {
     const key = `${v.socialAccountId}:${v.platformVideoId}`;

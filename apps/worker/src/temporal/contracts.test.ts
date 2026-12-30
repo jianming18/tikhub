@@ -64,6 +64,11 @@ describe("Temporal job contracts", () => {
       startToCloseTimeout: "1h",
       heartbeatTimeout: "3m",
     });
+    expect(jobActivityOptions.refresh_hourly_views).toEqual({
+      taskQueue: "tikhub-sync",
+      startToCloseTimeout: "30m",
+      heartbeatTimeout: "3m",
+    });
     expect(jobActivityOptions.inspect_media).toEqual({
       taskQueue: "tikhub-media",
       startToCloseTimeout: "10m",

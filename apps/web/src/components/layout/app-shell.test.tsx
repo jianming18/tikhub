@@ -77,7 +77,7 @@ vi.mock("@/components/shadcn/dialog", () => ({
   DialogTrigger: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));
 
-vi.mock("../overview/analytics-export", () => ({
+vi.mock("../analytics/analytics-export", () => ({
   AnalyticsExport: () => null,
 }));
 vi.mock("./brand", () => ({ Brand: () => null }));

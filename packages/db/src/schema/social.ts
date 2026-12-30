@@ -13,6 +13,7 @@ import {
   index,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   unique,
 } from "drizzle-orm/pg-core";
@@ -156,6 +157,23 @@ export const socialAccountMetricsDaily = pgTable(
       table.socialAccountId,
       table.metricDate,
     ),
+  ],
+);
+
+export const socialAccountViewsHourly = pgTable(
+  "social_account_views_hourly",
+  {
+    socialAccountId: text("social_account_id")
+      .notNull()
+      .references(() => socialAccounts.id, { onDelete: "cascade" }),
+    hourStart: instant("hour_start").notNull(),
+    views: exactBigint("views").notNull(),
+    collectedAt: instant("collected_at").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.socialAccountId, table.hourStart] }),
+    index("account_views_hourly_hour_idx").on(table.hourStart),
+    check("account_views_hourly_nonnegative", sql`${table.views} >= 0`),
   ],
 );
 

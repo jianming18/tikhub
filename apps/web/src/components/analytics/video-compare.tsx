@@ -77,7 +77,7 @@ export function VideoCompareDialog({
 
   const results = useQueries({
     queries: videos.map((video) => {
-      const url = `/api/overview/videos/${encodeURIComponent(video.socialAccountId)}/${encodeURIComponent(video.platformVideoId)}${query ? `?${query}` : ""}`;
+      const url = `/api/analytics/videos/${encodeURIComponent(video.socialAccountId)}/${encodeURIComponent(video.platformVideoId)}${query ? `?${query}` : ""}`;
       return {
         ...workspaceQueryOptions(url, videoDetailSchema),
         enabled: open,

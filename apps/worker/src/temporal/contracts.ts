@@ -5,6 +5,7 @@ export const jobTypes = [
   "poll_publish_status",
   "set_youtube_cover",
   "sync_account",
+  "refresh_hourly_views",
   "cleanup_object",
   "revoke_youtube",
   "r2_usage_sync",
@@ -28,6 +29,7 @@ export const jobWorkflowNames = {
   poll_publish_status: "pollPublishStatusWorkflow",
   set_youtube_cover: "setYoutubeCoverWorkflow",
   sync_account: "syncAccountWorkflow",
+  refresh_hourly_views: "refreshHourlyViewsWorkflow",
   cleanup_object: "cleanupObjectWorkflow",
   revoke_youtube: "revokeYoutubeWorkflow",
   r2_usage_sync: "r2UsageSyncWorkflow",
@@ -40,6 +42,7 @@ export const jobActivityNames = {
   poll_publish_status: "pollPublishStatusActivity",
   set_youtube_cover: "setYoutubeCoverActivity",
   sync_account: "syncAccountActivity",
+  refresh_hourly_views: "refreshHourlyViewsActivity",
   cleanup_object: "cleanupObjectActivity",
   revoke_youtube: "revokeYoutubeActivity",
   r2_usage_sync: "r2UsageSyncActivity",
@@ -66,6 +69,11 @@ export const jobActivityOptions = {
   sync_account: {
     taskQueue: taskQueues.sync,
     startToCloseTimeout: "1h",
+    heartbeatTimeout: "3m",
+  },
+  refresh_hourly_views: {
+    taskQueue: taskQueues.sync,
+    startToCloseTimeout: "30m",
     heartbeatTimeout: "3m",
   },
   cleanup_object: {

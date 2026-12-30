@@ -88,6 +88,64 @@ const youtubeBody = z.object({
   ),
 });
 
+const youtubeViewBody = z.object({
+  items: z.array(
+    z.object({
+      id: z.string().min(1),
+      snippet: z.object({ channelId: z.string() }),
+      statistics: z.object({ viewCount: count }).optional(),
+    }),
+  ),
+});
+
+export async function fetchVideoViews(
+  platform: Platform,
+  token: string,
+  accountId: string,
+  ids: string[],
+  signal?: AbortSignal,
+): Promise<Map<string, bigint | null>> {
+  if (!ids.length) return new Map();
+  const headers = { authorization: `Bearer ${token}` };
+  if (platform === platformSchema.enum.tiktok) {
+    const body = await platformJson(
+      platformEndpointSchema.enum.video_query,
+      `https://open.tiktokapis.com/v2/video/query/?fields=${tiktokFields}`,
+      {
+        method: "POST",
+        signal,
+        headers: { ...headers, "content-type": "application/json" },
+        body: JSON.stringify({ filters: { video_ids: ids } }),
+      },
+    );
+    assertPlatformSuccess(body);
+    return new Map(
+      tiktokBody
+        .parse(body)
+        .data.videos.filter((row) => ids.includes(row.id))
+        .map((row) => [row.id, row.view_count ?? null]),
+    );
+  }
+  const body = await googleResult(
+    platformEndpointSchema.enum.video_query,
+    token,
+    signal,
+    (options) =>
+      dataApi.videos.list(
+        { part: ["snippet", "statistics"], id: ids },
+        options,
+      ),
+  );
+  return new Map(
+    youtubeViewBody
+      .parse(body)
+      .items.filter(
+        (row) => ids.includes(row.id) && row.snippet.channelId === accountId,
+      )
+      .map((row) => [row.id, row.statistics?.viewCount ?? null]),
+  );
+}
+
 export async function fetchVideoMetrics(
   platform: Platform,
   token: string,

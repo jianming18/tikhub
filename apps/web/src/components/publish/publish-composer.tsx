@@ -12,7 +12,7 @@ import {
 } from "@tikhub/shared";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
-import { PublishActivity } from "@/components/overview/publish-activity";
+import { PublishActivity } from "@/components/analytics/publish-activity";
 import { SegmentedGroup, SegmentedItem } from "@/components/shadcn/radio-group";
 import {
   BusinessError,
@@ -95,7 +95,7 @@ function Composer({
   const { zone } = useDisplayDates();
   const activity = useWorkspaceQuery(
     userId
-      ? `/api/overview/trends?${new URLSearchParams({
+      ? `/api/analytics/trends?${new URLSearchParams({
           range: overviewRangeSchema.enum["30d"],
           accounts: "end",
           activity: "1",

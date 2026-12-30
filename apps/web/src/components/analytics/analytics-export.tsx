@@ -18,7 +18,7 @@ export function AnalyticsExport() {
   return (
     <ReportExport
       label={t("videoCsv")}
-      url={`/api/overview/videos/export?${videos}`}
+      url={`/api/analytics/videos/export?${videos}`}
     />
   );
 }

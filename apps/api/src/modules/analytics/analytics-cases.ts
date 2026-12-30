@@ -1,17 +1,12 @@
 import { randomUUID } from "node:crypto";
 import {
   type Db,
-  jobState,
-  jobs,
-  jobType,
   saveVideoSnapshots,
   snapshotStates,
   socialAccounts,
-  syncKey,
   youtubeDailyReports,
 } from "@tikhub/db";
 import {
-  overviewSchema,
   platformSchema,
   shiftDay,
   utcDay,
@@ -22,50 +17,12 @@ import {
 import { eq } from "drizzle-orm";
 import { expect, it } from "vitest";
 
-export function overviewCases(
+export function analyticsCases(
   db: Db,
   ids: { owner: string; visitor: string; account: string; media: string },
   api: (path: string, actor: string) => Promise<Response>,
 ) {
   const today = utcDay();
-  it("queues a never-synced account once across concurrent overview reads", async () => {
-    const account = randomUUID();
-    const key = syncKey(account);
-    await db.insert(socialAccounts).values({
-      id: account,
-      userId: ids.visitor,
-      platform: platformSchema.enum.tiktok,
-      platformAccountId: account,
-      username: "on-demand",
-      displayName: "On demand",
-      accessTokenEncrypted: "fixture",
-    });
-    try {
-      const responses = await Promise.all([
-        api("/api/overview", ids.visitor),
-        api("/api/overview", ids.visitor),
-      ]);
-      for (const response of responses) {
-        expect(response.status).toBe(200);
-        overviewSchema.parse((await response.json()).data);
-      }
-      const queued = await db
-        .select({ type: jobs.type, status: jobs.status, payload: jobs.payload })
-        .from(jobs)
-        .where(eq(jobs.dedupeKey, key));
-      expect(queued).toEqual([
-        {
-          type: jobType.sync_account,
-          status: jobState.queued,
-          payload: { socialAccountId: account, userId: ids.visitor },
-        },
-      ]);
-    } finally {
-      await db.delete(jobs).where(eq(jobs.dedupeKey, key));
-      await db.delete(socialAccounts).where(eq(socialAccounts.id, account));
-    }
-  });
-
   it("sorts TikTok shares and rates using a single snapshot, omitting zero denominators", async () => {
     const account = randomUUID();
     const platform = platformSchema.enum.tiktok;
@@ -104,7 +61,7 @@ export function overviewCases(
       );
       const ranked = async (rankBy: string) => {
         const result = await api(
-          `/api/overview/videos?socialAccountId=${account}&rankBy=${rankBy}`,
+          `/api/analytics/videos?socialAccountId=${account}&rankBy=${rankBy}`,
           ids.owner,
         );
         return videosResultSchema
@@ -121,14 +78,7 @@ export function overviewCases(
       await db.delete(socialAccounts).where(eq(socialAccounts.id, account));
     }
   });
-  it("returns only platform configuration and active counts for the dashboard", async () => {
-    const response = await api("/api/overview", ids.owner);
-    expect(response.status).toBe(200);
-    const { data } = await response.json();
-    expect(data).toEqual(overviewSchema.parse(data));
-    expect(data.dashboard.services.youtube.active).toBe(1);
-    expect(data.dashboard.services.tiktok.active).toBe(0);
-  });
+
   it("omits daily reports even for authorized YouTube accounts", async () => {
     const authorize = (grantedScopes: string[] | null) =>
       db
@@ -152,7 +102,7 @@ export function overviewCases(
       );
       await authorize([youtubeAnalyticsScope]);
       const response = await api(
-        "/api/overview/trends?range=7d&accounts=end",
+        "/api/analytics/trends?range=7d&accounts=end",
         ids.owner,
       );
       expect(response.status).toBe(200);

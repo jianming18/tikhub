@@ -4,6 +4,7 @@ export {
   pollPublishStatusWorkflow,
   publishVideoWorkflow,
   r2UsageSyncWorkflow,
+  refreshHourlyViewsWorkflow,
   revokeYoutubeWorkflow,
   sendNotificationWorkflow,
   setYoutubeCoverWorkflow,

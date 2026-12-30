@@ -511,7 +511,7 @@ function Plot({
   const before = shiftDay(data.from, -rows.length);
   const prior = useWorkspaceQuery(
     compare
-      ? `/api/overview/trends?${scope}&from=${before}&to=${data.from}&metrics=${metric}`
+      ? `/api/analytics/trends?${scope}&from=${before}&to=${data.from}&metrics=${metric}`
       : null,
     trendResultSchema,
   );
