@@ -353,7 +353,7 @@ export function CalendarDialog({
         {confirmDelete && canDelete && (
           <div
             data-editor-panel=""
-            className="min-w-0 rounded-panel border border-solid border-border bg-panel p-3"
+            className="min-w-0 rounded-panel border border-solid border-border p-3"
           >
             <div className="flex min-w-0 flex-col gap-3">
               <div className="m-0 text-sm font-semibold" role="alert">

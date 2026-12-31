@@ -110,7 +110,7 @@ export function AdminTiers({
                 <article
                   key={tier.id}
                   data-default={tier.isDefault || undefined}
-                  className="rounded-lg border border-solid border-border bg-panel p-4 tabular-nums [overflow-wrap:anywhere] data-[default]:border-primary/40 data-[default]:bg-selected"
+                  className="rounded-lg border border-solid border-border p-4 tabular-nums [overflow-wrap:anywhere] data-[default]:border-secondary data-[default]:bg-selected"
                 >
                   <div className="flex min-w-0 items-center justify-between gap-2 pb-3">
                     <div className="flex min-w-0 flex-wrap items-center gap-2">

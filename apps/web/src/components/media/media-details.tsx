@@ -268,7 +268,7 @@ export function MediaDetails({
       {docked ? (
         <aside
           aria-label={t("details")}
-          className="scrollbar-none sticky top-[calc(var(--app-shell-header-offset)+1rem)] max-h-[calc(100dvh-var(--app-shell-header-offset)-2rem)] min-w-0 overflow-auto overscroll-contain rounded-control border border-solid border-border bg-panel p-4 [&_*]:focus-visible:scroll-mt-4 [&_*]:focus-visible:scroll-mb-28 [&_input]:max-w-full [&_select]:max-w-full [&_[aria-current=page]]:max-w-full [&_[aria-current=page]]:overflow-x-auto [&_[role=tablist]]:max-w-full"
+          className="scrollbar-none sticky top-[calc(var(--app-shell-header-offset)+1rem)] max-h-[calc(100dvh-var(--app-shell-header-offset)-2rem)] min-w-0 overflow-auto overscroll-contain rounded-control surface-frosted p-4 [&_*]:focus-visible:scroll-mt-4 [&_*]:focus-visible:scroll-mb-28 [&_input]:max-w-full [&_select]:max-w-full [&_[aria-current=page]]:max-w-full [&_[aria-current=page]]:overflow-x-auto [&_[role=tablist]]:max-w-full"
         >
           {content}
         </aside>

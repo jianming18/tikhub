@@ -73,7 +73,7 @@ function SaveBar({
     for (const group of changed) group.ref.current?.requestSubmit();
   }
   return (
-    <div className="sticky bottom-0 z-[5] mt-auto flex flex-wrap items-center justify-end gap-[0.55rem] border-t border-solid border-border bg-sidebar px-[0.4rem] py-3 max-[28em]:static @max-[29rem]:grid @max-[29rem]:grid-cols-2 @max-[29rem]:gap-1.5 @max-[29rem]:px-0 @max-[29rem]:py-2 @max-[29rem]:[&_button]:px-1 [&_span[role=status]]:me-auto [&_span[role=status]]:text-xs [&_span[role=status]]:text-muted-foreground @max-[29rem]:[&_span[role=status]]:col-span-full">
+    <div className="sticky bottom-0 z-[5] mt-auto flex flex-wrap items-center justify-end gap-[0.55rem] border-t border-solid border-border surface-sidebar-sticky px-[0.4rem] py-3 max-[28em]:static @max-[29rem]:grid @max-[29rem]:grid-cols-2 @max-[29rem]:gap-1.5 @max-[29rem]:px-0 @max-[29rem]:py-2 @max-[29rem]:[&_button]:px-1 [&_span[role=status]]:me-auto [&_span[role=status]]:text-xs [&_span[role=status]]:text-muted-foreground @max-[29rem]:[&_span[role=status]]:col-span-full">
       <span role="status">{settings("unsavedChanges")}</span>
       <Button
         size="sm"

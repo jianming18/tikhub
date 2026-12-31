@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { OverviewHour } from "@tikhub/shared";
 import { describe, expect, it } from "vitest";
 import {
@@ -64,6 +67,34 @@ describe("ticker chart data", () => {
         color: chartColors.neutral,
       },
     ]);
+  });
+
+  it("keeps lightweight-charts colors in sync with the CSS theme", () => {
+    const css = readFileSync(
+      resolve(dirname(fileURLToPath(import.meta.url)), "../../app/globals.css"),
+      "utf8",
+    );
+    const colors = new Map(
+      Array.from(
+        css.matchAll(/--color-([a-z0-9-]+):\s*(#[0-9a-fA-F]{6})\s*;/g),
+      ).map((match) => [match[1], match[2].toLowerCase()]),
+    );
+    const pairs = {
+      positive: "positive",
+      negative: "negative",
+      neutral: "secondary",
+      panel: "panel",
+      canvas: "canvas",
+      foreground: "foreground",
+      muted: "muted-foreground",
+      border: "border",
+    } as const;
+    for (const [key, token] of Object.entries(pairs)) {
+      expect(colors.get(token), `--color-${token}`).toBeDefined();
+      expect(chartColors[key as keyof typeof pairs], key).toBe(
+        colors.get(token),
+      );
+    }
   });
 
   it("indexes hours by chart timestamp", () => {

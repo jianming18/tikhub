@@ -16,8 +16,7 @@ export function AdminStats({
     <div
       className={cn(
         "@container min-w-0 tabular-nums",
-        !borderless &&
-          "rounded-panel border border-solid border-border bg-panel",
+        !borderless && "rounded-panel surface-frosted",
       )}
       ref={ref}
     >

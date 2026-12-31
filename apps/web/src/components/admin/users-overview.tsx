@@ -77,7 +77,7 @@ export function UsersOverview({
   return (
     <section
       aria-label={t("title")}
-      className="min-w-0 overflow-hidden rounded-panel border border-solid border-border bg-panel"
+      className="min-w-0 overflow-hidden rounded-panel surface-frosted"
     >
       <AdminStats borderless>
         <article>

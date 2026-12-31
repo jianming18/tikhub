@@ -113,7 +113,7 @@ export function MediaPicker({
     >
       {preview ? (
         busy && (
-          <div className="pointer-events-auto mx-auto flex w-[min(100%,16rem)] min-w-0 flex-col gap-2 rounded-panel border border-border bg-panel/92 p-4 shadow-panel backdrop-blur-sm">
+          <div className="pointer-events-auto mx-auto flex w-[min(100%,16rem)] min-w-0 flex-col gap-2 rounded-panel surface-overlay p-4">
             <div
               className="m-0 text-xs font-medium text-foreground"
               aria-live="polite"
@@ -195,7 +195,7 @@ export function MediaPicker({
         </VideoDrop>
       )}
       {file && selected && upload.phase === "idle" && (
-        <div className="pointer-events-auto mx-auto w-fit rounded-full border border-border bg-panel/92 px-3 py-1 shadow-panel backdrop-blur-sm">
+        <div className="pointer-events-auto mx-auto w-fit rounded-full surface-overlay px-3 py-1">
           <InspectionStatus id={selected.id} refresh={onChange} />
         </div>
       )}

@@ -4,7 +4,8 @@ import { cn } from "@/lib/cn";
 
 const variants = {
   default: "bg-primary text-primary-foreground hover:bg-focus",
-  outline: "border-border bg-panel text-foreground hover:border-hover",
+  outline:
+    "border-border bg-panel text-foreground hover:border-hover hover:bg-selected",
   ghost: "bg-transparent text-foreground hover:bg-muted",
   destructive: "bg-foreground text-primary-foreground hover:bg-focus",
 };

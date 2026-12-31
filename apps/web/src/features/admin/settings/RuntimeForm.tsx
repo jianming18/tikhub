@@ -50,7 +50,7 @@ export function AdminSystemSettings({
     <div
       className={cn(
         "flex min-w-0 scroll-mt-20 flex-col gap-4 tabular-nums focus-visible:outline-2 focus-visible:outline-focus",
-        "[&_.text-xs]:font-medium [&_.text-xs]:text-primary [&_[data-editor-panel]]:min-w-0 [&_[data-editor-panel]]:rounded-panel [&_[data-editor-panel]]:border [&_[data-editor-panel]]:border-solid [&_[data-editor-panel]]:border-border [&_[data-editor-panel]]:bg-panel [&_[data-editor-panel]]:p-[var(--panel-padding)] [&_[data-editor-panel]]:text-xs [&_[data-editor-panel]]:[overflow-wrap:anywhere]",
+        "[&_.text-xs]:font-medium [&_.text-xs]:text-primary [&_[data-editor-panel]]:min-w-0 [&_[data-editor-panel]]:rounded-panel [&_[data-editor-panel]]:surface-frosted [&_[data-editor-panel]]:p-[var(--panel-padding)] [&_[data-editor-panel]]:text-xs [&_[data-editor-panel]]:[overflow-wrap:anywhere]",
         "[&_input]:scroll-my-24 [&_input]:tabular-nums [&_small]:block [&_small]:text-xs [&_small]:leading-normal [&_small]:text-muted-foreground",
       )}
     >

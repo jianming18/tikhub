@@ -72,7 +72,7 @@ export function StorageOverview({
     <>
       <section
         aria-label={t("trend")}
-        className="min-w-0 overflow-hidden rounded-panel border border-solid border-border bg-panel"
+        className="min-w-0 overflow-hidden rounded-panel surface-frosted"
       >
         {showStats && (
           <AdminStats borderless>

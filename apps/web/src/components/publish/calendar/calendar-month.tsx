@@ -150,7 +150,7 @@ export function CalendarMonth({
   const selectedEntries = selectedDay ? (buckets.get(selectedDay) ?? []) : [];
   return (
     <section
-      className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-panel border border-solid border-border bg-panel"
+      className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-panel surface-frosted"
       aria-label={t("month")}
     >
       {header}

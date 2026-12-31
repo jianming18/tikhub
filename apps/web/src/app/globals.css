@@ -3,30 +3,46 @@
 @import "tailwindcss/utilities.css" layer(utilities);
 
 @theme static {
-  --color-canvas: #faf9f5;
-  --color-sidebar: #f5f4ee;
-  --color-panel: #f5f4ef;
-  --color-muted: #e9e6dc;
-  --color-selected: #ede9de;
-  --color-border: #8f8c7d;
-  --color-hover: #7f7c6c;
-  --color-focus: #b35333;
-  --color-foreground: #3d3929;
-  --color-muted-foreground: #666561;
-  --color-primary: #b35333;
+  --color-canvas: #f0f3f9;
+  --color-sidebar: #e7eef8;
+  --color-panel: #f8fafd;
+  --color-muted: #dfe7f2;
+  --color-selected: #d9e5f5;
+  --color-border: #5877a1;
+  --color-hover: #2a65ae;
+  --color-focus: #1d4f90;
+  --color-foreground: #1b2a3f;
+  --color-muted-foreground: #3f5169;
+  --color-primary: #2a65ae;
   --color-primary-foreground: #ffffff;
+  --color-secondary: #698fc0;
+  --color-secondary-foreground: #10203a;
+  --color-accent: #dbaca0;
+  --color-accent-foreground: #1b2a3f;
+  --color-divider: rgb(88 119 161 / 0.3);
+  --color-panel-frosted: rgb(248 250 253 / 0.58);
+  --color-panel-overlay: rgb(249 251 254 / 0.88);
+  --color-panel-sticky: rgb(246 249 253 / 0.92);
+  --color-sidebar-frosted: rgb(231 238 248 / 0.6);
+  --color-sidebar-sticky: rgb(244 248 253 / 0.66);
+  --color-muted-sticky: rgb(223 231 242 / 0.92);
+  --color-panel-border: rgb(255 255 255 / 0.88);
+  --color-panel-border-strong: rgb(255 255 255 / 0.96);
   --radius-control: 10px;
   --radius-panel: 16px;
   --radius-dialog: 18px;
-  --shadow-panel: 0 1px 3px rgb(20 20 19 / 0.06);
-  --color-chart-1: #b05730;
-  --color-chart-2: #9c87f5;
-  --color-chart-3: #176c6b;
-  --color-chart-4: #b77a16;
-  --color-positive: #047857;
-  --color-positive-muted: #ecfdf5;
-  --color-negative: #be123c;
-  --color-negative-muted: #fff1f2;
+  --shadow-panel:
+    0 16px 40px -18px rgb(42 101 174 / 0.32), 0 2px 6px rgb(27 42 63 / 0.06);
+  --shadow-overlay:
+    0 28px 70px -24px rgb(42 101 174 / 0.42), 0 4px 12px rgb(27 42 63 / 0.1);
+  --color-chart-1: #2a65ae;
+  --color-chart-2: #698fc0;
+  --color-chart-3: #b98274;
+  --color-chart-4: #3d7f8f;
+  --color-positive: #0b7261;
+  --color-positive-muted: #e3f4ef;
+  --color-negative: #b4233f;
+  --color-negative-muted: #fce9ed;
 }
 
 @layer base {
@@ -34,6 +50,56 @@
     color-scheme: light;
     accent-color: var(--color-primary);
     --panel-padding: 1.25rem;
+    --app-backdrop:
+      radial-gradient(
+        ellipse 78% 72% at 8% 10%,
+        rgb(219 172 160 / 0.58) 0%,
+        rgb(219 172 160 / 0.32) 28%,
+        rgb(219 172 160 / 0.11) 52%,
+        transparent 76%
+      ),
+      radial-gradient(
+        ellipse 82% 78% at 92% 88%,
+        rgb(105 143 192 / 0.43) 0%,
+        rgb(105 143 192 / 0.22) 30%,
+        rgb(105 143 192 / 0.08) 55%,
+        transparent 78%
+      ),
+      radial-gradient(
+        ellipse 68% 62% at 68% 22%,
+        rgb(255 255 255 / 0.86) 0%,
+        rgb(255 255 255 / 0.4) 34%,
+        transparent 72%
+      ),
+      radial-gradient(
+        ellipse 64% 60% at 18% 86%,
+        rgb(178 208 240 / 0.56) 0%,
+        rgb(178 208 240 / 0.2) 38%,
+        transparent 74%
+      ),
+      radial-gradient(
+        ellipse 54% 52% at 50% 48%,
+        rgb(242 190 218 / 0.34) 0%,
+        transparent 70%
+      ),
+      radial-gradient(
+        ellipse 50% 48% at 88% 42%,
+        rgb(180 236 220 / 0.3) 0%,
+        transparent 72%
+      ),
+      radial-gradient(
+        ellipse 48% 46% at 100% 0%,
+        rgb(178 208 240 / 0.35) 0%,
+        transparent 72%
+      ),
+      linear-gradient(
+        118deg,
+        #f8ece8 0%,
+        #f4f1f7 25%,
+        #edf3fb 50%,
+        #e0ecf9 75%,
+        #d1e3f5 100%
+      );
   }
   *,
   *::before,
@@ -45,7 +111,10 @@
   }
   body {
     margin: 0;
-    background: var(--color-canvas);
+    background-color: var(--color-canvas);
+    background-image: var(--app-backdrop);
+    background-repeat: no-repeat;
+    background-attachment: fixed;
     color: var(--color-foreground);
     font:
       1rem / 1.5 system-ui,
@@ -115,6 +184,42 @@
     outline-offset: 2px;
   }
 }
+
+@utility app-canvas {
+  background-color: var(--color-canvas);
+  background-image: var(--app-backdrop);
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+}
+
+@utility surface-frosted {
+  border: 1px solid var(--color-panel-border);
+  background-color: var(--color-panel-frosted);
+  box-shadow: var(--shadow-panel);
+  -webkit-backdrop-filter: blur(28px) saturate(1.8) brightness(1.04);
+  backdrop-filter: blur(28px) saturate(1.8) brightness(1.04);
+}
+
+@utility surface-overlay {
+  border: 1px solid var(--color-panel-border-strong);
+  background-color: var(--color-panel-overlay);
+  box-shadow: var(--shadow-overlay);
+  -webkit-backdrop-filter: blur(32px) saturate(1.85) brightness(1.06);
+  backdrop-filter: blur(32px) saturate(1.85) brightness(1.06);
+}
+
+@utility surface-sidebar {
+  background-color: var(--color-sidebar-frosted);
+  -webkit-backdrop-filter: blur(28px) saturate(1.7) brightness(1.03);
+  backdrop-filter: blur(28px) saturate(1.7) brightness(1.03);
+}
+
+@utility surface-sidebar-sticky {
+  background-color: var(--color-sidebar-sticky);
+  -webkit-backdrop-filter: blur(28px) saturate(1.7) brightness(1.03);
+  backdrop-filter: blur(28px) saturate(1.7) brightness(1.03);
+}
+
 @utility scrollbar-none {
   scrollbar-width: none;
   &::-webkit-scrollbar {

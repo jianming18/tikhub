@@ -7,9 +7,10 @@ import { Button } from "./button";
 export const Dialog = D.Root,
   DialogTrigger = D.Trigger,
   DialogClose = D.Close;
-const overlayStyle = "fixed inset-0 z-[300] bg-foreground/40";
+const overlayStyle =
+  "fixed inset-0 z-[300] bg-foreground/40 backdrop-blur-[2px]";
 const dialogStyle =
-  "scrollbar-none fixed left-1/2 top-1/2 z-[300] max-h-[90vh] w-[min(32rem,90vw)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto overscroll-contain rounded-dialog bg-panel p-6 text-foreground shadow-panel wrap-anywhere";
+  "scrollbar-none fixed left-1/2 top-1/2 z-[300] max-h-[90vh] w-[min(32rem,90vw)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto overscroll-contain rounded-dialog surface-overlay p-6 text-foreground wrap-anywhere";
 export function DialogContent({
   children,
   className,

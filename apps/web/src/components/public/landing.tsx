@@ -158,7 +158,7 @@ export async function Landing({ signedIn }: { signedIn: boolean }) {
       <section
         id="security"
         aria-labelledby="security-title"
-        className="mb-20 scroll-mt-5 [&_h2]:text-[2.35rem] [&_h2]:tracking-tight flex items-start gap-6 p-10 [&_p]:max-w-[71ch] min-w-0 rounded-panel border border-solid border-border bg-panel text-foreground shadow-panel"
+        className="mb-20 scroll-mt-5 [&_h2]:text-[2.35rem] [&_h2]:tracking-tight flex items-start gap-6 p-10 [&_p]:max-w-[71ch] min-w-0 rounded-panel surface-frosted text-foreground"
       >
         <span
           aria-hidden="true"

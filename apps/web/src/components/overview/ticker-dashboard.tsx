@@ -102,7 +102,7 @@ export function TickerDashboard({
 
   return (
     <section
-      className="relative flex min-h-0 min-w-0 flex-1 flex-col gap-3.5 rounded-panel border border-solid border-border bg-panel px-7 pb-[18px] pt-[22px] shadow-panel"
+      className="relative flex min-h-0 min-w-0 flex-1 flex-col gap-3.5 rounded-panel surface-frosted px-7 pb-[18px] pt-[22px]"
       aria-label={t("regionLabel")}
     >
       <div className="flex items-end justify-between gap-8">
@@ -162,7 +162,7 @@ export function TickerDashboard({
           {(["tiktok", "youtube"] as const).map((platform) => (
             <div
               key={platform}
-              className="flex items-center justify-between gap-4 rounded-xl border border-solid border-border/45 bg-canvas/55 px-3.5 py-[9px]"
+              className="flex items-center justify-between gap-4 rounded-panel surface-frosted px-3.5 py-[9px]"
             >
               <div className="flex items-center gap-2 text-[13px] font-semibold">
                 <span

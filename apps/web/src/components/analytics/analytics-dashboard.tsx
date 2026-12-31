@@ -239,7 +239,7 @@ export function AnalyticsDashboard() {
         data={trends.data}
         error={!!trends.error}
       />
-      <section className="flex min-w-0 flex-col rounded-panel border border-solid border-border bg-panel p-5 print:break-inside-avoid [&_h2]:m-0 [&_h2]:text-base [&_h2]:font-semibold [&_h2]:leading-[1.55] [&_p]:[overflow-wrap:anywhere]">
+      <section className="flex min-w-0 flex-col rounded-panel surface-frosted p-5 print:break-inside-avoid [&_h2]:m-0 [&_h2]:text-base [&_h2]:font-semibold [&_h2]:leading-[1.55] [&_p]:[overflow-wrap:anywhere]">
         <Ranking
           key={videos}
           scope={scope}
@@ -431,7 +431,7 @@ function Ranking({
         </div>
       </div>
       <section
-        className="mt-[7px] overflow-auto print:overflow-visible [&_table]:whitespace-nowrap [&_table]:text-xs [&_table_tr]:h-auto [&_td]:py-[5px] [&_th]:bg-[color-mix(in_srgb,var(--color-border)_50%,transparent)] [&_th]:py-1 [&_th]:text-[0.72rem] [&_th]:font-medium [&_th]:text-muted-foreground print:[&_table]:whitespace-normal print:[&_table]:text-[8px] [&_:is(td,th):nth-child(n+6)]:text-right"
+        className="mt-[7px] overflow-auto print:overflow-visible [&_table]:whitespace-nowrap [&_table]:text-xs [&_table_tr]:h-auto [&_td]:py-[5px] [&_th]:bg-muted [&_th]:py-1 [&_th]:text-[0.72rem] [&_th]:font-medium [&_th]:text-muted-foreground print:[&_table]:whitespace-normal print:[&_table]:text-[8px] [&_:is(td,th):nth-child(n+6)]:text-right"
         // biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard scrolling for wide tables
         tabIndex={0}
         aria-label={t("ranking")}

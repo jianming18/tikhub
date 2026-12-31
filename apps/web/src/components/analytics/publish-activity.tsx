@@ -43,7 +43,7 @@ export function PublishActivity({
   } satisfies ChartConfig;
 
   return (
-    <section className="scrollbar-none flex h-full min-h-0 min-w-0 flex-col overflow-y-auto overscroll-contain rounded-panel border border-solid border-border bg-panel p-5 print:break-inside-avoid [&_h2]:m-0 [&_h2]:text-base [&_h2]:font-semibold [&_h2]:leading-[1.55]">
+    <section className="scrollbar-none flex h-full min-h-0 min-w-0 flex-col overflow-y-auto overscroll-contain rounded-panel surface-frosted p-5 print:break-inside-avoid [&_h2]:m-0 [&_h2]:text-base [&_h2]:font-semibold [&_h2]:leading-[1.55]">
       <div className="mb-3 flex min-w-0 flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-[6px]">
           <h2>{t("activity")}</h2>

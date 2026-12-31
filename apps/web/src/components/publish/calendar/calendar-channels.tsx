@@ -30,7 +30,7 @@ export function CalendarChannels({
     <aside
       aria-label={t("account")}
       className={cn(
-        "flex w-full shrink-0 flex-col gap-2.5 rounded-panel border border-solid border-border bg-panel p-3 transition-[width] duration-150 lg:self-stretch",
+        "flex w-full shrink-0 flex-col gap-2.5 rounded-panel surface-frosted p-3 transition-[width] duration-150 lg:self-stretch",
         collapsed ? "lg:w-[76px] lg:items-center lg:px-2" : "lg:w-[260px]",
       )}
     >

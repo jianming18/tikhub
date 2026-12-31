@@ -85,12 +85,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div
       className={cn(
-        "min-h-dvh bg-canvas text-foreground [--app-shell-header-offset:3rem]",
+        "min-h-dvh app-canvas text-foreground [--app-shell-header-offset:3rem]",
         media && "[--app-shell-header-offset:4rem]",
         compact ? "[--sidebar-width:4rem]" : "[--sidebar-width:12.5rem]",
       )}
     >
-      <header className="sticky top-0 z-40 ml-[var(--sidebar-width)] h-[var(--app-shell-header-offset)] border-0 border-b border-solid border-border bg-sidebar">
+      <header className="sticky top-0 z-40 ml-[var(--sidebar-width)] h-[var(--app-shell-header-offset)] border-0 border-b border-solid border-border surface-sidebar-sticky">
         <div className="h-full gap-2 justify-between flex min-w-0 items-center mx-6">
           <div className="gap-2 flex min-w-0 items-center">
             {pathname === "/publish" && (
@@ -161,7 +161,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <aside
         id="desktop-navigation"
         className={cn(
-          "scrollbar-none fixed inset-y-0 left-0 flex w-[var(--sidebar-width)] flex-col overflow-y-auto overscroll-contain border-0 border-r border-solid border-border bg-sidebar py-4",
+          "scrollbar-none fixed inset-y-0 left-0 flex w-[var(--sidebar-width)] flex-col overflow-y-auto overscroll-contain border-0 border-r border-solid border-border surface-sidebar py-4",
           compact ? "px-2" : "px-[11px]",
         )}
       >
