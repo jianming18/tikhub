@@ -90,7 +90,10 @@ export function VideoCompareDialog({
   results.forEach((result, idx) => {
     if (result.data) details[videoKey(videos[idx])] = result.data;
   });
-  const error = failedCount > 0 && Object.keys(details).length === 0;
+  const error =
+    results.length > 0 &&
+    failedCount === results.length &&
+    Object.keys(details).length === 0;
   const retrying = results.some(
     (result, idx) => failedResults[idx] && result.isFetching,
   );

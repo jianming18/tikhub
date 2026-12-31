@@ -10,6 +10,8 @@ const state = vi.hoisted(() => ({
   calls: [] as string[],
   failFirst: false,
   failSecond: true,
+  holdFirst: false,
+  releaseFirst: null as null | (() => void),
 }));
 
 vi.mock("next-intl", () => {
@@ -58,6 +60,10 @@ vi.mock("@/lib/workspace-api", () => ({
       state.calls.push(url);
       const first = url.includes("video-1");
       const second = url.includes("video-2");
+      if (first && state.holdFirst)
+        await new Promise<void>((resolve) => {
+          state.releaseFirst = resolve;
+        });
       if ((first && state.failFirst) || (second && state.failSecond))
         throw "NETWORK";
       return {
@@ -133,6 +139,8 @@ beforeEach(() => {
   state.calls.length = 0;
   state.failFirst = false;
   state.failSecond = true;
+  state.holdFirst = false;
+  state.releaseFirst = null;
 });
 
 afterEach(async () => {
@@ -208,6 +216,22 @@ describe("VideoCompareDialog partial failure", () => {
       "部分作品数据加载失败，图表已跳过未加载的作品。",
     );
     expect(button("重试")).toBeUndefined();
+    client.clear();
+  });
+
+  it("does not show the overall error while another video is still loading", async () => {
+    state.failSecond = true;
+    state.holdFirst = true;
+    const client = await renderDialog();
+    expect(document.body.textContent).not.toContain("暂时无法读取数据");
+    expect(document.querySelector('[data-testid="line-chart"]')).not.toBeNull();
+    await act(async () => {
+      state.releaseFirst?.();
+    });
+    await flush();
+    await flush();
+    expect(document.body.textContent).not.toContain("暂时无法读取数据");
+    expect(document.querySelector('[data-testid="line-chart"]')).not.toBeNull();
     client.clear();
   });
 

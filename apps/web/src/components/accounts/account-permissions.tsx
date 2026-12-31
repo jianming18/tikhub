@@ -27,7 +27,7 @@ export function AccountPermissions({
   return (
     <div className="gap-2 flex min-w-0 flex-col">
       <h3 className="m-0 font-semibold text-sm">{t("permissions")}</h3>
-      {(!known || complete || grantedScopes?.length) && (
+      {(!known || complete || (grantedScopes?.length ?? 0) > 0) && (
         <div
           className={
             complete || !known

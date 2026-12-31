@@ -23,9 +23,11 @@ const dayIndices = [0, 1, 2, 3, 4, 5, 6] as const;
 export function PublishActivity({
   activity,
   error,
+  pending = false,
 }: {
   activity?: Activity;
   error: boolean;
+  pending?: boolean;
 }) {
   const t = useTranslations("Analytics");
   const f = useFormatter();
@@ -69,6 +71,8 @@ export function PublishActivity({
         <p className="m-0 py-8 text-center text-sm text-muted-foreground">
           {t("unavailable")}
         </p>
+      ) : pending ? (
+        <div className="min-h-[216px] flex-1" aria-busy="true" />
       ) : (
         <section
           className="flex min-h-[216px] flex-1 flex-col pt-1"

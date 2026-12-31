@@ -307,6 +307,7 @@ function Composer({
                 <PublishActivity
                   activity={activity.data?.analytics?.activity}
                   error={!!activity.error}
+                  pending={activity.loading}
                 />
               }
               onChange={editForm}
