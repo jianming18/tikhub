@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   HOUR_MS,
   nextUtcHour,
+  overviewPath,
   retryDelay,
   settleDelay,
 } from "./ticker-schedule";
@@ -30,5 +31,14 @@ describe("ticker schedule", () => {
     expect([0, 1, 2, 3].map(settleDelay)).toEqual([
       30_000, 60_000, 120_000, 120_000,
     ]);
+  });
+
+  it("encodes the display zone in the overview query", () => {
+    expect(overviewPath("Asia/Shanghai")).toBe(
+      "/api/overview?zone=Asia%2FShanghai",
+    );
+    expect(overviewPath("America/New_York")).toBe(
+      "/api/overview?zone=America%2FNew_York",
+    );
   });
 });

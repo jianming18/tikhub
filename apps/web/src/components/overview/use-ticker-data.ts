@@ -1,12 +1,17 @@
 "use client";
 
-import { type OverviewData, overviewSchema } from "@tikhub/shared";
+import {
+  type OverviewData,
+  overviewSchema,
+  utcHourStart,
+} from "@tikhub/shared";
 import { useEffect, useState } from "react";
 import { fetchApi } from "@/lib/api-fetch";
 import type { WorkspaceError } from "@/lib/workspace-api";
 import {
   currentHourPending,
   nextUtcHour,
+  overviewPath,
   retryDelay,
   settleDelay,
 } from "./ticker-schedule";
@@ -18,19 +23,28 @@ type TickerState = {
   loading: boolean;
 };
 
-export function useTickerData(userId: string | null): TickerState {
+export function useTickerData(
+  userId: string | null,
+  zone: string | null = "Asia/Shanghai",
+): TickerState {
   const [state, setState] = useState<TickerState>({
     data: null,
     error: null,
     nextAt: null,
-    loading: Boolean(userId),
+    loading: Boolean(userId && zone),
   });
 
   useEffect(() => {
-    if (!userId) {
-      setState({ data: null, error: null, nextAt: null, loading: false });
+    if (!userId || !zone) {
+      setState({
+        data: null,
+        error: null,
+        nextAt: null,
+        loading: Boolean(userId && zone),
+      });
       return;
     }
+    const activeZone = zone;
     setState({ data: null, error: null, nextAt: null, loading: true });
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -83,16 +97,16 @@ export function useTickerData(userId: string | null): TickerState {
       running = true;
       controller = new AbortController();
       try {
-        const result = await fetchApi("/api/overview", overviewSchema, {
-          signal: controller.signal,
-        });
+        const result = await fetchApi(
+          overviewPath(activeZone),
+          overviewSchema,
+          { signal: controller.signal },
+        );
         if (cancelled) return;
         if (result.ok) {
           attempt = 0;
           const next = nextUtcHour(Date.now());
-          const currentHour = Date.parse(
-            result.data.hours.find((hour) => hour.current)?.hour ?? "",
-          );
+          const currentHour = utcHourStart(new Date()).getTime();
           if (currentHourPending(result.data)) {
             if (settleHour !== currentHour) {
               settleHour = currentHour;
@@ -149,7 +163,7 @@ export function useTickerData(userId: string | null): TickerState {
       controller?.abort();
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [userId]);
+  }, [userId, zone]);
 
   return state;
 }

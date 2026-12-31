@@ -1,4 +1,4 @@
-import type { OverviewHour } from "@tikhub/shared";
+import type { OverviewMinute } from "@tikhub/shared";
 import type {
   BaselineData,
   HistogramData,
@@ -22,40 +22,59 @@ export const chartColors = {
   negativeFillBottom: "rgba(180, 35, 63, 0.2)",
 } as const;
 
-export function chartTime(hour: string): UTCTimestamp {
-  return Math.floor(Date.parse(hour) / 1000) as UTCTimestamp;
+const minuteMs = 60_000;
+const minutesPerDay = 1440;
+
+export function chartTime(dayDate: string, minuteIndex: number): UTCTimestamp {
+  const [year, month, day] = dayDate.split("-").map(Number);
+  return (Math.floor(Date.UTC(year, month - 1, day) / 1000) +
+    minuteIndex * (minuteMs / 1000)) as UTCTimestamp;
+}
+
+export function axisTickLabel(time: Time, dayDate: string): string {
+  const start = Number(chartTime(dayDate, 0));
+  const index = Math.round((Number(time) - start) / (minuteMs / 1000));
+  if (index < 0) return "";
+  if (index >= minutesPerDay) return "24:00";
+  const hours = Math.floor(index / 60);
+  const minutes = index % 60;
+  return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
 }
 
 export function priceSeriesData(
-  hours: OverviewHour[],
+  minutes: OverviewMinute[],
+  dayDate: string,
 ): (BaselineData<Time> | WhitespaceData<Time>)[] {
-  return hours.map((hour) => {
-    const time = chartTime(hour.hour);
-    return hour.change.percent === null
+  return minutes.map((minute, index) => {
+    const time = chartTime(dayDate, index);
+    return minute.changePercent === null
       ? { time }
-      : { time, value: hour.change.percent };
+      : { time, value: minute.changePercent };
   });
 }
 
 export function volumeSeriesData(
-  hours: OverviewHour[],
+  minutes: OverviewMinute[],
+  dayDate: string,
 ): (HistogramData<Time> | WhitespaceData<Time>)[] {
-  return hours.map((hour) => {
-    const time = chartTime(hour.hour);
-    if (hour.newViews === null) return { time };
-    const direction = hour.change.value;
+  return minutes.map((minute, index) => {
+    const time = chartTime(dayDate, index);
+    if (minute.newViews === null) return { time };
     const color =
-      direction === null || direction === 0
+      minute.newViews === 0
         ? chartColors.neutral
-        : direction > 0
+        : minute.newViews > 0
           ? chartColors.positive
           : chartColors.negative;
-    return { time, value: hour.newViews, color };
+    return { time, value: minute.newViews, color };
   });
 }
 
-export function hourIndexByTime(hours: OverviewHour[]) {
+export function minuteIndexByTime(dayDate: string, count: number) {
   return new Map<number, number>(
-    hours.map((hour, index) => [chartTime(hour.hour), index] as const),
+    Array.from(
+      { length: count },
+      (_, index) => [Number(chartTime(dayDate, index)), index] as const,
+    ),
   );
 }

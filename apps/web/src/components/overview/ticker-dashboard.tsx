@@ -1,6 +1,6 @@
 "use client";
 
-import type { OverviewData, OverviewHour } from "@tikhub/shared";
+import type { OverviewData, OverviewHourBoundary } from "@tikhub/shared";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { type ReactNode, useMemo } from "react";
 import { cn } from "@/lib/cn";
@@ -62,18 +62,17 @@ export function TickerDashboard({
   };
   const arrow = (value: number | null) =>
     value === null || value === 0 ? "" : value > 0 ? "↑" : "↓";
-  const changeText = (hour: OverviewHour) => {
+  const changeText = (hour: OverviewHourBoundary) => {
     if (hour.change.value === null) return "—";
     return hour.change.percent === null
       ? `${arrow(hour.change.value)} ${signed(hour.change.value)}`
       : `${arrow(hour.change.value)} ${percent(hour.change.percent)}`;
   };
-  const changeDirection = (hour: OverviewHour) =>
+  const changeDirection = (hour: OverviewHourBoundary) =>
     directionOf(hour.change.value);
   const currentNewDirection = directionOf(data.summary.newViews);
   const totalNewDirection = directionOf(data.summary.totalNewViews);
-  const changeDirectionValue = directionOf(data.summary.change.value);
-  const marqueeItem = (hour: OverviewHour, copy: boolean) => (
+  const marqueeItem = (hour: OverviewHourBoundary, copy: boolean) => (
     <span
       key={`${copy ? "copy-" : ""}${hour.hour}`}
       className="whitespace-nowrap text-[12.5px] text-foreground"
@@ -122,13 +121,13 @@ export function TickerDashboard({
             </Badge>
             <Badge
               label={t("changeFromPrevious")}
-              direction={changeDirectionValue}
+              direction={currentNewDirection}
             >
-              {data.summary.change.value === null
+              {data.summary.changePercent === null
                 ? "—"
-                : `${arrow(data.summary.change.value)} ${signed(data.summary.change.value)}${data.summary.change.percent === null ? "" : ` (${percent(data.summary.change.percent)})`}`}
+                : `${arrow(data.summary.newViews)} ${percent(data.summary.changePercent)}`}
             </Badge>
-            <Badge label={t("totalNew24h")} direction={totalNewDirection}>
+            <Badge label={t("totalNewDay")} direction={totalNewDirection}>
               {arrow(data.summary.totalNewViews)}{" "}
               {signed(data.summary.totalNewViews)}
             </Badge>
@@ -184,7 +183,7 @@ export function TickerDashboard({
                   />
                 </div>
                 <div className="text-xs text-muted-foreground">
-                  {t("platformNew24h", {
+                  {t("platformNewDay", {
                     value: signed(data.platforms[platform].totalNewViews),
                   })}
                 </div>
@@ -202,7 +201,7 @@ export function TickerDashboard({
           {data.hours.map((hour) => marqueeItem(hour, true))}
         </div>
       </section>
-      <TickerChart hours={data.hours} zone={zone} />
+      <TickerChart day={data.day} minutes={data.minutes} zone={zone} />
     </section>
   );
 }

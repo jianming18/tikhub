@@ -6,29 +6,30 @@ import {
 } from "@tikhub/db";
 import {
   type OverviewData,
+  overviewDefaultZone,
+  overviewWindow,
   type ProfileUser,
   socialAccountStatusSchema,
   userRoleSchema,
   userStatusSchema,
-  utcHourStart,
 } from "@tikhub/shared";
 import { and, desc, eq, gte, lt, lte, ne } from "drizzle-orm";
 import { DatabaseService } from "../../common/database.service.js";
 import { aggregateTicker, type TickerSnapshot } from "./ticker.js";
 
-const hourMs = 3_600_000;
-const baselineHours = 2;
-
 @Injectable()
 export class OverviewService {
   constructor(private readonly database: DatabaseService) {}
 
-  async getOverview(user: ProfileUser): Promise<OverviewData> {
+  async getOverview(
+    user: ProfileUser,
+    zone = overviewDefaultZone,
+  ): Promise<OverviewData> {
     const db = this.database.getDb();
     const now = new Date();
-    const currentHour = utcHourStart(now);
-    const windowStart = new Date(currentHour.getTime() - 23 * hourMs);
-    const rangeStart = new Date(windowStart.getTime() - baselineHours * hourMs);
+    const window = overviewWindow(now, zone);
+    const currentHour = window.lastBoundary;
+    const rangeStart = window.firstHour;
     const scope = and(
       ne(socialAccounts.status, socialAccountStatusSchema.enum.disconnected),
       user.role === userRoleSchema.enum.admin
@@ -87,6 +88,7 @@ export class OverviewService {
       [...recent, ...earlier] as TickerSnapshot[],
       now,
       currentHourPending,
+      zone,
     );
   }
 }
