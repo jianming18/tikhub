@@ -13,8 +13,8 @@ export function AuthShell({ children }: { children: ReactNode }) {
   const t = useTranslations("Home");
   return (
     <AuthPreviewProvider>
-      <div className="grid min-h-dvh grid-cols-1 grid-rows-[auto_auto_1fr_auto] bg-canvas text-foreground">
-        <header className="border-0 border-b border-solid border-border bg-sidebar">
+      <div className="grid min-h-dvh grid-cols-1 grid-rows-[auto_auto_1fr_auto] app-canvas text-foreground">
+        <header className="border-0 border-b border-solid border-border surface-sidebar">
           <div className="mx-auto w-full px-8 min-h-16 py-2 max-w-[1200px] flex min-w-0 items-center flex-wrap gap-2 justify-between">
             <Brand href="/" />
           </div>

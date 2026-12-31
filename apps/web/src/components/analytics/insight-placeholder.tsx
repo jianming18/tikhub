@@ -18,7 +18,7 @@ export function EmptyPanel({
   const Icon = icons[kind];
   const height = kind === "activity" ? 178 : 250;
   return (
-    <section className="min-w-0 rounded-panel border border-solid border-border bg-panel p-5 print:break-inside-avoid [&_h2]:m-0 [&_h2]:text-base [&_h2]:font-semibold [&_h2]:leading-[1.55] [&_p]:[overflow-wrap:anywhere]">
+    <section className="min-w-0 rounded-panel surface-frosted p-5 print:break-inside-avoid [&_h2]:m-0 [&_h2]:text-base [&_h2]:font-semibold [&_h2]:leading-[1.55] [&_p]:[overflow-wrap:anywhere]">
       <h2>{kind === "trend" ? i("trends") : t(kind)}</h2>
       <div
         className="gap-2 justify-center items-center flex min-w-0 flex-col"

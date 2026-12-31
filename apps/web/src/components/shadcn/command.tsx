@@ -19,7 +19,7 @@ export function Command({
     <CommandPrimitive
       data-slot="command"
       className={cn(
-        "flex h-full w-full flex-col overflow-hidden rounded-dialog bg-panel text-foreground",
+        "flex h-full w-full flex-col overflow-hidden rounded-dialog bg-transparent text-foreground",
         className,
       )}
       {...props}

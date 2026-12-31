@@ -9,11 +9,13 @@ export function Toaster() {
       richColors={false}
       toastOptions={{
         style: {
-          background: "var(--color-panel)",
+          background: "var(--color-panel-overlay)",
           color: "var(--color-foreground)",
-          border: "1px solid var(--color-border)",
+          border: "1px solid var(--color-panel-border-strong)",
           borderRadius: "var(--radius-panel)",
-          boxShadow: "var(--shadow-panel)",
+          boxShadow: "var(--shadow-overlay)",
+          backdropFilter: "blur(32px) saturate(1.85) brightness(1.06)",
+          WebkitBackdropFilter: "blur(32px) saturate(1.85) brightness(1.06)",
         },
         classNames: {
           description: "text-muted-foreground",

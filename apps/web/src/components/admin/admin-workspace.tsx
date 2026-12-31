@@ -183,7 +183,7 @@ function AdminNavigation({
     <>
       <h1 className="sr-only">{labels("title")}</h1>
       <TabsList
-        className="sticky top-[var(--app-shell-header-offset)] z-[5] flex flex-nowrap overflow-x-auto rounded-t-[0.56rem] bg-sidebar shadow-[inset_0_-1px_var(--color-border)] [scrollbar-color:var(--color-hover)_transparent] [scrollbar-width:thin] before:hidden"
+        className="sticky top-[var(--app-shell-header-offset)] z-[5] flex flex-nowrap overflow-x-auto rounded-t-[0.56rem] surface-sidebar-sticky shadow-[inset_0_-1px_var(--color-border)] [scrollbar-color:var(--color-hover)_transparent] [scrollbar-width:thin] before:hidden"
         ref={navigation}
         aria-label={t("sections")}
       >
@@ -260,7 +260,7 @@ function AdminDashboard() {
   }, []);
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-4 tabular-nums [--admin-dirty:var(--color-muted-foreground)] [--admin-pending:var(--color-foreground)] [&>[data-admin-health]]:justify-between [&_[data-admin-section]]:rounded-panel [&_[data-admin-section]]:border [&_[data-admin-section]]:border-solid [&_[data-admin-section]]:border-border [&_[data-admin-section]]:bg-panel [&_[data-admin-section]]:p-[var(--panel-padding)]">
+    <div className="flex min-w-0 flex-1 flex-col gap-4 tabular-nums [--admin-dirty:var(--color-muted-foreground)] [--admin-pending:var(--color-foreground)] [&>[data-admin-health]]:justify-between [&_[data-admin-section]]:rounded-panel [&_[data-admin-section]]:surface-frosted [&_[data-admin-section]]:p-[var(--panel-padding)]">
       <AdminHealthBar response={health} refresh={refreshHealth} />
       <Tabs
         onValueChange={(value) => changeTab(parseAdminTab(value))}

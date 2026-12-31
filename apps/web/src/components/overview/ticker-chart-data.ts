@@ -8,14 +8,18 @@ import type {
 } from "lightweight-charts";
 
 export const chartColors = {
-  positive: "#047857",
-  negative: "#be123c",
-  neutral: "#8f8c7d",
-  panel: "#f5f4ef",
-  canvas: "#faf9f5",
-  foreground: "#3d3929",
-  muted: "#666561",
-  border: "#8f8c7d",
+  positive: "#0b7261",
+  negative: "#b4233f",
+  neutral: "#698fc0",
+  panel: "#f8fafd",
+  canvas: "#f0f3f9",
+  foreground: "#1b2a3f",
+  muted: "#3f5169",
+  border: "#5877a1",
+  positiveFillTop: "rgba(11, 114, 97, 0.2)",
+  positiveFillBottom: "rgba(11, 114, 97, 0.02)",
+  negativeFillTop: "rgba(180, 35, 63, 0.02)",
+  negativeFillBottom: "rgba(180, 35, 63, 0.2)",
 } as const;
 
 export function chartTime(hour: string): UTCTimestamp {

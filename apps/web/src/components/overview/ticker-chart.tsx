@@ -66,15 +66,15 @@ export function TickerChart({
       const common = {
         autoSize: true,
         layout: {
-          background: { color: chartColors.panel },
+          background: { color: "transparent" },
           textColor: chartColors.muted,
           fontSize: 11,
           fontFamily: 'system-ui, "Noto Sans SC", sans-serif',
           attributionLogo: false,
         },
         grid: {
-          vertLines: { color: "rgba(143, 140, 125, 0.16)" },
-          horzLines: { color: "rgba(143, 140, 125, 0.16)" },
+          vertLines: { visible: false },
+          horzLines: { visible: false },
         },
         crosshair: {
           mode: lw.CrosshairMode.Normal,
@@ -118,11 +118,11 @@ export function TickerChart({
       const priceSeries = priceChart.addSeries(lw.BaselineSeries, {
         baseValue: { type: "price", price: 0 },
         topLineColor: chartColors.positive,
-        topFillColor1: "rgba(4, 120, 87, 0.18)",
-        topFillColor2: "rgba(4, 120, 87, 0.02)",
+        topFillColor1: chartColors.positiveFillTop,
+        topFillColor2: chartColors.positiveFillBottom,
         bottomLineColor: chartColors.negative,
-        bottomFillColor1: "rgba(190, 18, 60, 0.02)",
-        bottomFillColor2: "rgba(190, 18, 60, 0.18)",
+        bottomFillColor1: chartColors.negativeFillTop,
+        bottomFillColor2: chartColors.negativeFillBottom,
         lineWidth: 2,
         priceLineVisible: false,
         lastValueVisible: true,
@@ -284,7 +284,7 @@ export function TickerChart({
       />
       {hovered && hover && (
         <div
-          className="pointer-events-none absolute z-20 w-[240px] rounded-xl border border-solid border-border bg-canvas px-3 py-2.5 text-xs leading-[1.75] shadow-[0_4px_16px_rgb(20_20_19/0.14)]"
+          className="pointer-events-none absolute z-20 w-[240px] rounded-xl border border-solid border-panel-border-strong bg-panel-overlay shadow-overlay px-3 py-2.5 text-xs leading-[1.75]"
           role="tooltip"
           style={{
             left: hover.x > 400 ? hover.x - 12 : hover.x + 12,

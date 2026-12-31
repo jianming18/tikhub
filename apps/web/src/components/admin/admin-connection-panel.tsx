@@ -116,7 +116,7 @@ export function ConnectionPanel({
     <section
       data-editor-panel=""
       className={cn(
-        "min-w-0 grid grid-cols-[minmax(0,1fr)] gap-y-2 rounded-panel border border-solid border-border bg-panel p-[var(--panel-padding)] tabular-nums [overflow-wrap:anywhere]",
+        "min-w-0 grid grid-cols-[minmax(0,1fr)] gap-y-2 rounded-panel surface-frosted p-[var(--panel-padding)] tabular-nums [overflow-wrap:anywhere]",
         "[&_fieldset]:gap-2 [&_form_label]:block [&_label]:text-sm",
       )}
       ref={actions.panel}

@@ -56,10 +56,15 @@ const textPairs = [
   ["primary-foreground", "primary"],
   ["primary", "canvas"],
   ["primary", "panel"],
+  ["primary", "selected"],
+  ["secondary-foreground", "secondary"],
+  ["accent-foreground", "accent"],
   ["positive", "canvas"],
   ["positive", "panel"],
+  ["positive", "positive-muted"],
   ["negative", "canvas"],
   ["negative", "panel"],
+  ["negative", "negative-muted"],
 ] as const;
 
 const boundaryPairs = [

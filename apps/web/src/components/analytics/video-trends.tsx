@@ -137,7 +137,7 @@ export function VideoTrends({
                 aria-label={t("dailyTotals")}
               >
                 <table className="w-full border-collapse text-left text-sm tabular-nums">
-                  <TableHeader>
+                  <TableHeader className="bg-transparent">
                     <TableRow>
                       <TableHead scope="col">{t("sampleDate")}</TableHead>
                       {series.map((s) => (

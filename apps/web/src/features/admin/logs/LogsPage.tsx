@@ -180,7 +180,7 @@ export function AdminLogCenter({
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4">
       <section
-        className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 rounded-panel border border-solid border-border bg-panel p-[var(--panel-padding)] shadow-panel"
+        className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 rounded-panel surface-frosted p-[var(--panel-padding)]"
         aria-busy={query.loading}
       >
         <fieldset

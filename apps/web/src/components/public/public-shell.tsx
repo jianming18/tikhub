@@ -72,14 +72,14 @@ export async function PublicShell({
   ]);
 
   return (
-    <div className="flex min-h-svh flex-col bg-canvas text-foreground">
+    <div className="flex min-h-svh flex-col app-canvas text-foreground">
       <a
         href="#main-content"
-        className="absolute top-2 left-2 z-10 -translate-y-[150%] rounded-control bg-panel px-4 py-3 text-foreground focus:translate-y-0"
+        className="absolute top-2 left-2 z-10 -translate-y-[150%] rounded-control surface-overlay px-4 py-3 text-foreground focus:translate-y-0"
       >
         {t("skip")}
       </a>
-      <header className="border-0 border-b border-solid border-border bg-sidebar">
+      <header className="border-0 border-b border-solid border-border surface-sidebar">
         <div className="mx-auto w-full px-8 grid min-h-16 grid-cols-[1fr_auto_1fr] items-center gap-3 py-2 max-w-[1200px]">
           <Brand href="/" />
           <nav
@@ -100,7 +100,7 @@ export async function PublicShell({
       <main id="main-content" tabIndex={-1} className="flex-1">
         {children}
       </main>
-      <footer className="border-0 border-t border-solid border-border bg-sidebar py-6 wrap-anywhere [&_nav_a]:underline">
+      <footer className="border-0 border-t border-solid border-border surface-sidebar py-6 wrap-anywhere [&_nav_a]:underline">
         <div className="mx-auto w-full px-8 max-w-[1200px]">
           <div className="flex min-w-0 items-center flex-wrap gap-6 justify-between">
             <Brand href="/" />

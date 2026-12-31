@@ -107,7 +107,7 @@ export function useFieldAi(
     comparison: candidate && (
       <div
         data-editor-panel=""
-        className="min-w-0 rounded-panel border border-solid border-border bg-panel p-3"
+        className="min-w-0 rounded-panel surface-frosted p-3"
       >
         <div className="flex min-w-0 flex-col gap-2">
           <div className="m-0 text-sm font-semibold">{t("aiCandidate")}</div>

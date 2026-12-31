@@ -38,7 +38,7 @@ export function SelectContent({
         position={position}
         sideOffset={sideOffset}
         className={cn(
-          "z-[350] max-h-[var(--radix-select-content-available-height)] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-control border border-solid border-border bg-panel text-foreground shadow-panel",
+          "z-[350] max-h-[var(--radix-select-content-available-height)] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-control surface-overlay text-foreground",
           className,
         )}
         {...props}

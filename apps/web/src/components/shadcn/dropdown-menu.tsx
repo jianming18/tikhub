@@ -19,7 +19,7 @@ export function DropdownMenuContent({
         align={align}
         sideOffset={sideOffset}
         className={cn(
-          "scrollbar-none z-[350] max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-44 overflow-y-auto overscroll-contain rounded-control border border-solid border-border bg-panel p-1 text-foreground shadow-panel",
+          "scrollbar-none z-[350] max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-44 overflow-y-auto overscroll-contain rounded-control surface-overlay p-1 text-foreground",
           className,
         )}
         {...props}

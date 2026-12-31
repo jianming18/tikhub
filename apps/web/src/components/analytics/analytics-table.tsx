@@ -46,6 +46,7 @@ export function AnalyticsTable({
         size={columns.length > 3 ? "lg" : "md"}
       >
         <TableViewport
+          className="rounded-control bg-panel-overlay"
           minWidth={Math.max(310, columns.length * 72)}
           maxHeight="52dvh"
           style={{ contain: "inline-size" }}
@@ -53,8 +54,8 @@ export function AnalyticsTable({
           aria-label={label}
           tabIndex={0}
         >
-          <table className="w-full border-collapse whitespace-nowrap text-left text-sm tabular-nums [&_tbody_th]:font-medium [&_thead]:sticky [&_thead]:top-0 [&_thead]:z-10 [&_tr>:not(:first-child)]:text-right [&_tr>th:first-child]:sticky [&_tr>th:first-child]:left-0 [&_tr>th:first-child]:z-[1] [&_tr>th:first-child]:bg-panel [&_tr>th:first-child]:shadow-[1px_0_var(--color-border)]">
-            <TableHeader>
+          <table className="w-full border-collapse whitespace-nowrap text-left text-sm tabular-nums [&_tbody_th]:font-medium [&_thead]:sticky [&_thead]:top-0 [&_thead]:z-10 [&_thead_th]:z-20 [&_thead_th]:bg-panel [&_tr>:not(:first-child)]:text-right [&_tr>th:first-child]:sticky [&_tr>th:first-child]:left-0 [&_tr>th:first-child]:z-[1] [&_tr>th:first-child]:bg-panel [&_tr>th:first-child]:shadow-[1px_0_var(--color-border)]">
+            <TableHeader className="bg-panel">
               <TableRow>
                 {columns.map((col) => (
                   <TableHead scope="col" key={col}>

@@ -243,7 +243,7 @@ export function SiteOverview({
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 [&>div]:@container">
         <div
           data-editor-panel=""
-          className="min-w-0 rounded-panel border border-solid border-border bg-panel p-[var(--panel-padding)] text-xs [overflow-wrap:anywhere]"
+          className="min-w-0 rounded-panel surface-frosted p-[var(--panel-padding)] text-xs [overflow-wrap:anywhere]"
         >
           <h3 className="m-0 text-lg">{t("credentials")}</h3>
           <div className="mt-3 grid grid-cols-2 gap-4 @max-[27rem]:grid-cols-1 [&>article+article]:border-s [&>article+article]:border-solid [&>article+article]:border-border [&>article+article]:ps-4 @max-[27rem]:[&>article+article]:border-s-0 @max-[27rem]:[&>article+article]:border-t @max-[27rem]:[&>article+article]:ps-0 @max-[27rem]:[&>article+article]:pt-3 [&>article]:flex [&>article]:flex-col [&>article]:gap-2.5 [&>article]:text-sm [&>article_b]:text-[0.86rem]">

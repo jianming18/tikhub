@@ -152,7 +152,7 @@ export function MediaItem({
   return (
     <article
       className={cn(
-        "group/card @container relative min-w-0 self-stretch overflow-hidden rounded-control border border-solid border-border bg-panel shadow-panel focus-within:border-hover hover:border-hover has-[[data-media-item]:focus-visible]:outline-2 has-[[data-media-item]:focus-visible]:outline-focus data-[current=true]:border-muted-foreground data-[current=true]:shadow-[0_0_0_1px_var(--color-muted-foreground)] motion-safe:transition-[border-color,box-shadow,color] motion-safe:duration-[160ms]",
+        "group/card @container relative min-w-0 self-stretch overflow-hidden rounded-control surface-frosted focus-within:border-hover hover:border-hover has-[[data-media-item]:focus-visible]:outline-2 has-[[data-media-item]:focus-visible]:outline-focus data-[current=true]:border-muted-foreground data-[current=true]:shadow-[0_0_0_1px_var(--color-muted-foreground)] motion-safe:transition-[border-color,box-shadow,color] motion-safe:duration-[160ms]",
       )}
       data-current={active}
       data-selected={selected}

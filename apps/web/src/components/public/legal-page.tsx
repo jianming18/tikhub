@@ -110,7 +110,7 @@ export async function LegalPage({ policy }: { policy: keyof typeof sections }) {
             </a>
           ))}
         </nav>
-        <article className="mt-6 p-10 wrap-anywhere [&_section]:scroll-mt-4 [&_section+section]:border-0 [&_section+section]:border-t [&_section+section]:border-solid [&_section+section]:border-border [&_section+section]:pt-6 min-w-0 rounded-panel border border-solid border-border bg-panel text-foreground shadow-panel">
+        <article className="mt-6 p-10 wrap-anywhere [&_section]:scroll-mt-4 [&_section+section]:border-0 [&_section+section]:border-t [&_section+section]:border-solid [&_section+section]:border-divider [&_section+section]:pt-6 min-w-0 rounded-panel surface-frosted text-foreground">
           <div className="flex min-w-0 flex-col gap-6">
             {sections[policy].map((section) => (
               <section key={section} id={section} tabIndex={-1}>

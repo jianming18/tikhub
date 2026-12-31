@@ -58,7 +58,7 @@ export function AccountSummary({
   };
   return (
     <section
-      className="grid grid-cols-4 gap-px overflow-hidden rounded-panel border border-solid border-border bg-border @max-[49rem]:grid-cols-2 @max-[18rem]:grid-cols-1 [&_strong]:text-[1.375rem] [&_strong]:font-semibold [&_strong]:leading-[1.875rem] [&_strong:not([class])]:text-foreground"
+      className="grid grid-cols-4 gap-px overflow-hidden rounded-panel border border-solid border-border bg-divider @max-[49rem]:grid-cols-2 @max-[18rem]:grid-cols-1 [&_strong]:text-[1.375rem] [&_strong]:font-semibold [&_strong]:leading-[1.875rem] [&_strong:not([class])]:text-foreground"
       aria-label={t("allStats")}
     >
       {filters.map((key) => {
@@ -241,7 +241,7 @@ function AccountCard({
   const { timestamp } = useDisplayDates();
   return (
     <article
-      className="min-w-0 rounded-panel border border-solid border-border bg-panel p-5"
+      className="min-w-0 rounded-panel surface-frosted p-5"
       aria-label={a.profile.alias ?? a.displayName}
     >
       <div className="w-full gap-2 justify-between flex min-w-0 flex-wrap items-center">
@@ -362,7 +362,7 @@ function ConnectionTable({
   const locale = useLocale();
   const { timestamp } = useDisplayDates();
   return (
-    <section className="min-w-0 rounded-panel border border-solid border-border bg-panel p-5">
+    <section className="min-w-0 rounded-panel surface-frosted p-5">
       <h2 className="m-0 mb-[0.63rem] flex items-center gap-[0.45rem] text-[0.86rem] font-semibold [&_svg]:shrink-0">
         {g("health")}
       </h2>

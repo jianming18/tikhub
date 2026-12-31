@@ -14,7 +14,7 @@ Node.js 与 pnpm 版本以根 [package.json](../../package.json) 的 `engines` �
 
 ## 2. 工作区命令
 
-内部包统一使用 `@tikhub/*` 命名空间。Web 现阶段仅维护简体中文（保留 `next-intl` 底座与稳定错误码，暂停英文及语言切换入口），配色遵循 `src/app/globals.css` 主题变量（已放开固定灰度限制）。
+内部包统一使用 `@tikhub/*` 命名空间。Web 现阶段仅维护简体中文（保留 `next-intl` 底座与稳定错误码，暂停英文及语言切换入口），配色遵循 `src/app/globals.css` 的「暮光雾蓝」主题变量（银白/雾蓝重复弥散渐变背景、微透明透底面板与蓝灰控件，见 [DESIGN.md](../../DESIGN.md)）。
 
 ```bash
 pnpm install --frozen-lockfile

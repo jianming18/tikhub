@@ -77,7 +77,7 @@ export function Sidebar({
                   onMouseEnter={prefetchData}
                   onFocus={prefetchData}
                   className={cn(
-                    "relative flex min-h-10 items-center gap-2 rounded-control px-2 text-[13px] font-semibold text-foreground no-underline hover:bg-selected focus-visible:bg-selected aria-[current=page]:bg-selected aria-[current=page]:before:absolute aria-[current=page]:before:left-0 aria-[current=page]:before:h-5 aria-[current=page]:before:w-[3px] aria-[current=page]:before:bg-foreground aria-[current=page]:before:content-['']",
+                    "relative flex min-h-10 items-center gap-2 rounded-control px-2 text-[13px] font-semibold text-foreground no-underline hover:bg-selected focus-visible:bg-selected aria-[current=page]:bg-selected aria-[current=page]:before:absolute aria-[current=page]:before:left-0 aria-[current=page]:before:h-5 aria-[current=page]:before:w-[3px] aria-[current=page]:before:bg-secondary aria-[current=page]:before:content-['']",
                     compact && "justify-center",
                   )}
                 >

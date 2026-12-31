@@ -161,7 +161,7 @@ export function AnalyticsPanels(props: PanelProps) {
     selected && available.includes(selected) ? selected : available[0];
   const trendPanel =
     data && metric ? (
-      <section className="flex min-h-0 min-w-0 flex-1 flex-col rounded-panel border border-solid border-border bg-panel p-5 print:break-inside-avoid [&_h2]:m-0 [&_h2]:text-base [&_h2]:font-semibold [&_h2]:leading-[1.55] [&_p]:[overflow-wrap:anywhere]">
+      <section className="flex min-h-0 min-w-0 flex-1 flex-col rounded-panel surface-frosted p-5 print:break-inside-avoid [&_h2]:m-0 [&_h2]:text-base [&_h2]:font-semibold [&_h2]:leading-[1.55] [&_p]:[overflow-wrap:anywhere]">
         <Plot key={metric} data={data} metric={metric} scope={props.scope} />
       </section>
     ) : (
@@ -183,7 +183,7 @@ export function AnalyticsPanels(props: PanelProps) {
             return (
               <section
                 key={key}
-                className="flex min-h-[9rem] min-w-0 flex-col justify-between gap-1.5 rounded-panel border border-solid border-border bg-panel p-5 print:break-inside-avoid [&_p]:[overflow-wrap:anywhere]"
+                className="flex min-h-[9rem] min-w-0 flex-col justify-between gap-1.5 rounded-panel surface-frosted p-5 print:break-inside-avoid [&_p]:[overflow-wrap:anywhere]"
               >
                 <p className="font-semibold m-0 text-sm">
                   {t(`metric.${key}`)}
@@ -202,7 +202,7 @@ export function AnalyticsPanels(props: PanelProps) {
           return (
             <button
               type="button"
-              className="flex min-h-[9rem] min-w-0 cursor-pointer flex-col justify-between rounded-panel border border-solid border-border bg-panel p-5 text-start text-foreground hover:bg-selected focus-visible:outline-2 focus-visible:outline-focus aria-pressed:border-focus aria-pressed:bg-[color-mix(in_srgb,var(--color-focus)_6%,var(--color-panel))] aria-pressed:shadow-[0_0_0_1px_var(--color-focus)] disabled:cursor-not-allowed disabled:opacity-50 print:break-inside-avoid [&_p]:[overflow-wrap:anywhere]"
+              className="flex min-h-[9rem] min-w-0 cursor-pointer flex-col justify-between rounded-panel surface-frosted p-5 text-start text-foreground hover:bg-selected focus-visible:outline-2 focus-visible:outline-focus aria-pressed:border-secondary aria-pressed:bg-[color-mix(in_srgb,var(--color-secondary)_14%,var(--color-panel))] aria-pressed:shadow-[0_0_0_1px_var(--color-secondary)] disabled:cursor-not-allowed disabled:opacity-50 print:break-inside-avoid [&_p]:[overflow-wrap:anywhere]"
               key={key}
               aria-pressed={metric === key}
               onClick={() => updateSearch({ metric: key })}
@@ -404,7 +404,7 @@ function Leaders({
     .sort((a, b) => b.value - a.value);
   const max = Math.max(1, ...entries.map((row) => Math.abs(row.value)));
   return (
-    <section className="flex min-h-0 min-w-0 flex-col rounded-panel border border-solid border-border bg-panel p-5 print:break-inside-avoid [&_h2]:m-0 [&_h2]:text-base [&_h2]:font-semibold [&_h2]:leading-[1.55] [&_p]:[overflow-wrap:anywhere]">
+    <section className="flex min-h-0 min-w-0 flex-col rounded-panel surface-frosted p-5 print:break-inside-avoid [&_h2]:m-0 [&_h2]:text-base [&_h2]:font-semibold [&_h2]:leading-[1.55] [&_p]:[overflow-wrap:anywhere]">
       <div className="mb-3 justify-between flex min-w-0 flex-wrap items-center gap-4">
         <h2>{t("leaders")}</h2>
         <SegmentedGroup
