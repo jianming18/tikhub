@@ -18,12 +18,10 @@ export function AnalyticsTable({
   title,
   columns,
   rows,
-  note,
 }: {
   title: string;
   columns: string[];
   rows: string[][];
-  note: string;
 }) {
   const t = useTranslations("Analytics");
   const business = useTranslations("Business");
@@ -47,7 +45,6 @@ export function AnalyticsTable({
         title={title}
         size={columns.length > 3 ? "lg" : "md"}
       >
-        <p className="mb-2 text-muted-foreground m-0 text-xs">{note}</p>
         <TableViewport
           minWidth={Math.max(310, columns.length * 72)}
           maxHeight="52dvh"

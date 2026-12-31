@@ -162,9 +162,6 @@ export function PublicContactEditor({
           <div className="flex min-w-0 flex-col gap-4">
             <div className="flex min-w-0 flex-col gap-5">
               <div className="flex min-w-0 flex-col gap-3">
-                <div className="m-0 text-xs text-muted-foreground">
-                  {t("supportEmailDescription")}
-                </div>
                 <div className="grid grid-cols-[minmax(0,1fr)] gap-4 @min-[34rem]:grid-cols-2">
                   <InputField
                     type="email"
@@ -189,9 +186,6 @@ export function PublicContactEditor({
                 </div>
               </div>
               <div className="flex min-w-0 flex-col gap-3">
-                <div className="m-0 text-xs text-muted-foreground">
-                  {t("policyDatesHint")}
-                </div>
                 <div className="grid grid-cols-1 gap-4 @min-[42rem]:grid-cols-2">
                   {policies.map((policy) => (
                     <div className="flex min-w-0 flex-col gap-2" key={policy}>
@@ -310,9 +304,6 @@ export function SiteEditor({
           <p className="m-0 mt-1 text-xs text-muted-foreground">
             {data.site.domain || admin("showSettings")}
           </p>
-        </div>
-        <div className="m-0 text-xs text-muted-foreground">
-          {t("domainImpact")}
         </div>
         <form
           className="flex flex-1 flex-col"

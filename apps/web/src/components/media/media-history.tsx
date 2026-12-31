@@ -14,7 +14,6 @@ import { Button } from "@/components/shadcn/button";
 import { StatusBadge } from "@/components/shadcn/status-badge";
 import {
   BusinessError,
-  BusinessLoading,
   PlatformBadge,
   WorkspacePagination,
 } from "@/components/workspace/workspace-ui";
@@ -47,10 +46,6 @@ export function MediaHistory({
     <div className="flex min-w-0 flex-col gap-2 border-t border-solid border-border pt-3">
       <h2 className="m-0 font-semibold text-base">{t("history")}</h2>
       <BusinessError error={history.error} />
-      {history.loading && !history.data && <BusinessLoading />}
-      {history.data?.items.length === 0 && (
-        <p className="text-muted-foreground m-0 text-xs">{t("noHistory")}</p>
-      )}
       {history.data?.items.map((record) => {
         const account = accounts.find((a) => a.id === record.socialAccountId);
         return (

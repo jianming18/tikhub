@@ -3,7 +3,6 @@
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/shadcn/button";
 import { SectionCard } from "@/components/shadcn/sections";
-import { Skeleton } from "@/components/shadcn/skeleton";
 import { useInvalidFieldFocus } from "@/components/shadcn/use-invalid-field-focus";
 import { BusinessError } from "@/components/workspace/workspace-ui";
 import { useDevSession } from "@/lib/dev-session";
@@ -24,8 +23,7 @@ export function SettingsWorkspace() {
         <div className="grid grid-cols-2 items-start gap-x-[0.95rem] gap-y-[0.65rem] @max-[33rem]:grid-cols-1 [&>div]:min-w-0">
           {labels.map((label) => (
             <div className="flex min-w-0 flex-col gap-[4px]" key={label}>
-              <span>{label}</span>
-              {profileError ? "—" : <Skeleton style={{ height: 36 }} />}
+              <span>{label}</span>—
             </div>
           ))}
         </div>

@@ -9,14 +9,12 @@ export type SavedSettings = (settings: AdminSettings) => void;
 
 export function SecretField({
   label,
-  hasSecret,
   readOnly,
   error,
   value,
   onChange,
 }: {
   label: string;
-  hasSecret: boolean;
   readOnly?: boolean;
   error?: string;
   value: string;
@@ -29,7 +27,6 @@ export function SecretField({
       value={value}
       readOnly={readOnly}
       error={error}
-      placeholder={hasSecret ? t("keepSecret") : undefined}
       autoComplete="new-password"
       toggleLabel={t("toggleSecret")}
       onChange={(event) => onChange(event.currentTarget.value)}

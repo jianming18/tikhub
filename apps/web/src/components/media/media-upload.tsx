@@ -201,9 +201,6 @@ export function MediaUpload({
         </p>
       )}
       {uploaded && <InspectionStatus id={uploaded} refresh={onUploaded} />}
-      {!uploaded && (
-        <p className="text-muted-foreground m-0 text-xs">{t("resumeHint")}</p>
-      )}
       <BusinessError
         error={error}
         retry={candidate ? () => void upload(candidate) : undefined}

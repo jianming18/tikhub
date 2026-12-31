@@ -9,7 +9,6 @@ vi.mock("next-intl", () => {
   const messages: Record<string, string> = {
     "Shell.profileMenu": "账号菜单",
     "Shell.signOut": "退出登录",
-    "Shell.loadingProfile": "正在加载账号资料",
     "Shell.roles.user": "普通用户",
     "Shell.roles.admin": "管理员",
     "Shell.collapseSidebar": "收起侧栏",

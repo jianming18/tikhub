@@ -25,7 +25,10 @@ export function useVirtualTicker(values: TickerValues) {
 
   useEffect(() => {
     setTicks({});
-    if (reduced || !visible) return;
+    const hasValues = (Object.keys(values) as TickerKey[]).some(
+      (key) => values[key] !== null,
+    );
+    if (reduced || !visible || !hasValues) return;
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let clear: ReturnType<typeof setTimeout> | undefined;

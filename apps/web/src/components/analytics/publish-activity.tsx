@@ -11,7 +11,6 @@ import {
   ChartTooltip,
   ChartTooltipContent,
 } from "@/components/shadcn/chart";
-import { Skeleton } from "@/components/shadcn/skeleton";
 import { AnalyticsTable } from "./analytics-table";
 
 type Activity = NonNullable<
@@ -23,13 +22,9 @@ const dayIndices = [0, 1, 2, 3, 4, 5, 6] as const;
 
 export function PublishActivity({
   activity,
-  timeZone,
-  loading,
   error,
 }: {
   activity?: Activity;
-  timeZone?: string;
-  loading: boolean;
   error: boolean;
 }) {
   const t = useTranslations("Analytics");
@@ -65,26 +60,14 @@ export function PublishActivity({
                   f.number(slotMap.get(`${day}:${hour}`)?.count ?? 0),
                 ),
               ])}
-              note={timeZone ? t("activityNote", { timeZone }) : ""}
             />
           )}
         </div>
-        {timeZone && (
-          <span className="text-xs text-muted-foreground">
-            {t("activityNote", { timeZone })}
-          </span>
-        )}
       </div>
 
-      {loading ? (
-        <Skeleton className="h-[196px] w-full" />
-      ) : error ? (
+      {error ? (
         <p className="m-0 py-8 text-center text-sm text-muted-foreground">
           {t("unavailable")}
-        </p>
-      ) : !activity || total === 0 ? (
-        <p className="m-0 py-8 text-center text-sm text-muted-foreground">
-          {t("emptyActivity")}
         </p>
       ) : (
         <section

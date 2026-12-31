@@ -22,7 +22,6 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/shadcn/button";
 import {
   CommandDialog,
-  CommandEmpty,
   CommandGroup,
   CommandInput,
   CommandItem,
@@ -84,11 +83,9 @@ export function CommandPalette({
         open={open}
         onOpenChange={setOpen}
         title={t("commandPalette.title")}
-        description={t("commandPalette.description")}
       >
         <CommandInput placeholder={t("commandPalette.placeholder")} />
         <CommandList>
-          <CommandEmpty>{t("commandPalette.empty")}</CommandEmpty>
           <CommandGroup heading={t("groups.workspace")}>
             <CommandItem
               value={`${t("nav.overview")} overview`}

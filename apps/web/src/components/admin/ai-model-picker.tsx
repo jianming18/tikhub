@@ -11,7 +11,6 @@ import { useId, useRef, useState } from "react";
 import { Button } from "@/components/shadcn/button";
 import {
   CommandDialog,
-  CommandEmpty,
   CommandInput,
   CommandItem,
   CommandList,
@@ -118,7 +117,6 @@ export function AiModelField({
         open={open}
         onOpenChange={setOpen}
         title={t("modelPickerTitle")}
-        description={t("modelPickerDescription")}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           syncButtonRef.current?.focus();
@@ -126,9 +124,6 @@ export function AiModelField({
       >
         <CommandInput placeholder={t("modelSearchPlaceholder")} />
         <CommandList className="p-1.5">
-          <CommandEmpty>
-            {models.length === 0 ? t("modelListEmpty") : t("modelSearchEmpty")}
-          </CommandEmpty>
           {models.map((item) => {
             const selected = item === value;
             return (

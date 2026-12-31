@@ -16,7 +16,6 @@ import { Button } from "@/components/shadcn/button";
 import { InputField, PasswordField } from "@/components/shadcn/editor-fields";
 import { FormActions } from "@/components/shadcn/form-actions";
 import { SectionCard } from "@/components/shadcn/sections";
-import { Skeleton } from "@/components/shadcn/skeleton";
 import { useInvalidFieldFocus } from "@/components/shadcn/use-invalid-field-focus";
 import { OverlayPanel } from "@/components/shadcn/workspace-elements";
 import {
@@ -122,19 +121,9 @@ export function QuotaSummary({ profile }: { profile?: Profile }) {
                       })}
                     </div>
                   )}
-                  {key === "publishQuota" && (
-                    <div className="m-0 text-xs text-muted-foreground">
-                      {personal("resetUTC")}
-                    </div>
-                  )}
                 </>
-              ) : profileError ? (
-                <div className="m-0 text-sm">— / —</div>
               ) : (
-                <>
-                  <Skeleton style={{ height: 20, width: "65%" }} />
-                  <Skeleton style={{ height: 8 }} />
-                </>
+                <div className="m-0 text-sm">— / —</div>
               )}
             </div>
           );
@@ -283,16 +272,12 @@ export function DeleteAccount({ profile }: { profile: Pick<Profile, "user"> }) {
   return (
     <SectionCard title={t("danger")}>
       <div className="flex min-w-0 flex-col items-start gap-4">
-        {admin ? (
+        {admin && (
           <div
             className="m-0 text-sm text-muted-foreground"
             id="admin-delete-reason"
           >
             {common(`errors.${ERROR_CODES.CANNOT_MODIFY_ADMIN}`)}
-          </div>
-        ) : (
-          <div className="m-0 text-sm text-muted-foreground">
-            {t("deleteDescription")}
           </div>
         )}
         <Button

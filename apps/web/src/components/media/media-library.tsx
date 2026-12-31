@@ -19,10 +19,8 @@ import { useTranslations } from "next-intl";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Button } from "@/components/shadcn/button";
 import { EmptyState } from "@/components/shadcn/sections";
-import { Skeleton } from "@/components/shadcn/skeleton";
 import {
   BusinessError,
-  BusinessLoading,
   BusinessNotice,
   WorkspacePagination,
 } from "@/components/workspace/workspace-ui";
@@ -247,9 +245,7 @@ export function MediaLibrary({ initialFile }: { initialFile?: string }) {
             </Button>
           )
         }
-      >
-        {t(filtering ? "noMatches" : "empty")}
-      </EmptyState>
+      />
     );
   }
 
@@ -339,7 +335,7 @@ export function MediaLibrary({ initialFile }: { initialFile?: string }) {
       />
       <div
         className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 data-[docked=true]:grid-cols-[minmax(0,1fr)_clamp(17.5rem,20vw,20rem)]"
-        data-docked={docked}
+        data-docked={docked && active ? "true" : undefined}
       >
         <div className="flex min-w-0 flex-col gap-3">
           {deleteRequested && (
@@ -348,7 +344,6 @@ export function MediaLibrary({ initialFile }: { initialFile?: string }) {
           <MediaResults
             table={view === "list"}
             busy={list.loading}
-            loading={list.loading && !list.data}
             feedback={feedback}
           >
             {matching.map((file) => (
@@ -369,23 +364,8 @@ export function MediaLibrary({ initialFile }: { initialFile?: string }) {
             total={page <= displayPage ? totalPages : 0}
             onChange={changePage}
           />
-          {linkedFile.loading && <BusinessLoading />}
           <BusinessError error={linkedFile.error} />
         </div>
-        {docked && !active && (
-          <aside className="scrollbar-none sticky top-[calc(var(--app-shell-header-offset)+1rem)] max-h-[calc(100dvh-var(--app-shell-header-offset)-2rem)] min-w-0 overflow-auto overscroll-contain rounded-control border border-solid border-border bg-panel p-4 [&_*]:focus-visible:scroll-mt-4 [&_*]:focus-visible:scroll-mb-28">
-            {list.loading || linkedFile.loading ? (
-              <>
-                <Skeleton style={{ aspectRatio: "16 / 9" }} />
-                <BusinessLoading />
-              </>
-            ) : (
-              <p className="text-muted-foreground m-0 text-sm">
-                {t("emptyDetail")}
-              </p>
-            )}
-          </aside>
-        )}
         {active && (
           <MediaDetails
             key={active.id}

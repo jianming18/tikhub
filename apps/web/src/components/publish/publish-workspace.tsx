@@ -9,7 +9,6 @@ import {
 } from "@tikhub/shared";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Skeleton } from "@/components/shadcn/skeleton";
 import { useDevSession } from "@/lib/dev-session";
 import { useWorkspaceQuery } from "@/lib/workspace-api";
 import type { CalendarSlot } from "./calendar/calendar-event";
@@ -78,16 +77,6 @@ function PublishContent({ accounts }: { accounts: PublishAccounts }) {
       {!accounts.data && (
         <div className="flex min-w-0 flex-col gap-3">
           <AccountFeedback query={accounts} />
-          {accounts.loading && (
-            <div className="grid min-w-0 grid-cols-2 gap-4" aria-busy="true">
-              <div className="flex min-w-0 flex-col gap-4">
-                <Skeleton style={{ height: 115 }} />
-                <Skeleton style={{ height: 186 }} />
-                <Skeleton style={{ height: 132 }} />
-              </div>
-              <Skeleton style={{ height: 465 }} className="hidden lg:flex" />
-            </div>
-          )}
         </div>
       )}
       {accounts.data && (

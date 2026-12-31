@@ -85,9 +85,6 @@ type ConnectionProps = {
   actions: Actions;
   active: boolean;
   enabled: boolean;
-  hasSecret: boolean;
-  configured: boolean;
-  detail: string;
   temporary?: boolean;
   dirty: boolean;
   toggle: (enabled: boolean) => void;
@@ -135,11 +132,6 @@ export function ConnectionPanel({
               {business("featureState", { state: active ? "active" : "off" })}
             </Badge>
           </div>
-          {ai && (
-            <p className="m-0 mt-1 text-xs text-muted-foreground">
-              {t("aiStateless")}
-            </p>
-          )}
         </div>
         <div className="flex min-w-0 flex-col gap-3">
           <div className="@container flex flex-col gap-2.5">

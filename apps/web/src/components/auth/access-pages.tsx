@@ -11,7 +11,6 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/shadcn/button";
-import { Skeleton } from "@/components/shadcn/skeleton";
 import { extractResetToken } from "@/lib/reset-token";
 import { AuthForm } from "./auth-form";
 import { AuthError, AuthHeading } from "./auth-messages";
@@ -84,20 +83,13 @@ function RegisterContent() {
   if (!flags.registrationEnabled)
     return <AuthError code={ERROR_CODES.REGISTRATION_DISABLED} />;
   return (
-    <>
-      {flags.smtpEnabled && (
-        <p className="m-0 text-muted-foreground text-sm">
-          {t("realRegistrationSmtpHint")}
-        </p>
-      )}
-      <AuthForm
-        schema={registrationSchema}
-        fields={["email", "name", "password", "confirmPassword"]}
-        path="/api/auth/sign-up/email"
-        submitLabel={t("register")}
-        onSuccess={() => setCreated(true)}
-      />
-    </>
+    <AuthForm
+      schema={registrationSchema}
+      fields={["email", "name", "password", "confirmPassword"]}
+      path="/api/auth/sign-up/email"
+      submitLabel={t("register")}
+      onSuccess={() => setCreated(true)}
+    />
   );
 }
 
@@ -124,17 +116,7 @@ function ForgotContent() {
     setToken(token);
   }, []);
 
-  if (token === undefined)
-    return (
-      <div
-        role="status"
-        aria-label={t("loading")}
-        className="flex min-w-0 flex-col gap-4"
-      >
-        <Skeleton className="h-[36px]" />
-        <Skeleton className="h-[40px]" />
-      </div>
-    );
+  if (token === undefined) return null;
   if (invalid)
     return (
       <div className="flex min-w-0 flex-col gap-3">
@@ -159,21 +141,16 @@ function ForgotContent() {
     );
   if (token) {
     return (
-      <>
-        <p className="m-0 text-muted-foreground text-sm">
-          {t("newPasswordHint")}
-        </p>
-        <AuthForm
-          key="/api/auth/reset-password"
-          schema={passwordResetSchema}
-          fields={["password", "confirmPassword"]}
-          path="/api/auth/reset-password"
-          submitLabel={t("savePassword")}
-          resetToken={token}
-          onInvalidReset={() => setInvalid(true)}
-          onSuccess={() => setComplete(true)}
-        />
-      </>
+      <AuthForm
+        key="/api/auth/reset-password"
+        schema={passwordResetSchema}
+        fields={["password", "confirmPassword"]}
+        path="/api/auth/reset-password"
+        submitLabel={t("savePassword")}
+        resetToken={token}
+        onInvalidReset={() => setInvalid(true)}
+        onSuccess={() => setComplete(true)}
+      />
     );
   }
   if (!flags) return null;
@@ -186,18 +163,13 @@ function ForgotContent() {
       </div>
     );
   return (
-    <>
-      <p className="m-0 text-muted-foreground text-sm">
-        {t("pages.forgot.description")}
-      </p>
-      <AuthForm
-        schema={passwordResetRequestSchema}
-        fields={["email"]}
-        path="/api/auth/request-password-reset"
-        submitLabel={t("sendReset")}
-        onSuccess={() => setSent(true)}
-      />
-    </>
+    <AuthForm
+      schema={passwordResetRequestSchema}
+      fields={["email"]}
+      path="/api/auth/request-password-reset"
+      submitLabel={t("sendReset")}
+      onSuccess={() => setSent(true)}
+    />
   );
 }
 
@@ -217,7 +189,7 @@ export function AuthAccessPage({
   return (
     <div className="flex min-w-0 flex-col gap-6">
       <AuthHeading page={page} />
-      <AuthGate page={page}>
+      <AuthGate>
         <Content loginTarget={loginTarget} />
       </AuthGate>
       {page !== "login" && (

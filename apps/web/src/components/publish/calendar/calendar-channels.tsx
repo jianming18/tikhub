@@ -87,11 +87,6 @@ export function CalendarChannels({
             {collapsed ? visible.length : t("allAccounts")}
           </span>
         </button>
-        {accounts && visible.length === 0 && !collapsed && (
-          <div className="px-2.5 py-4 text-center text-xs text-muted-foreground">
-            {t("noAccounts")}
-          </div>
-        )}
         {visible.map((account) => {
           const active = selectedId === account.id;
           return (

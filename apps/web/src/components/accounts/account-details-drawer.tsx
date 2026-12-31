@@ -12,7 +12,6 @@ import { useState } from "react";
 import type { z } from "zod";
 import { Badge } from "@/components/shadcn/badge";
 import { Button } from "@/components/shadcn/button";
-import { Skeleton } from "@/components/shadcn/skeleton";
 import { StatusBadge } from "@/components/shadcn/status-badge";
 import { OverlayPanel } from "@/components/shadcn/workspace-elements";
 import { useDiscardGuard } from "@/components/workspace/use-discard-guard";
@@ -97,11 +96,7 @@ export function AccountDetailsDrawer({
             (key) => (
               <div className="gap-2 flex min-w-0 flex-col" key={key}>
                 <h3 className="m-0 font-semibold text-sm">{t(key)}</h3>
-                {query.error ? (
-                  <p className="text-muted-foreground m-0">—</p>
-                ) : (
-                  <Skeleton className="h-[40px]" />
-                )}
+                <p className="text-muted-foreground m-0">—</p>
               </div>
             ),
           )}
@@ -234,11 +229,6 @@ function AccountDetailsContent({
       <p className="m-0 text-sm">
         {t("nextSync", { date: date(data.sync.nextSyncAt) })}
       </p>
-      {data.sync.historyPending && (
-        <p className="text-muted-foreground m-0 text-sm">
-          {t("historyPending")}
-        </p>
-      )}
       <p className="m-0 text-sm">
         {t("expires", { date: date(data.authorization.expiresAt) })}
       </p>

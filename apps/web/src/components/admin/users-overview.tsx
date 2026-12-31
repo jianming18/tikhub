@@ -17,7 +17,6 @@ import {
   ChartTooltip,
   ChartTooltipContent,
 } from "@/components/shadcn/chart";
-import { Skeleton } from "@/components/shadcn/skeleton";
 import { cn } from "@/lib/cn";
 import { formatMetric } from "@/lib/overview-format";
 import type { useWorkspaceQuery } from "@/lib/workspace-api";
@@ -85,9 +84,6 @@ export function UsersOverview({
           <b>{t("total")}</b>
           <div className="flex min-w-0 items-center flex-wrap justify-between gap-[4px]">
             <strong>{count(total)}</strong>
-            {!trend && summary.loading && (
-              <Skeleton style={{ width: "30%", height: 30 }} />
-            )}
             {trend && (
               <Sparkline
                 w="30%"

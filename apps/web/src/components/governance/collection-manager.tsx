@@ -16,7 +16,6 @@ import { useOverlayFocus } from "@/components/shadcn/use-overlay-focus";
 import { OverlayPanel } from "@/components/shadcn/workspace-elements";
 import {
   BusinessError,
-  BusinessLoading,
   WorkspaceConfirm,
   WorkspacePagination,
 } from "@/components/workspace/workspace-ui";
@@ -173,7 +172,6 @@ export function CollectionManager({
             </div>
           </form>
           <BusinessError error={action.error ?? query.error} />
-          {query.loading && !query.data && <BusinessLoading />}
           {query.data?.items.map((item) => (
             <div
               className="flex min-w-0 items-center justify-between gap-4"

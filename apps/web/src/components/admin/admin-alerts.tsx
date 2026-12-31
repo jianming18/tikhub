@@ -43,7 +43,6 @@ export function AdminAlerts({
   const t = useTranslations("AdminInsights");
   return (
     <AdminSection title={t("alerts")}>
-      <p className="m-0 text-sm text-muted-foreground">{t("alertAddress")}</p>
       <div
         className={`min-w-0 overflow-hidden rounded-control border border-solid border-border md:grid ${alertRowGrid}`}
       >
@@ -124,12 +123,6 @@ function SubscriptionForm({
   }
   const label = t(`alertTypes.${item.alertType}`);
   const thresholdLabel = t(`thresholds.${key}`);
-  const hint =
-    item.alertType === adminAlertTypeSchema.enum.redis_unavailable
-      ? t("redisHint")
-      : item.alertType === adminAlertTypeSchema.enum.outbox_backlog
-        ? t("dispatchHint")
-        : undefined;
   const thresholdError = fieldError("threshold");
   const cooldownError = fieldError("cooldownSeconds");
 
@@ -163,7 +156,7 @@ function SubscriptionForm({
           <h4 className="m-0 text-sm font-semibold leading-snug">{label}</h4>
           <p
             className="m-0 truncate text-xs leading-snug text-muted-foreground"
-            title={hint ?? thresholdLabel}
+            title={thresholdLabel}
           >
             {thresholdLabel}
           </p>

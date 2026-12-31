@@ -17,7 +17,6 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/shadcn/dialog";
-import { Skeleton } from "@/components/shadcn/skeleton";
 import { BusinessError } from "@/components/workspace/workspace-ui";
 import { fetchApi, jsonPost } from "@/lib/api-fetch";
 import { classifyFetchError, reportClientError } from "@/lib/client-errors";
@@ -202,14 +201,7 @@ function AccountMenu({
   const t = useTranslations("Shell");
   const business = useTranslations("Business");
   if (!role) return null;
-  if (!user && !profileError)
-    return (
-      <Skeleton
-        className="w-[26px] h-[26px] rounded-full"
-        role="status"
-        aria-label={t("loadingProfile")}
-      />
-    );
+  if (!user && !profileError) return null;
   const signOutMessage = signOutError
     ? business.has(`errors.${signOutError}`)
       ? business(`errors.${signOutError}`)

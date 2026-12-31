@@ -20,7 +20,6 @@ import {
   parseTagList,
   TagField,
 } from "@/components/shadcn/editor-fields";
-import { Skeleton } from "@/components/shadcn/skeleton";
 import { useFieldAi } from "./field-ai-actions";
 
 const platform = platformSchema.enum;
@@ -207,7 +206,6 @@ export function CopyFields({
               </span>
             )
           }
-          placeholder={t("tagsHint")}
           options={[]}
           value={value.tags}
           error={errors.includes("tags") && t("tagsError")}
@@ -231,7 +229,6 @@ export function CopyFields({
   );
 }
 
-export const ScheduleField = dynamic(
-  () => import("./schedule-field").then((m) => m.ScheduleField),
-  { loading: () => <Skeleton style={{ height: 60 }} /> },
+export const ScheduleField = dynamic(() =>
+  import("./schedule-field").then((m) => m.ScheduleField),
 );

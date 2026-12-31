@@ -2,7 +2,6 @@
 
 import { IconDatabase } from "@tabler/icons-react";
 import { useLocale, useTranslations } from "next-intl";
-import { Skeleton } from "@/components/shadcn/skeleton";
 import { useDevSession } from "@/lib/dev-session";
 import { formatBytes, formatR2Bytes } from "@/lib/overview-format";
 import { QuotaProgress } from "../workspace/quota-progress";
@@ -33,16 +32,7 @@ export function SidebarStatus() {
           limit={storageLimit}
           allBuckets={Boolean(profile.storageSummary)}
         />
-      ) : (
-        <div
-          className="gap-2 flex min-w-0 flex-col"
-          role="status"
-          aria-label={t("loadingProfile")}
-        >
-          <Skeleton className="h-[15px]" />
-          <Skeleton className="h-[15px]" />
-        </div>
-      )}
+      ) : null}
     </div>
   );
 }

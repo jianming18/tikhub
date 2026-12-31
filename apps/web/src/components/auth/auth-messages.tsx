@@ -12,11 +12,6 @@ export function AuthHeading({
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
       <h1 className="m-0 font-bold text-2xl">{t(`pages.${page}.title`)}</h1>
-      {page !== "forgot" && (
-        <p className="m-0 text-muted-foreground text-sm">
-          {t(`pages.${page}.description`)}
-        </p>
-      )}
     </div>
   );
 }

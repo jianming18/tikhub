@@ -29,7 +29,7 @@ export function AdminSettingsPanels({
   return (
     <div className="@container flex min-w-0 flex-col gap-4 [&_[id^=settings-]]:min-w-0 [&_[id^=settings-]]:focus-visible:outline-2 [&_[id^=settings-]]:focus-visible:outline-focus [&_button:not([role=switch])]:min-h-9">
       <div className="flex min-w-0 flex-col gap-4" id="settings-general">
-        <AdminListState {...settings} empty={false} />
+        <AdminListState {...settings} />
         {data && (
           <AdminSiteSettings
             initial={data}

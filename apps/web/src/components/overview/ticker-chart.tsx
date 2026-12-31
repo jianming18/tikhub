@@ -70,6 +70,7 @@ export function TickerChart({
           textColor: chartColors.muted,
           fontSize: 11,
           fontFamily: 'system-ui, "Noto Sans SC", sans-serif',
+          attributionLogo: false,
         },
         grid: {
           vertLines: { color: "rgba(143, 140, 125, 0.16)" },
@@ -275,10 +276,7 @@ export function TickerChart({
         className="min-h-0 w-full flex-[1.35]"
         data-testid="price-chart"
       />
-      <div className="flex items-center justify-between gap-4">
-        <h2 className="m-0 text-sm font-[650]">{t("volumeTitle")}</h2>
-        <span className="text-xs text-muted-foreground">{t("volumeNote")}</span>
-      </div>
+      <h2 className="m-0 text-sm font-[650]">{t("volumeTitle")}</h2>
       <div
         ref={volumeRef}
         className="min-h-0 w-full flex-[0.9]"

@@ -5,7 +5,6 @@ import {
 } from "@tikhub/shared";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
-import { Skeleton } from "@/components/shadcn/skeleton";
 import { BusinessError } from "@/components/workspace/workspace-ui";
 import {
   requestError,
@@ -95,7 +94,6 @@ export function useCreators(ids: string[]) {
         className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground"
         role="status"
       >
-        <Skeleton className="h-[18px] w-16 shrink-0" aria-hidden="true" />
         <span>{t("creatorLoading")}</span>
       </div>
     ) : (

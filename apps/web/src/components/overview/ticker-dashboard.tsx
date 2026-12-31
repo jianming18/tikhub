@@ -107,7 +107,6 @@ export function TickerDashboard({
     >
       <div className="flex items-end justify-between gap-8">
         <div className="min-w-0">
-          <p className="m-0 text-xs text-muted-foreground">{t("eyebrow")}</p>
           <h1 className="m-0 mt-0.5 text-[62px] font-[750] leading-[1.05] tracking-[-0.02em]">
             <TickerValue
               real={data.summary.views}

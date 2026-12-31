@@ -229,10 +229,8 @@ export function NodeEditor({
           disabled={form.pending || test.pending}
         >
           <div className="flex min-w-0 flex-col gap-2">
-            <div className="m-0 text-sm">{t("setupHelp")}</div>
             <InputField
               label={t("paste")}
-              placeholder={t("pasteHint")}
               autoComplete="off"
               value=""
               onChange={() => {}}
@@ -284,7 +282,6 @@ export function NodeEditor({
             >
               <InputField
                 label={t("fields.accountId")}
-                description={t("endpointHint")}
                 required
                 style={{ gridColumn: "1 / -1" }}
                 error={fieldError("accountId")}
@@ -355,23 +352,14 @@ export function NodeEditor({
                     setValues({ ...values, status: state.data });
                 }}
               />
-              <div className="m-0 text-xs text-muted-foreground">
-                {t("statusHelp")}
-              </div>
               <AdminCapacityInput
                 label={t("capacityLimit")}
-                description={t("capacityHint")}
                 error={fieldError("capacityLimitBytes")}
                 value={capacity}
                 onChange={setCapacity}
               />
             </div>
           </div>
-          {node?.hasCredentials && (
-            <div className="m-0 text-xs text-muted-foreground">
-              {admin("keepSecret")}
-            </div>
-          )}
           {report && (
             <div className="flex min-w-0 flex-col gap-[4px]" role="status">
               <div className="m-0 text-sm">

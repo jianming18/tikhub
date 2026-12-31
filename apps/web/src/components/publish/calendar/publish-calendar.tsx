@@ -9,12 +9,8 @@ import {
   type SocialAccount,
 } from "@tikhub/shared";
 import { useSearchParams } from "next/navigation";
-import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
-import {
-  BusinessError,
-  BusinessLoading,
-} from "@/components/workspace/workspace-ui";
+import { BusinessError } from "@/components/workspace/workspace-ui";
 import { useClientTimeZone, useDisplayDates } from "@/lib/display-preferences";
 import { updateSearch } from "@/lib/workspace-search";
 import { usePublishPages } from "../use-publish-pages";
@@ -35,7 +31,6 @@ export function PublishCalendar({
   onCreate: (slot: CalendarSlot) => void;
   onRefresh: () => void;
 }) {
-  const t = useTranslations("PublishCalendar");
   const { zone } = useDisplayDates();
   const clientZone = useClientTimeZone();
   const [now, setNow] = useState(() => new Date());
@@ -67,16 +62,9 @@ export function PublishCalendar({
   const visibleItems = data.items?.filter(
     (item) => item.status !== "cancelled",
   );
-  const loading = !clientZone || data.loading;
-  const notice = (loading || data.error || visibleItems?.length === 0) && (
+  const notice = data.error && (
     <div className="border-b border-solid border-border px-4 py-3">
-      {loading && <BusinessLoading />}
       <BusinessError error={data.error} />
-      {visibleItems?.length === 0 && (
-        <div className="m-0 text-sm text-muted-foreground" role="status">
-          {t("emptyMonth")}
-        </div>
-      )}
     </div>
   );
   const items = visibleItems ?? [];

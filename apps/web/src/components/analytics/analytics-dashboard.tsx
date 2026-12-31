@@ -53,7 +53,6 @@ import { useWorkspaceQuery } from "@/lib/workspace-api";
 import { useMediaQuery } from "@/lib/workspace-hooks";
 import { updateSearch } from "@/lib/workspace-search";
 import { formatDuration } from "../media/media-duration";
-import { TableState } from "../workspace/table-state";
 import { useAnalyticsScope } from "./analytics-export";
 import { AnalyticsPanels } from "./analytics-panels";
 import { engagementRate } from "./analytics-series";
@@ -238,7 +237,6 @@ export function AnalyticsDashboard() {
         platform={platform}
         disconnected={accounts.data?.length === 0}
         data={trends.data}
-        loading={trends.loading}
         error={!!trends.error}
       />
       <section className="flex min-w-0 flex-col rounded-panel border border-solid border-border bg-panel p-5 print:break-inside-avoid [&_h2]:m-0 [&_h2]:text-base [&_h2]:font-semibold [&_h2]:leading-[1.55] [&_p]:[overflow-wrap:anywhere]">
@@ -470,16 +468,6 @@ function Ranking({
             </TableRow>
           </TableHeader>
           <TableBody>
-            <TableState
-              columns={
-                9 +
-                Number(rankBy === videoRankSchema.enum.growth) +
-                (extra ? 2 : 0)
-              }
-              loading={result.loading}
-            >
-              {null}
-            </TableState>
             {result.data?.items.map((v, index) => {
               const { views, likes, comments } = v.metrics;
               const rate = engagementRate(v);
@@ -497,7 +485,6 @@ function Ranking({
                       aria-label={t("compareSelect", {
                         title: v.title ?? v.platformVideoId,
                       })}
-                      title={limitReached ? t("compareMax") : undefined}
                       onCheckedChange={() => toggleVideo(v)}
                     />
                   </TableCell>
@@ -613,9 +600,7 @@ function Ranking({
               </Link>
             </Button>
           }
-        >
-          {i("noRankedVideos")}
-        </EmptyState>
+        ></EmptyState>
       )}
       <WorkspacePagination
         className="pt-3"

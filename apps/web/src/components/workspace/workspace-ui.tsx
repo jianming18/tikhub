@@ -24,7 +24,6 @@ import { type ReactNode, useEffect, useRef } from "react";
 import { Badge } from "@/components/shadcn/badge";
 import { Button } from "@/components/shadcn/button";
 import { PageHeader } from "@/components/shadcn/sections";
-import { Skeleton } from "@/components/shadcn/skeleton";
 import { useOverlayFocus } from "@/components/shadcn/use-overlay-focus";
 import { OverlayPanel } from "@/components/shadcn/workspace-elements";
 import { cn } from "@/lib/cn";
@@ -62,12 +61,7 @@ function WorkspaceHeading({
   page: "accounts" | "calendar" | "media" | "publish" | "settings";
 }) {
   const t = useTranslations("Workspace");
-  return (
-    <PageHeader
-      title={t(`${page}.title`)}
-      description={t(`${page}.description`)}
-    />
-  );
+  return <PageHeader title={t(`${page}.title`)} />;
 }
 
 export function BusinessError({
@@ -107,21 +101,6 @@ export function BusinessError({
           )}
         </div>
       )}
-    </div>
-  );
-}
-
-export function BusinessLoading() {
-  const t = useTranslations("Business");
-  return (
-    <div
-      className="flex min-w-0 flex-col gap-2 py-3"
-      role="status"
-      aria-label={t("loading")}
-    >
-      <Skeleton style={{ height: 16, width: "38%" }} />
-      <Skeleton style={{ height: 12 }} />
-      <Skeleton style={{ height: 12, width: "72%" }} />
     </div>
   );
 }
