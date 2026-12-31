@@ -17,13 +17,10 @@ vi.mock("next-intl", () => {
     "Analytics.compareTitle": "作品表现对比",
     "Analytics.compareNatural": "自然日",
     "Analytics.compareRelative": "发布后天数",
-    "Analytics.compareNoPublished":
-      "部分作品缺少发布时间，已跳过发布后天数对齐。",
     "Analytics.compareFailed": "未加载",
     "Analytics.comparePartialFailed":
       "部分作品数据加载失败，图表已跳过未加载的作品。",
     "Analytics.unavailable": "暂时无法读取数据",
-    "Analytics.noData": "暂无数据",
     "Analytics.compareDayN": "第 {day} 天",
     "Insights.metric": "指标",
     "Insights.metrics.views": "播放",

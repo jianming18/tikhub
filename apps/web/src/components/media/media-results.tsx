@@ -1,7 +1,6 @@
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { Card } from "@/components/shadcn/card";
-import { Skeleton } from "@/components/shadcn/skeleton";
 import {
   TableBody,
   TableHead,
@@ -14,19 +13,16 @@ import { TableState } from "@/components/workspace/table-state";
 export function MediaResults({
   table,
   busy,
-  loading,
   feedback,
   children,
 }: {
   table: boolean;
   busy: boolean;
-  loading: boolean;
   feedback: ReactNode;
   children: ReactNode;
 }) {
   const governance = useTranslations("Governance");
   const t = useTranslations("Media");
-  const common = useTranslations("Business");
   if (table)
     return (
       <Card className="p-3" aria-busy={busy}>
@@ -53,10 +49,8 @@ export function MediaResults({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {loading || feedback ? (
-                <TableState columns={7} loading={loading}>
-                  {feedback}
-                </TableState>
+              {feedback ? (
+                <TableState columns={7}>{feedback}</TableState>
               ) : (
                 children
               )}
@@ -66,25 +60,12 @@ export function MediaResults({
       </Card>
     );
   if (feedback) return feedback;
-  const loadingProps = loading
-    ? ({ role: "status", "aria-label": common("loading") } as const)
-    : undefined;
   return (
     <div
       className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4"
       aria-busy={busy}
-      {...loadingProps}
     >
-      {loading
-        ? [0, 1, 2, 3, 4, 5].map((key) => (
-            <Card key={key}>
-              <Skeleton style={{ aspectRatio: "1 / 1" }} />
-              <div className="px-3 py-2.5 gap-2 flex min-w-0 flex-col">
-                <Skeleton className="h-[16px] w-[45%]" />
-              </div>
-            </Card>
-          ))
-        : children}
+      {children}
     </div>
   );
 }

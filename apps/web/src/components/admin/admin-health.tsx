@@ -91,7 +91,7 @@ export function AdminHealthBar({
               {t("lastCheck", { time: checked.toLocaleTimeString(locale) })}
             </div>
           )}
-          <AdminListState {...response} empty={false} />
+          <AdminListState {...response} />
           {data &&
             services.map(([name, online]) => (
               <div
@@ -133,7 +133,6 @@ export function AdminHealthBar({
               )}
             </>
           )}
-          <div className="m-0 text-sm text-muted-foreground">{t("scope")}</div>
           <Button
             variant="outline"
             aria-busy={response.loading}

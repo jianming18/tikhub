@@ -324,11 +324,6 @@ export function StorageNodes({
         </>
       }
     >
-      {query.data?.length && !eligible.length ? (
-        <div className="m-0 text-sm text-muted-foreground">
-          {t("allDisabled")}
-        </div>
-      ) : null}
       <BusinessError error={calibration.error} />
       {!remove && !testId && <BusinessError error={action.error} />}
       {Array.isArray(result) && (

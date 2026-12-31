@@ -91,11 +91,6 @@ export function PlatformCards({
         </h2>
       </div>
       <div className="scrollbar-none flex max-h-[24rem] min-h-0 w-full flex-1 flex-col gap-1 overflow-y-auto overscroll-contain min-[75em]:max-h-none">
-        {accounts.length === 0 && (
-          <div className="px-2.5 py-4 text-center text-xs text-muted-foreground">
-            {t("noAccounts")}
-          </div>
-        )}
         {accounts.map((account) => {
           const selected = form.accountIds.includes(account.id);
           const unavailable = !canSelectForPublishing(account);

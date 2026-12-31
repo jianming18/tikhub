@@ -4,7 +4,6 @@ import {
   type AdminLogItem,
   adminAlertTypeSchema,
   alertThresholdKeys,
-  incidentCode,
   redisAlertSubjectSchema,
 } from "@tikhub/shared";
 import Link from "next/link";
@@ -16,10 +15,7 @@ import { AdminAttributes, formatAdminDate } from "@/components/admin/admin-ui";
 import { DeliveryState, RecoveryState } from "@/components/admin/alert-event";
 import { useAuditTarget } from "@/components/admin/audit-target";
 import { useJobError } from "@/components/admin/job-details";
-import {
-  diagnosticAdvice,
-  safeJobDetails,
-} from "@/components/admin/service-state";
+import { safeJobDetails } from "@/components/admin/service-state";
 import { CopyButton } from "@/components/shadcn/admin-fields";
 import { Badge } from "@/components/shadcn/badge";
 import { Button } from "@/components/shadcn/button";
@@ -52,7 +48,6 @@ export function LogDetail({ item }: { item: AdminLogItem }) {
   const m = useTranslations("AdminInsights.monitor");
   const ops = useTranslations("Admin.Ops");
   const tasks = useTranslations("AdminInsights.tasks");
-  const tips = useTranslations("AdminInsights.incidents.tips");
   const business = useTranslations("Business");
   const redisTargets = useTranslations("AdminInsights.redisTargets");
   const locale = useLocale();
@@ -130,12 +125,6 @@ export function LogDetail({ item }: { item: AdminLogItem }) {
         <div className="m-0 text-sm font-semibold">{ops("columns.error")}</div>
         <div className="m-0 text-sm" style={{ whiteSpace: "pre-wrap" }}>
           {jobError(job)}
-        </div>
-        <div className="m-0 text-xs text-muted-foreground">
-          {tips(diagnosticAdvice(incidentCode(job.lastError)))}
-        </div>
-        <div className="m-0 text-xs text-muted-foreground">
-          {m("jobStateNote")}
         </div>
         <RelatedLinks links={links} />
         <CopyButton value={safeJobDetails(job)}>

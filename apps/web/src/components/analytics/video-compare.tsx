@@ -15,7 +15,6 @@ import type { z } from "zod";
 import { Button } from "@/components/shadcn/button";
 import { type ChartConfig, ChartContainer } from "@/components/shadcn/chart";
 import { SegmentedGroup, SegmentedItem } from "@/components/shadcn/radio-group";
-import { Skeleton } from "@/components/shadcn/skeleton";
 import { OverlayPanel } from "@/components/shadcn/workspace-elements";
 import { formatMetric, utcTick } from "@/lib/overview-format";
 import { workspaceQueryOptions } from "@/lib/workspace-api";
@@ -91,7 +90,6 @@ export function VideoCompareDialog({
   results.forEach((result, idx) => {
     if (result.data) details[videoKey(videos[idx])] = result.data;
   });
-  const loading = open && results.some((r) => r.isPending);
   const error = failedCount > 0 && Object.keys(details).length === 0;
   const retrying = results.some(
     (result, idx) => failedResults[idx] && result.isFetching,
@@ -102,12 +100,6 @@ export function VideoCompareDialog({
       if (failedResults[idx]) void result.refetch();
     });
   }
-
-  const missingPublished =
-    align === "relative" &&
-    videos.some(
-      (v) => !(details[videoKey(v)]?.video.publishedAt ?? v.publishedAt),
-    );
 
   const config: ChartConfig = Object.fromEntries(
     videos.map((v, idx) => [
@@ -259,15 +251,7 @@ export function VideoCompareDialog({
           </div>
         )}
 
-        {missingPublished && (
-          <p className="m-0 text-xs text-muted-foreground">
-            {t("compareNoPublished")}
-          </p>
-        )}
-
-        {loading ? (
-          <Skeleton className="h-[260px] w-full" />
-        ) : error ? (
+        {error ? (
           <div className="flex flex-col items-center gap-3 py-12">
             <p className="m-0 text-center text-sm text-muted-foreground">
               {t("unavailable")}
@@ -282,10 +266,6 @@ export function VideoCompareDialog({
               {common("retry")}
             </Button>
           </div>
-        ) : chartData.length === 0 ? (
-          <p className="m-0 py-12 text-center text-sm text-muted-foreground">
-            {t("noData")}
-          </p>
         ) : (
           <ChartContainer className="h-[280px]" config={config}>
             <LineChart

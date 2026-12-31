@@ -11,7 +11,6 @@
       "admin": "管理员",
       "user": "普通用户"
     },
-    "loadingProfile": "正在加载账号资料",
     "nav": {
       "analytics": "数据分析",
       "overview": "总览",
@@ -34,9 +33,7 @@
     "commandPalette": {
       "trigger": "快速跳转",
       "title": "快速跳转",
-      "description": "使用键盘搜索并跳转页面、设置页签或执行快捷操作。",
       "placeholder": "搜索页面、设置或操作…",
-      "empty": "没有匹配的页面或操作。",
       "actions": "快捷操作",
       "publishCalendar": "发布日历",
       "settingsProfile": "个人资料",
@@ -48,36 +45,28 @@
   },
   "Workspace": {
     "overview": {
-      "title": "总览",
-      "description": "查看账号表现与近期发布动态。"
+      "title": "总览"
     },
     "analytics": {
-      "title": "数据分析",
-      "description": "查看账号趋势、作品表现与运营周报。"
+      "title": "数据分析"
     },
     "publish": {
-      "title": "发布",
-      "description": "为 TikTok 和 YouTube 准备视频和发布安排。"
+      "title": "发布"
     },
     "calendar": {
-      "title": "发布日历",
-      "description": "按周或按月查看并调整视频发布排期。"
+      "title": "发布日历"
     },
     "media": {
-      "title": "素材管理",
-      "description": "查找、预览并管理已上传的视频素材。"
+      "title": "素材管理"
     },
     "accounts": {
-      "title": "账号管理",
-      "description": "查看和管理已授权的 TikTok 与 YouTube 平台账号。"
+      "title": "账号管理"
     },
     "settings": {
-      "title": "个人设置",
-      "description": "管理个人资料、使用限额与修改密码。"
+      "title": "个人设置"
     },
     "admin": {
-      "title": "网站管理",
-      "description": "查看运行状态并管理站点配置。"
+      "title": "网站管理"
     }
   },
   "Forbidden": {
@@ -88,27 +77,21 @@
   "Auth": {
     "pages": {
       "login": {
-        "title": "登录",
-        "description": "使用邮箱和密码进入 Tikhub 工作台。"
+        "title": "登录"
       },
       "register": {
-        "title": "注册账号",
-        "description": "使用邮箱注册，开始管理 TikTok 与 YouTube 平台账号。"
+        "title": "注册账号"
       },
       "forgot": {
-        "title": "找回密码",
-        "description": "输入注册时使用的邮箱地址。"
+        "title": "找回密码"
       },
       "setup": {
-        "title": "初装向导",
-        "description": "检查运行环境并创建网站管理员。"
+        "title": "初装向导"
       }
     },
-    "newPasswordHint": "请输入新密码，并再次输入以确认。",
     "requestAnother": "重新申请重置链接",
     "requestFailed": "请求未能完成，请重试。",
     "retry": "重试",
-    "loading": "加载中",
     "signIn": "登录",
     "register": "创建账号",
     "sendReset": "发送重置链接",
@@ -182,7 +165,6 @@
       "enter": "进入工作台"
     },
     "verifyAfterRegistration": "账号已创建。请先点击邮件中的链接验证邮箱，再登录。",
-    "realRegistrationSmtpHint": "系统会发送邮箱验证邮件。",
     "realResetRequested": "若该邮箱已注册，系统将发送重置链接。",
     "passwordReset": "密码已更新，请使用新密码登录。",
     "savePassword": "保存新密码",
@@ -203,6 +185,7 @@
     "policyDates": "生效日期 {effective} · 更新日期 {updated}"
   },
   "Overview": {
+    "unlimited": "无上限",
     "statuses": {
       "draft": "已保存",
       "queued": "已排队",
@@ -219,7 +202,6 @@
     },
     "ticker": {
       "title": "总览",
-      "eyebrow": "总播放量 · 本站发布视频（近 15 天）· 最近 24 小时",
       "regionLabel": "总播放量 24 小时涨跌大屏",
       "currentNew": "当前小时新增",
       "changeFromPrevious": "较上一小时",
@@ -236,7 +218,6 @@
       "marqueeSplit": "TikTok {tiktok} · YouTube {youtube}",
       "priceTitle": "分时走势 · 每小时涨跌（较上一小时）",
       "volumeTitle": "每小时新增播放量",
-      "volumeNote": "柱色按本小时新增相对上一小时涨跌着色",
       "legendUp": "较上一小时上涨",
       "legendDown": "较上一小时下跌",
       "legendZero": "0% 基准",
@@ -257,7 +238,6 @@
     "discard": "放弃修改",
     "featureState": "{state, select, pending {未保存} active {生效中} other {未启用}}",
     "exportCsv": "导出 CSV",
-    "loading": "正在加载",
     "retry": "重试",
     "back": "返回",
     "save": "保存",
@@ -273,7 +253,6 @@
     "all": "全部",
     "pageSize": "每页条数",
     "perPage": "每页 {size} 条",
-    "pageCount": "第 {page} 页，共 {totalPages} 页",
     "page": "第 {page} 页",
     "platforms": {
       "tiktok": "TikTok",
@@ -366,7 +345,6 @@
     "findAccount": "搜索名称、别名或用户名",
     "findAccountAdmin": "搜索名称、别名、用户名、所属用户或邮箱",
     "ownerLabel": "所属用户：{name}（{email}）",
-    "noMatches": "当前筛选下没有账号。",
     "clearSearch": "清空筛选",
     "groupMatches": "当前分组匹配 {count, number} / {total, number} 个账号",
     "matches": "显示 {count, number} / {total, number} 个账号",
@@ -393,7 +371,6 @@
     "synced": "平台账号已同步。",
     "revocationPending": "本站已撤权，Google 侧撤权尚未确认。系统会重试，你也可以在 Google 账号权限设置中移除访问权限。",
     "removed": "平台账号已撤权。",
-    "empty": "还没有授权平台账号。",
     "syncIssues": "同步异常",
     "actions": "操作",
     "view": "账号视图",
@@ -424,7 +401,6 @@
     "passwordSaved": "密码已更新。",
     "danger": "危险区域",
     "delete": "注销账号",
-    "deleteDescription": "永久删除你的账号、平台授权、视频和发布目标。",
     "deleteTitle": "确认注销账号",
     "deleteConfirm": "请输入 {email} 以永久注销账号并删除相关数据。若已授权 YouTube 平台账号，系统会请求 Google 撤权，可能影响同一授权下的其他平台账号。",
     "confirmEmail": "当前邮箱"
@@ -434,14 +410,12 @@
     "scrollLeft": "向左滚动表格",
     "scrollRight": "向右滚动表格",
     "sections": "管理域",
-    "empty": "暂无记录。",
     "updated": "变更已保存。",
     "edit": "编辑",
     "delete": "删除",
     "actions": "操作",
     "secretSet": "已配置",
     "secretMissing": "未配置",
-    "keepSecret": "留空以保留已配置的凭据。",
     "toggleSecret": "切换凭据可见性",
     "testConnection": "测试连通性",
     "tabs": {
@@ -475,7 +449,6 @@
         "deleteFailed": "清理失败文件"
       },
       "slow": "性能下降",
-      "scope": "在线表示依赖可连接或近期收到心跳。投递延迟见上方指标，失败任务与告警请在日志中心查看。",
       "dispatch": "到期任务最长待投递时间",
       "seconds": "{n, number} 秒",
       "dispatchWarning": "已达到 {n, number} 秒告警阈值，请检查任务投递。",
@@ -513,7 +486,6 @@
       "assignTier": "调整套餐",
       "disable": "封禁用户",
       "enable": "解禁用户",
-      "protected": "全站唯一管理员受保护。",
       "deleteTitle": "删除此用户？",
       "deleteBody": "永久删除 {email}、其平台授权和发布目标，并将媒体加入清理队列。YouTube 撤权可能影响同一 Google 授权下的其他平台账号。确定继续？"
     },
@@ -550,10 +522,7 @@
       "domainInvalid": "请输入有效的站点主域名。",
       "publicContact": "公开联系方式与法律信息",
       "supportEmail": "支持邮箱",
-      "policyDatesHint": "每份协议的两个日期须同时填写或留空。升版后请复核。",
-      "supportEmailDescription": "邮箱显示在首页和法律页，主体与日期仅显示在法律页。",
       "domain": "站点主域名",
-      "domainImpact": "域名影响 HTTPS 访问和平台授权回调。修改后请同步更新平台回调地址和部署域名配置。",
       "domainConfirmTitle": "确认修改站点主域名？",
       "domainConfirmBody": "主域名将变更为 {domain}。修改后 OAuth 回调地址会随之变化，请确保已同步配置对应平台的回调地址。",
       "caddySynced": "已于 {date} 同步至 Caddy。",
@@ -574,17 +543,13 @@
       "clientSecret": "应用密钥",
       "ai": "AI 服务",
       "aiEnabled": "启用 AI 服务",
-      "aiStateless": "用于生成和翻译发布文案。",
       "baseUrl": "接口地址",
       "apiKey": "接口密钥",
       "model": "模型",
       "syncModels": "同步",
       "syncingModels": "正在同步…",
       "modelPickerTitle": "选择模型",
-      "modelPickerDescription": "从当前接口地址同步到的可用模型，点选后回填至输入框，点击保存生效。",
       "modelSearchPlaceholder": "搜索模型 ID…",
-      "modelListEmpty": "接口未返回可用模型，请手动输入模型名称。",
-      "modelSearchEmpty": "未找到匹配的模型。",
       "protocol": "接口协议模式",
       "protocols": {
         "chat_completions": "Chat Completions",
@@ -664,9 +629,7 @@
       "events": "告警历史",
       "audit": "操作审计"
     },
-    "noMatch": "没有符合条件的记录",
     "resetFilters": "清空筛选",
-    "emptyUsers": "暂无注册用户。用户注册后将显示在这里。",
     "emptyNodes": "接入第一个存储节点",
     "showSettings": "编辑设置"
   },

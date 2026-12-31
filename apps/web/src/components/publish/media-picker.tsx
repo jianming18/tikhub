@@ -189,7 +189,6 @@ export function MediaPicker({
             </span>
             <div className="m-0 text-center text-[3.4cqw] font-semibold">
               <DropIdle>{t("dropVideo")}</DropIdle>
-              <DropAccept>{t("dropAccept")}</DropAccept>
               <DropReject>{t("dropReject")}</DropReject>
             </div>
           </div>
@@ -207,7 +206,7 @@ export function MediaPicker({
       )}
       {upload.phase === "rejected" && (
         <div className="pointer-events-auto text-sm text-negative" role="alert">
-          {t("chooseOneVideo")} {t("videoFormats")}
+          {t("chooseOneVideo")}
         </div>
       )}
       {upload.phase === "cancelled" && (

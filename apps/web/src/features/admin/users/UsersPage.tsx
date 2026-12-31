@@ -274,7 +274,6 @@ export function AdminUsers({
           <AdminTable
             fill
             query={users}
-            empty={admin("emptyUsers")}
             reset={
               Object.values(filters).some(Boolean)
                 ? () => {
@@ -413,7 +412,6 @@ function UserRow({
           name={`${user.name} · ${user.email}`}
           pending={pending}
           loading={enabling}
-          protection={protectedUser ? t("protected") : undefined}
           actions={
             protectedUser
               ? []

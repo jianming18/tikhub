@@ -26,7 +26,6 @@ import {
   useCollectionOptions,
 } from "@/components/governance/collection-manager";
 import { Button } from "@/components/shadcn/button";
-import { EmptyState } from "@/components/shadcn/sections";
 import {
   Tabs,
   TabsContent,
@@ -388,15 +387,8 @@ export function AccountsWorkspace({
             <AccountGroups
               accounts={filtered ?? []}
               list={value === "list"}
-              loading={accounts.loading && !accounts.data}
               feedback={
-                accounts.error ? (
-                  <BusinessError error={accounts.error} />
-                ) : filtered?.length === 0 ? (
-                  <EmptyState>
-                    {t(filtering ? "noMatches" : "empty")}
-                  </EmptyState>
-                ) : null
+                accounts.error ? <BusinessError error={accounts.error} /> : null
               }
               cooldownAccountId={cooldownAccountId}
               pending={action.pending}

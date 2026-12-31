@@ -10,7 +10,6 @@ import {
   useEffect,
   useState,
 } from "react";
-import { Skeleton } from "@/components/shadcn/skeleton";
 import { fetchApi } from "@/lib/api-fetch";
 
 type Preview = {
@@ -56,13 +55,7 @@ export function useAuthPreview() {
   return preview;
 }
 
-export function AuthGate({
-  children,
-  page = "setup",
-}: {
-  children: ReactNode;
-  page?: "login" | "register" | "forgot" | "setup";
-}) {
+export function AuthGate({ children }: { children: ReactNode }) {
   const t = useTranslations("Auth");
   const { flags, failed } = useAuthPreview();
   if (failed)
@@ -71,24 +64,6 @@ export function AuthGate({
         {t("requestFailed")}
       </div>
     );
-  if (!flags)
-    return (
-      <div
-        role="status"
-        aria-label={t("loading")}
-        className="flex min-w-0 flex-col gap-4"
-      >
-        {[1, 2, 3, 4]
-          .slice(0, { login: 2, register: 4, forgot: 1, setup: 2 }[page])
-          .map((row) => (
-            <div key={row} className="flex min-w-0 flex-col gap-1.5">
-              <Skeleton className="h-[14px] w-[32%]" />
-              <Skeleton className="h-[36px]" />
-            </div>
-          ))}
-        {page === "register" && <Skeleton className="h-[44px]" />}
-        <Skeleton className="h-[40px]" />
-      </div>
-    );
+  if (!flags) return null;
   return children;
 }

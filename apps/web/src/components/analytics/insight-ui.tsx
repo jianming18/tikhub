@@ -5,7 +5,6 @@ import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { EmptyState } from "@/components/shadcn/sections";
 import {
   BusinessError,
-  BusinessLoading,
   PlatformBadge,
 } from "@/components/workspace/workspace-ui";
 import { useDisplayDates } from "@/lib/display-preferences";
@@ -14,16 +13,13 @@ import type { WorkspaceError } from "@/lib/workspace-api";
 
 export function InsightState({
   error,
-  loading,
   empty,
 }: {
   error?: WorkspaceError;
-  loading: boolean;
   reload?: () => void;
   empty?: string;
 }) {
   if (error) return <BusinessError error={error} />;
-  if (loading) return <BusinessLoading />;
   return empty ? <EmptyState>{empty}</EmptyState> : null;
 }
 

@@ -28,7 +28,6 @@ import { useJobError } from "@/components/admin/job-details";
 import { Button } from "@/components/shadcn/button";
 import { DateRangePickerField } from "@/components/shadcn/date-time-picker";
 import { InputField, SelectField } from "@/components/shadcn/editor-fields";
-import { Skeleton } from "@/components/shadcn/skeleton";
 import { OverlayPanel } from "@/components/shadcn/workspace-elements";
 import { ReportExport } from "@/components/workspace/report-export";
 import { BusinessError } from "@/components/workspace/workspace-ui";
@@ -243,7 +242,6 @@ export function AdminLogCenter({
             <DateRangePickerField
               clearLabel={business("clear")}
               ariaLabel={m("dates")}
-              placeholder={m("dateHint")}
               value={dates}
               onChange={(next) => {
                 setDates(next);
@@ -284,24 +282,13 @@ export function AdminLogCenter({
 
         <div className="relative min-h-[16rem] flex-1">
           <div className="absolute inset-0 flex flex-col overflow-auto rounded-[0.625rem] border border-solid border-border bg-panel [scrollbar-width:thin]">
-            {!data && query.loading ? (
-              <div className="flex min-w-0 flex-col gap-2 p-3">
-                <Skeleton style={{ height: 22 }} />
-                <Skeleton style={{ height: 22 }} />
-                <Skeleton style={{ height: 22 }} />
-                <Skeleton style={{ height: 22 }} />
-              </div>
-            ) : query.error && !data ? (
+            {query.error && !data ? (
               <div className="flex flex-1 items-center justify-center px-4 py-10 text-sm text-muted-foreground">
                 <div className="w-full max-w-md">
                   <BusinessError error={query.error} />
                 </div>
               </div>
-            ) : !data || data.items.length === 0 ? (
-              <div className="flex flex-1 items-center justify-center px-4 py-10 text-center text-sm text-muted-foreground">
-                {m("emptyStream")}
-              </div>
-            ) : (
+            ) : !data || data.items.length === 0 ? null : (
               <ul className="m-0 list-none py-1.5 font-mono text-[0.8125rem] leading-normal tabular-nums">
                 {data.items.map((item) => (
                   <li key={`${item.kind}:${item.id}`}>

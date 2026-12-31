@@ -176,9 +176,6 @@ function AnnouncementCard({
                 })}
               </Badge>
             </h3>
-            <p className="m-0 mt-1 text-xs text-muted-foreground">
-              {t("timeHint")}
-            </p>
           </div>
           <FeatureSwitch
             active={saved.enabled}

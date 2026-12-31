@@ -15,8 +15,6 @@ const state = vi.hoisted(() => ({
 
 const messages: Record<string, string> = {
   "Overview.ticker.title": "总览",
-  "Overview.ticker.eyebrow":
-    "总播放量 · 本站发布视频（近 15 天）· 最近 24 小时",
   "Overview.ticker.regionLabel": "总播放量 24 小时涨跌大屏",
   "Overview.ticker.currentNew": "当前小时新增",
   "Overview.ticker.changeFromPrevious": "较上一小时",
@@ -33,7 +31,6 @@ const messages: Record<string, string> = {
   "Overview.ticker.marqueeSplit": "TikTok {tiktok} · YouTube {youtube}",
   "Overview.ticker.priceTitle": "分时走势 · 每小时涨跌（较上一小时）",
   "Overview.ticker.volumeTitle": "每小时新增播放量",
-  "Overview.ticker.volumeNote": "柱色按本小时新增相对上一小时涨跌着色",
   "Overview.ticker.legendUp": "较上一小时上涨",
   "Overview.ticker.legendDown": "较上一小时下跌",
   "Overview.ticker.legendZero": "0% 基准",
@@ -167,20 +164,27 @@ async function render() {
 }
 
 describe("OverviewDashboard", () => {
-  it("shows only the matching skeleton while loading, failed, or without usable data", async () => {
+  it("renders the dashboard as empty data while loading, failed, or without usable data", async () => {
     await render();
     expect(
       container.querySelector('[data-testid="overview-skeleton"]'),
+    ).toBeNull();
+    expect(
+      container.querySelector('[data-testid="total-views"]')?.textContent,
+    ).toBe("—");
+    expect(
+      container.querySelector('[data-testid="ticker-chart"]'),
     ).not.toBeNull();
     expect(container.textContent).not.toContain("暂无");
     expect(container.textContent).not.toContain("连接");
+    expect(container.textContent).not.toContain("更新失败");
 
     state.error = "NETWORK";
     await render();
     expect(
-      container.querySelector('[data-testid="overview-skeleton"]'),
-    ).not.toBeNull();
-    expect(container.textContent).not.toContain("更新失败");
+      container.querySelector('[data-testid="total-views"]')?.textContent,
+    ).toBe("—");
+    expect(container.textContent).toContain("更新失败 · 重试中");
 
     const empty = fixture();
     empty.summary.views = null;
@@ -189,7 +193,10 @@ describe("OverviewDashboard", () => {
     state.error = null;
     await render();
     expect(
-      container.querySelector('[data-testid="overview-skeleton"]'),
+      container.querySelector('[data-testid="total-views"]')?.textContent,
+    ).toBe("—");
+    expect(
+      container.querySelector('[data-testid="ticker-chart"]'),
     ).not.toBeNull();
   });
 
@@ -197,9 +204,6 @@ describe("OverviewDashboard", () => {
     state.data = fixture();
     state.nextAt = Date.parse("2026-12-30T07:00:00.000Z");
     await render();
-    expect(
-      container.querySelector('[data-testid="overview-skeleton"]'),
-    ).toBeNull();
     expect(
       container.querySelector('[data-testid="total-views"]')?.textContent,
     ).toBe("1,284,930");

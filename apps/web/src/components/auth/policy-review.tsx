@@ -149,9 +149,6 @@ function Connections({ initial }: { initial: Connection[] }) {
           {t(pending ? "revocationPending" : "removed")}
         </div>
       )}
-      {!accounts.length && (
-        <p className="m-0 text-muted-foreground text-sm">{t("empty")}</p>
-      )}
       {accounts.map((account) => (
         <div
           key={account.id}

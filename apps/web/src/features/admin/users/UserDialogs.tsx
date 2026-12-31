@@ -15,10 +15,7 @@ import {
 } from "@/components/shadcn/radio-group";
 import { useOverlayFocus } from "@/components/shadcn/use-overlay-focus";
 import { OverlayPanel } from "@/components/shadcn/workspace-elements";
-import {
-  BusinessError,
-  BusinessLoading,
-} from "@/components/workspace/workspace-ui";
+import { BusinessError } from "@/components/workspace/workspace-ui";
 import { formatStorageLimit } from "@/lib/format-bytes";
 import { formatMetric } from "@/lib/overview-format";
 import {
@@ -76,7 +73,6 @@ export function AssignTier({
             {user.email}
           </div>
           <BusinessError error={tiers.error} />
-          {!tiers.data && tiers.loading && <BusinessLoading />}
           {items.length > 0 && (
             <div className="min-w-0">
               <span

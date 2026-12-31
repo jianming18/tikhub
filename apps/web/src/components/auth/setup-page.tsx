@@ -12,7 +12,6 @@ import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import type { z } from "zod";
 import { Button } from "@/components/shadcn/button";
-import { Skeleton } from "@/components/shadcn/skeleton";
 import { fetchApi } from "@/lib/api-fetch";
 import { AuthField, AuthForm } from "./auth-form";
 import { AuthError, AuthHeading } from "./auth-messages";
@@ -153,17 +152,7 @@ function SetupContent() {
               <Button type="submit">{t("setup.check")}</Button>
             </div>
           </form>
-        ) : !result ? (
-          <div
-            role="status"
-            aria-label={t("loading")}
-            className="flex min-w-0 flex-col gap-4"
-          >
-            <Skeleton className="h-[26px]" />
-            <Skeleton className="h-[26px]" />
-            <Skeleton className="h-[26px]" />
-          </div>
-        ) : "error" in result ? (
+        ) : !result ? null : "error" in result ? (
           <AuthError code={result.error} />
         ) : (
           <div className="flex min-w-0 flex-col gap-4">

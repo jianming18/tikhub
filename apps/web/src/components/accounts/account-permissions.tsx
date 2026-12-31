@@ -27,22 +27,22 @@ export function AccountPermissions({
   return (
     <div className="gap-2 flex min-w-0 flex-col">
       <h3 className="m-0 font-semibold text-sm">{t("permissions")}</h3>
-      <div
-        className={
-          complete || !known
-            ? "text-sm text-muted-foreground"
-            : "text-sm text-negative"
-        }
-        role="status"
-      >
-        {!known
-          ? t("permissionsNotReported")
-          : complete
-            ? t("allPermissions")
-            : grantedScopes?.length
-              ? t("permissionsMissing", { count: missing.length })
-              : t("noPermissions")}
-      </div>
+      {(!known || complete || grantedScopes?.length) && (
+        <div
+          className={
+            complete || !known
+              ? "text-sm text-muted-foreground"
+              : "text-sm text-negative"
+          }
+          role="status"
+        >
+          {!known
+            ? t("permissionsNotReported")
+            : complete
+              ? t("allPermissions")
+              : t("permissionsMissing", { count: missing.length })}
+        </div>
+      )}
       {permissions.map(({ key, scope, granted }) => (
         <div className="gap-2 items-start flex min-w-0 " key={scope}>
           <Badge style={{ flexShrink: 0 }}>
@@ -82,26 +82,21 @@ export function AccountPermissions({
         </div>
       )}
       {!complete && onAuthorize && (
-        <>
-          <p className="text-muted-foreground m-0 text-sm">
-            {t("permissionRetryHint")}
-          </p>
-          <Button
-            disabled={busy}
-            aria-busy={busy}
-            variant="outline"
-            onClick={onAuthorize}
-          >
-            {busy && (
-              <IconLoader
-                aria-hidden
-                size={14}
-                className="motion-safe:animate-spin"
-              />
-            )}
-            {t("reviewAuthorization")}
-          </Button>
-        </>
+        <Button
+          disabled={busy}
+          aria-busy={busy}
+          variant="outline"
+          onClick={onAuthorize}
+        >
+          {busy && (
+            <IconLoader
+              aria-hidden
+              size={14}
+              className="motion-safe:animate-spin"
+            />
+          )}
+          {t("reviewAuthorization")}
+        </Button>
       )}
     </div>
   );

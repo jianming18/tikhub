@@ -14,10 +14,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { PublishActivity } from "@/components/analytics/publish-activity";
 import { SegmentedGroup, SegmentedItem } from "@/components/shadcn/radio-group";
-import {
-  BusinessError,
-  BusinessLoading,
-} from "@/components/workspace/workspace-ui";
+import { BusinessError } from "@/components/workspace/workspace-ui";
 import { useDevSession } from "@/lib/dev-session";
 import { useDisplayDates } from "@/lib/display-preferences";
 import { useWorkspaceQuery, type WorkspaceError } from "@/lib/workspace-api";
@@ -64,7 +61,12 @@ export function PublishComposer({
     requested.data?.status === mediaFileStatusSchema.enum.ready
       ? requested.data
       : undefined;
-  if (requested.loading && !requested.data) return <BusinessLoading />;
+  if (requested.loading && !requested.data)
+    return (
+      <div className="flex min-w-0 flex-col gap-4">
+        <BusinessError error={requested.error} />
+      </div>
+    );
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <BusinessError
@@ -147,11 +149,7 @@ function Composer({
   const cover = useCoverPreview(file, media);
   const operation = usePublishSubmit(onChange);
   if (!profile)
-    return profileError ? (
-      <BusinessError error={profileError} />
-    ) : (
-      <BusinessLoading />
-    );
+    return profileError ? <BusinessError error={profileError} /> : null;
   const maxFileSizeBytes = profile.quotaTier?.maxFileSizeBytes;
   const rows = row.mediaId
     ? [{ ...row, filename: media?.originalFilename ?? row.filename }]
@@ -308,8 +306,6 @@ function Composer({
               activity={
                 <PublishActivity
                   activity={activity.data?.analytics?.activity}
-                  timeZone={zone}
-                  loading={activity.loading}
                   error={!!activity.error}
                 />
               }

@@ -95,7 +95,7 @@ export function AdminTiers({
             {t("add")}
           </Button>
         </div>
-        <AdminListState {...query} empty={query.data?.length === 0} />
+        <AdminListState {...query} />
         {!remove && <BusinessError error={action.error} />}
         {saved && <BusinessNotice>{admin("updated")}</BusinessNotice>}
         {tiers.length > 0 && (

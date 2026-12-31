@@ -25,7 +25,6 @@ import type { z } from "zod";
 import { Badge } from "@/components/shadcn/badge";
 import { type ChartConfig, ChartContainer } from "@/components/shadcn/chart";
 import { SegmentedGroup, SegmentedItem } from "@/components/shadcn/radio-group";
-import { Skeleton } from "@/components/shadcn/skeleton";
 import { Avatar } from "@/components/shadcn/workspace-elements";
 import { ToggleField } from "@/components/shadcn/workspace-fields";
 import { formatMetric, utcTick } from "@/lib/overview-format";
@@ -142,7 +141,6 @@ type PanelProps = Omit<Props, "data"> & {
   disconnected: boolean;
   data?: Trend;
   platform?: Platform;
-  loading: boolean;
   error: boolean;
 };
 export function AnalyticsPanels(props: PanelProps) {
@@ -167,18 +165,13 @@ export function AnalyticsPanels(props: PanelProps) {
         <Plot key={metric} data={data} metric={metric} scope={props.scope} />
       </section>
     ) : (
-      <EmptyPanel
-        kind="trend"
-        disconnected={props.disconnected}
-        loading={props.loading}
-        error={props.error}
-      />
+      <EmptyPanel kind="trend" error={props.error} />
     );
   const leadersPanel =
     data && metric ? (
       <Leaders {...props} data={data} metric={metric} />
     ) : (
-      <EmptyPanel kind="leaders" loading={props.loading} error={props.error} />
+      <EmptyPanel kind="leaders" error={props.error} />
     );
   return (
     <>
@@ -195,22 +188,14 @@ export function AnalyticsPanels(props: PanelProps) {
                 <p className="font-semibold m-0 text-sm">
                   {t(`metric.${key}`)}
                 </p>
-                {props.loading ? (
-                  <Skeleton className="mt-2 h-[80px]" />
-                ) : (
-                  <>
-                    <p className="m-0 text-2xl font-bold">—</p>
-                    <p className="text-muted-foreground m-0 text-xs">
-                      {props.error
-                        ? t("unavailable")
-                        : props.disconnected
-                          ? i("connectFirst")
-                          : hint && hint !== "noSamples"
-                            ? i(hint)
-                            : t("noData")}
-                    </p>
-                  </>
-                )}
+                <p className="m-0 text-2xl font-bold">—</p>
+                {props.error ? (
+                  <p className="text-muted-foreground m-0 text-xs">
+                    {t("unavailable")}
+                  </p>
+                ) : !props.disconnected && hint && hint !== "noSamples" ? (
+                  <p className="text-muted-foreground m-0 text-xs">{i(hint)}</p>
+                ) : null}
               </section>
             );
 
@@ -437,9 +422,6 @@ function Leaders({
           ))}
         </SegmentedGroup>
       </div>
-      {!entries[0] && (
-        <p className="text-muted-foreground m-0 text-xs">{i("noRanking")}</p>
-      )}
       <div className="relative min-h-[230px] flex-1">
         <div className="scrollbar-none absolute inset-0 overflow-auto overscroll-contain p-[3px]">
           {entries.map(({ a, value }) => (
@@ -575,7 +557,6 @@ function Plot({
                   ]
                 : []),
             ])}
-            note={t("viewsNote")}
           />
         </div>
         <SegmentedGroup
@@ -638,128 +619,49 @@ function Plot({
           </p>
         </>
       )}
-      {!active.length ? (
-        <p
-          className="min-h-[250px] flex-1 text-center text-muted-foreground m-0 text-sm flex items-center justify-center"
-          role="status"
-        >
-          {t(available.length ? "enable" : "incomplete")}
-        </p>
-      ) : (
-        (() => {
-          const chartConfig = Object.fromEntries(
-            series.map((row) => [
-              row.name,
-              { label: row.label, color: row.color },
-            ]),
-          );
-          const chartMargin = { top: 5, bottom: 4, left: 4, right: 20 };
-          const showDot =
-            old.length > 0 ||
-            active.some((k) => hasIsolatedPoint(rows.map((r) => r[k] ?? null)));
-          const tooltipLabel = (v: unknown) => {
-            const index = rows.findIndex((row) => row.label === v);
-            if (index < 0) return "";
-            const previous = old[index]?.label;
-            return previous
-              ? `${String(v)} / ${previous} UTC`
-              : `${String(v)} UTC`;
-          };
-          const axes = (
-            <>
-              {chartGrid()}
-              {chartXAxis({ dataKey: "label" })}
-              {chartYAxis({
-                locale,
-                domain: mode === "bar" ? [0, "auto"] : yDomain,
-                tickCount: 6,
-                niceTicks: "snap125",
-              })}
-            </>
-          );
-          const tooltip = (cursor: ChartTooltipCursor) =>
-            chartTooltip({
-              cursor,
-              labelFormatter: tooltipLabel,
-              formatter: fmt,
-            });
-          const chartWrap = "relative mt-1 min-h-[230px] flex-1";
-          if (mode === "bar") {
-            return (
-              <div className={chartWrap}>
-                <ChartContainer
-                  className="absolute inset-0"
-                  config={chartConfig}
-                >
-                  <BarChart
-                    accessibilityLayer
-                    data={chartRows}
-                    margin={chartMargin}
-                  >
-                    {axes}
-                    {tooltip({
-                      fill: "var(--color-muted)",
-                      stroke: "var(--color-hover)",
-                    })}
-                    {series.map((row) => (
-                      <Bar
-                        key={row.name}
-                        dataKey={row.name}
-                        name={row.label}
-                        fill={
-                          row.name.endsWith("Prev")
-                            ? `color-mix(in srgb,${row.color} 45%,transparent)`
-                            : row.color
-                        }
-                        isAnimationActive={false}
-                      />
-                    ))}
-                  </BarChart>
-                </ChartContainer>
-              </div>
-            );
-          }
-          if (useLineChart) {
-            return (
-              <div className={chartWrap}>
-                <ChartContainer
-                  className="absolute inset-0"
-                  config={chartConfig}
-                >
-                  <LineChart
-                    accessibilityLayer
-                    data={chartRows}
-                    margin={chartMargin}
-                  >
-                    {axes}
-                    {tooltip({
-                      stroke: "var(--color-hover)",
-                      strokeDasharray: "3 3",
-                    })}
-                    {series.map((row) => (
-                      <Line
-                        key={row.name}
-                        type="monotone"
-                        dataKey={row.name}
-                        name={row.label}
-                        stroke={row.color}
-                        strokeDasharray={row.strokeDasharray}
-                        strokeWidth={2}
-                        strokeOpacity={row.name.endsWith("Prev") ? 0.5 : 1}
-                        connectNulls={false}
-                        isAnimationActive={false}
-                        dot={showDot ? { r: 2 } : false}
-                      />
-                    ))}
-                  </LineChart>
-                </ChartContainer>
-              </div>
-            );
-          }
+      {(() => {
+        const chartConfig = Object.fromEntries(
+          series.map((row) => [
+            row.name,
+            { label: row.label, color: row.color },
+          ]),
+        );
+        const chartMargin = { top: 5, bottom: 4, left: 4, right: 20 };
+        const showDot =
+          old.length > 0 ||
+          active.some((k) => hasIsolatedPoint(rows.map((r) => r[k] ?? null)));
+        const tooltipLabel = (v: unknown) => {
+          const index = rows.findIndex((row) => row.label === v);
+          if (index < 0) return "";
+          const previous = old[index]?.label;
+          return previous
+            ? `${String(v)} / ${previous} UTC`
+            : `${String(v)} UTC`;
+        };
+        const axes = (
+          <>
+            {chartGrid()}
+            {chartXAxis({ dataKey: "label" })}
+            {chartYAxis({
+              locale,
+              domain: mode === "bar" ? [0, "auto"] : yDomain,
+              tickCount: 6,
+              niceTicks: "snap125",
+            })}
+          </>
+        );
+        const tooltip = (cursor: ChartTooltipCursor) =>
+          chartTooltip({
+            cursor,
+            labelFormatter: tooltipLabel,
+            formatter: fmt,
+          });
+        const chartWrap = "relative mt-1 min-h-[230px] flex-1";
+        if (mode === "bar") {
           return (
             <div className={chartWrap}>
               <ChartContainer className="absolute inset-0" config={chartConfig}>
-                <AreaChart
+                <BarChart
                   accessibilityLayer
                   data={chartRows}
                   margin={chartMargin}
@@ -770,7 +672,39 @@ function Plot({
                     stroke: "var(--color-hover)",
                   })}
                   {series.map((row) => (
-                    <Area
+                    <Bar
+                      key={row.name}
+                      dataKey={row.name}
+                      name={row.label}
+                      fill={
+                        row.name.endsWith("Prev")
+                          ? `color-mix(in srgb,${row.color} 45%,transparent)`
+                          : row.color
+                      }
+                      isAnimationActive={false}
+                    />
+                  ))}
+                </BarChart>
+              </ChartContainer>
+            </div>
+          );
+        }
+        if (useLineChart) {
+          return (
+            <div className={chartWrap}>
+              <ChartContainer className="absolute inset-0" config={chartConfig}>
+                <LineChart
+                  accessibilityLayer
+                  data={chartRows}
+                  margin={chartMargin}
+                >
+                  {axes}
+                  {tooltip({
+                    stroke: "var(--color-hover)",
+                    strokeDasharray: "3 3",
+                  })}
+                  {series.map((row) => (
+                    <Line
                       key={row.name}
                       type="monotone"
                       dataKey={row.name}
@@ -778,21 +712,51 @@ function Plot({
                       stroke={row.color}
                       strokeDasharray={row.strokeDasharray}
                       strokeWidth={2}
-                      fill={row.color}
-                      fillOpacity={
-                        "fillOpacity" in row ? row.fillOpacity : 0.12
-                      }
+                      strokeOpacity={row.name.endsWith("Prev") ? 0.5 : 1}
                       connectNulls={false}
                       isAnimationActive={false}
                       dot={showDot ? { r: 2 } : false}
                     />
                   ))}
-                </AreaChart>
+                </LineChart>
               </ChartContainer>
             </div>
           );
-        })()
-      )}
+        }
+        return (
+          <div className={chartWrap}>
+            <ChartContainer className="absolute inset-0" config={chartConfig}>
+              <AreaChart
+                accessibilityLayer
+                data={chartRows}
+                margin={chartMargin}
+              >
+                {axes}
+                {tooltip({
+                  fill: "var(--color-muted)",
+                  stroke: "var(--color-hover)",
+                })}
+                {series.map((row) => (
+                  <Area
+                    key={row.name}
+                    type="monotone"
+                    dataKey={row.name}
+                    name={row.label}
+                    stroke={row.color}
+                    strokeDasharray={row.strokeDasharray}
+                    strokeWidth={2}
+                    fill={row.color}
+                    fillOpacity={"fillOpacity" in row ? row.fillOpacity : 0.12}
+                    connectNulls={false}
+                    isAnimationActive={false}
+                    dot={showDot ? { r: 2 } : false}
+                  />
+                ))}
+              </AreaChart>
+            </ChartContainer>
+          </div>
+        );
+      })()}
     </>
   );
 }

@@ -86,12 +86,9 @@ function AiEditor({ initial }: { initial: AdminSettings["ai"] }) {
   return (
     <ConnectionPanel
       kind="ai"
-      detail={saved.model}
       actions={actions}
       active={saved.enabled}
       enabled={enabled}
-      hasSecret={saved.hasSecret}
-      configured={Boolean(saved.baseUrl || saved.model || saved.hasSecret)}
       dirty={
         Boolean(key.trim()) ||
         enabled !== saved.enabled ||
@@ -160,7 +157,6 @@ function AiEditor({ initial }: { initial: AdminSettings["ai"] }) {
             label={t("apiKey")}
             error={actions.fieldError("apiKey")}
             value={key}
-            hasSecret={saved.hasSecret}
             onChange={(value) => {
               reset();
               setKey(value);
@@ -236,13 +232,10 @@ function SmtpEditor({ initial }: { initial: AdminSettings["smtp"] }) {
   return (
     <ConnectionPanel
       kind="smtp"
-      detail={saved.host}
       temporary={Boolean(to)}
       actions={actions}
       active={saved.enabled}
       enabled={values.enabled}
-      hasSecret={saved.hasSecret}
-      configured={Boolean(saved.from || saved.host || saved.hasSecret)}
       dirty={
         Boolean(password.trim()) ||
         Object.entries(values).some(
@@ -301,7 +294,6 @@ function SmtpEditor({ initial }: { initial: AdminSettings["smtp"] }) {
                 label={t("password")}
                 error={actions.fieldError("password")}
                 value={password}
-                hasSecret={saved.hasSecret}
                 onChange={(value) => {
                   reset();
                   setPassword(value);

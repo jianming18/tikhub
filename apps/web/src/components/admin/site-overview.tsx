@@ -191,14 +191,7 @@ function PlatformCredentialCard({
           </div>
         )}
       </form>
-      {checked && !checkPending && (
-        <AdminFeedback
-          error={checkError}
-          notice={t("checked", {
-            platform: common(`platforms.${platform}`),
-          })}
-        />
-      )}
+      {checked && !checkPending && <AdminFeedback error={checkError} />}
       <SecretConfirm
         open={confirmSecret}
         service={common(`platforms.${platform}`)}

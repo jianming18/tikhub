@@ -3,7 +3,6 @@
 import { useTranslations } from "next-intl";
 import { type ReactNode, useState } from "react";
 import type { z } from "zod";
-import { Skeleton } from "@/components/shadcn/skeleton";
 import { BusinessError } from "@/components/workspace/workspace-ui";
 import { useWorkspaceQuery } from "@/lib/workspace-api";
 
@@ -57,20 +56,13 @@ export function Plot({
   height: number;
   children: ReactNode;
 }) {
-  const t = useTranslations("Business");
   return (
     <div style={{ minWidth: 0, minHeight: height }} aria-busy={query.loading}>
       {query.data ? (
         children
       ) : query.error ? (
         <BusinessError error={query.error} />
-      ) : (
-        <Skeleton
-          style={{ height: height }}
-          role="status"
-          aria-label={t("loading")}
-        />
-      )}
+      ) : null}
     </div>
   );
 }

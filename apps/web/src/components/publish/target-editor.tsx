@@ -51,11 +51,6 @@ export function TargetEditor({
         account.platform === platform && form.accountIds.includes(account.id),
     ),
   );
-  const hiddenOverrides = platformSchema.options.filter(
-    (platform) =>
-      !platforms.includes(platform) && Boolean(form.overrides[platform]?.copy),
-  );
-
   function renderPlatformPanel(platform: Platform) {
     return (
       <div className="flex min-w-0 flex-col gap-3">
@@ -166,17 +161,6 @@ export function TargetEditor({
               </h2>
             </div>
             {sharedFields}
-            {hiddenOverrides.map((platform) => (
-              <div
-                className="text-xs text-muted-foreground"
-                key={platform}
-                role="status"
-              >
-                {t("platformHintHidden", {
-                  platform: common(`platforms.${platform}`),
-                })}
-              </div>
-            ))}
           </fieldset>
           {footer}
         </SectionCard>

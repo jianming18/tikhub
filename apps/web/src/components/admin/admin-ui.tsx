@@ -21,7 +21,6 @@ import type { z } from "zod";
 import { Button } from "@/components/shadcn/button";
 import { SelectField } from "@/components/shadcn/editor-fields";
 import { EmptyState, SectionCard } from "@/components/shadcn/sections";
-import { Skeleton } from "@/components/shadcn/skeleton";
 import {
   Table,
   TableBody,
@@ -33,7 +32,6 @@ import {
 import { TableViewport } from "@/components/shadcn/workspace-elements";
 import {
   BusinessError,
-  BusinessLoading,
   BusinessNotice,
   WorkspaceConfirm,
   WorkspacePages,
@@ -148,9 +146,8 @@ export function AdminTable({
   children: ReactNode;
 }) {
   const t = useTranslations("Admin");
-  const business = useTranslations("Business");
   const placeholder =
-    query && (query.loading || query.error || !Children.count(children));
+    query && (query.error || (!query.loading && !Children.count(children)));
   const viewport = useRef<HTMLDivElement>(null);
   const leftButton = useRef<HTMLButtonElement>(null);
   const rightButton = useRef<HTMLButtonElement>(null);
@@ -267,25 +264,7 @@ export function AdminTable({
               </TableRow>
             </TableHeader>
             <TableBody aria-busy={query?.loading}>
-              {query?.loading && !query.error ? (
-                [1, 2, 3].map((row) => (
-                  <TableRow
-                    key={row}
-                    aria-label={row === 1 ? business("loading") : undefined}
-                  >
-                    {columns.map((column) => (
-                      <TableCell style={{ height: 50 }} key={column}>
-                        <Skeleton
-                          style={{
-                            height: 12,
-                            width: row === 2 ? "65%" : "85%",
-                          }}
-                        />
-                      </TableCell>
-                    ))}
-                  </TableRow>
-                ))
-              ) : placeholder ? (
+              {placeholder ? (
                 <TableRow>
                   <TableCell
                     className="static h-40 max-w-none whitespace-normal text-start"
@@ -296,12 +275,10 @@ export function AdminTable({
                       className="sticky left-0 flex min-w-0 max-w-[min(100%,70vw)] flex-col justify-center gap-4 [overflow-wrap:anywhere]"
                     >
                       {query.error ? (
-                        <AdminListState {...query} empty={false} />
+                        <AdminListState {...query} />
                       ) : (
                         <>
-                          <EmptyState>
-                            {reset ? t("noMatch") : (empty ?? t("empty"))}
-                          </EmptyState>
+                          {empty && <EmptyState>{empty}</EmptyState>}
                           {reset && (
                             <Button
                               size="sm"
@@ -389,16 +366,9 @@ export function useAdminList<T extends z.ZodType>(
 }
 
 export function AdminListState({
-  loading,
   error,
-  empty,
-}: Pick<ReturnType<typeof useWorkspaceQuery>, "loading" | "error"> & {
-  empty: boolean;
-}) {
-  const t = useTranslations("Admin");
-  if (error) return <BusinessError error={error} />;
-  if (loading) return <BusinessLoading />;
-  return empty ? <EmptyState>{t("empty")}</EmptyState> : null;
+}: Pick<ReturnType<typeof useWorkspaceQuery>, "error">) {
+  return error ? <BusinessError error={error} /> : null;
 }
 
 export { WorkspaceConfirm as AdminConfirm };
@@ -461,23 +431,15 @@ export function AdminPages({
         tabIndex={-1}
         aria-busy={loading}
       >
-        {loading && direction ? (
-          <Skeleton
-            style={{ height: 26, width: 120 }}
-            role="status"
-            aria-label={t("loading")}
-          />
-        ) : (
-          <WorkspacePages
-            pagination={pagination}
-            onChange={(page) => {
-              if (!pagination || page === pagination.page) return;
-              container.current?.focus({ preventScroll: true });
-              setDirection(page < pagination.page ? "previous" : "next");
-              paging.setPage(page);
-            }}
-          />
-        )}
+        <WorkspacePages
+          pagination={pagination}
+          onChange={(page) => {
+            if (!pagination || page === pagination.page) return;
+            container.current?.focus({ preventScroll: true });
+            setDirection(page < pagination.page ? "previous" : "next");
+            paging.setPage(page);
+          }}
+        />
       </div>
     </div>
   );

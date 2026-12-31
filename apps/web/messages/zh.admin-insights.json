@@ -12,15 +12,6 @@
   },
   "stale": "刷新失败，显示上次成功读取的数据",
   "logType": "日志类型",
-  "dates": {
-    "today": "今日",
-    "yesterday": "昨日",
-    "week": "本周至今",
-    "month": "本月至今",
-    "end": "结束日期（含当天，UTC）",
-    "invalid": "请选择起止日期，首尾合计 1 至 90 天。",
-    "fallback": "日期范围无效，当前显示最近 7 天。"
-  },
   "manageTiers": "套餐管理",
   "usersOverview": {
     "title": "用户管理",
@@ -49,7 +40,6 @@
   "fullText": "查看完整内容",
   "period": "UTC 日期 · {from} 至 {to}",
   "alerts": "告警订阅",
-  "alertAddress": "告警发送至管理员已验证的登录邮箱。",
   "alertColumns": {
     "type": "告警类型",
     "enabled": "启用",
@@ -272,7 +262,6 @@
     "callback": "回调地址",
     "accounts": "有效授权",
     "check": "检查配置",
-    "checked": "{platform} 已保存凭据可读取，未向平台发起请求。",
     "client": "应用 ID",
     "secret": "应用密钥",
     "blank": "未填写"
@@ -298,7 +287,6 @@
     "retries": "最多重试",
     "seconds": "{seconds} 秒",
     "times": "{count} 次",
-    "testing": "测试中",
     "passed": "测试通过",
     "failed": "测试失败",
     "dirty": "配置有修改"
@@ -310,26 +298,16 @@
   "tasks": {
     "refreshing": "刷新中…",
     "at": "更新于 {time} UTC",
-    "auto": "每 30 秒刷新",
     "running": "执行中任务",
     "pending": "排队 {count, number}",
     "today": "今日成功任务",
-    "utc": "UTC 自然日",
-    "retry": "等待或正在重试",
     "failed": "近 24 小时失败 {count, number}",
-    "elapsed": "平均计划至成功耗时",
-    "wait": "含排队等待 · 近 24 小时",
     "seconds": "{n, number, ::.##} 秒",
     "publish": "发布相关",
     "sync": "平台账号同步",
     "other": "其他任务",
-    "busy": "执行中 {count, number}",
-    "hours": "按小时统计 · UTC",
-    "breakdown": "失败任务类型分布 · 近 24 小时",
-    "outcomes": "成功与失败合计 · 近 24 小时",
     "detail": "查看每小时任务数据",
     "hour": "小时（UTC）",
-    "log": "任务执行记录",
     "record": "关联记录",
     "node": "执行节点",
     "ids": {
@@ -341,7 +319,6 @@
     }
   },
   "monitor": {
-    "dateHint": "最多 90 天",
     "observed": "观测值 · {metric}",
     "threshold": "阈值",
     "reading": "观测值 / 阈值",
@@ -384,7 +361,6 @@
       "web": "前端与接口"
     },
     "searchPlaceholder": "搜索编号、错误码、类型或接口",
-    "jobStateNote": "仅显示当前仍处于失败状态的任务；重试转为排队后会自动移出。",
     "openUser": "查看用户",
     "openStorage": "查看存储节点",
     "openPlatformSettings": "查看平台配置",
@@ -438,14 +414,11 @@
     "streamRange": "当前显示 {start}-{end} / 共 {total, number} 条",
     "newer": "上一页",
     "older": "下一页",
-    "emptyStream": "当前分组暂无日志记录",
     "refresh": "刷新",
     "filter": "筛选",
     "detailTitle": "日志详情"
   },
   "invalidPositive": "请输入 1 至 2147483647 之间的整数。",
-  "redisHint": "1 = 任一离线告警，2 = 同时离线告警",
-  "dispatchHint": "达到阈值时服务状态同步提示异常",
   "redisTargets": {
     "redis-core": "严重 · 会话与限流服务",
     "redis-cache": "降级 · 查询缓存",
@@ -458,17 +431,6 @@
       "cleanup": "清理列表",
       "alert": "告警列表"
     },
-    "tips": {
-      "review": "先核对平台发布结果，再人工结案。请勿重复提交。",
-      "cleanup": "检查存储节点连接和删除权限，再到清理列表重试。",
-      "alert": "查看告警对象、阈值及恢复状态。",
-      "queue": "核对 Worker 心跳、队列暂停状态和投递延迟。",
-      "content": "核对视频格式、平台规则和拒绝原因。",
-      "auth": "请账号所有者检查授权，必要时重新授权。",
-      "storage": "检查源文件、节点可用性和剩余容量。",
-      "quota": "核对平台限流和当日发布额度。",
-      "unknown": "查看任务详情和执行记录，确认失败原因。"
-    },
     "summary": "异常汇总",
     "combined": "全部来源",
     "failed": "仅失败任务",
@@ -477,8 +439,6 @@
     "cleanup": "清理失败",
     "alert": "未恢复告警",
     "refresh": "刷新",
-    "scope": "按记录更新时间排序，告警使用触发时间。同一故障可能对应多条记录。",
-    "empty": "暂无异常记录。",
     "source": "来源",
     "id": "记录 ID",
     "at": "时间（UTC）",

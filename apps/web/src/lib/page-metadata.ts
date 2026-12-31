@@ -15,7 +15,6 @@ export async function workspaceMetadata(
   const t = await getTranslations("Workspace");
   return {
     title: t(`${page}.title`),
-    description: t(`${page}.description`),
   };
 }
 
@@ -26,6 +25,5 @@ export async function authMetadata(
   return {
     robots: { index: false, follow: false },
     title: t(`pages.${page}.title`),
-    description: t(`pages.${page}.description`),
   };
 }

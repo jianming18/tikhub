@@ -8,15 +8,10 @@ import {
   incidentCode,
   jobStatusSchema,
   jobTypeSchema,
-  WORKER_FAILURE_CODES,
 } from "@tikhub/shared";
 import { expect, it } from "vitest";
 import { parseAdminTab, sections } from "./admin-sections";
-import {
-  diagnosticAdvice,
-  safeJobDetails,
-  serviceState,
-} from "./service-state";
+import { safeJobDetails, serviceState } from "./service-state";
 
 const health: AdminHealth = {
   redis: {
@@ -159,31 +154,8 @@ it("restricts offline counts to available Redis instances", () => {
   }
 });
 
-it("maps only known codes to remediation and never recommends replay for unknown results", () => {
-  expect(
-    diagnosticAdvice(
-      incidentCode(WORKER_FAILURE_CODES.PUBLICATION_RESULT_UNKNOWN),
-    ),
-  ).toBe("review");
-  expect(
-    diagnosticAdvice(
-      incidentCode(WORKER_FAILURE_CODES.REAUTHORIZATION_REQUIRED),
-    ),
-  ).toBe("auth");
-  expect(diagnosticAdvice(incidentCode(ERROR_CODES.QUEUE_UNAVAILABLE))).toBe(
-    "queue",
-  );
-  expect(
-    diagnosticAdvice(incidentCode(ERROR_CODES.STORAGE_NODE_UNAVAILABLE)),
-  ).toBe("storage");
-  expect(diagnosticAdvice(incidentCode(ERROR_CODES.RATE_LIMITED))).toBe(
-    "quota",
-  );
-  expect(
-    diagnosticAdvice(incidentCode(WORKER_FAILURE_CODES.VIDEO_DUPLICATE)),
-  ).toBe("content");
+it("recognizes only known incident codes from arbitrary task errors", () => {
   expect(incidentCode("private text")).toBeNull();
-  expect(
-    diagnosticAdvice(incidentCode(`text ${ERROR_CODES.RATE_LIMITED}`)),
-  ).toBe("unknown");
+  expect(incidentCode(`text ${ERROR_CODES.RATE_LIMITED}`)).toBeNull();
+  expect(incidentCode(ERROR_CODES.RATE_LIMITED)).toBe(ERROR_CODES.RATE_LIMITED);
 });

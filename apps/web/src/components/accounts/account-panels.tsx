@@ -4,7 +4,6 @@ import {
   IconBrandYoutubeFilled,
   IconCheck,
   IconCircleCheckFilled,
-  IconInfoCircle,
   IconLoader,
   IconPlayerPause,
 } from "@tabler/icons-react";
@@ -20,7 +19,6 @@ import {
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { Button } from "@/components/shadcn/button";
-import { Skeleton } from "@/components/shadcn/skeleton";
 import {
   TableBody,
   TableCell,
@@ -113,13 +111,11 @@ type Actions = {
 type ViewProps = Actions & {
   accounts: AccountListItem[];
   list: boolean;
-  loading: boolean;
   feedback: ReactNode;
 };
 export function AccountGroups({
   accounts,
   list,
-  loading,
   feedback,
   ...actions
 }: ViewProps) {
@@ -127,33 +123,7 @@ export function AccountGroups({
   const common = useTranslations("Business");
   if (list)
     return (
-      <ConnectionTable
-        accounts={accounts}
-        loading={loading}
-        feedback={feedback}
-        {...actions}
-      />
-    );
-  if (loading)
-    return (
-      <div
-        className="grid grid-cols-4 gap-4 @max-[60rem]:grid-cols-3 @max-[49rem]:grid-cols-2 @max-[33rem]:grid-cols-1"
-        role="status"
-        aria-label={common("loading")}
-      >
-        {[0, 1, 2, 3].map((key) => (
-          <div
-            className="flex min-w-0 flex-col gap-4 rounded-panel border border-solid border-border bg-panel p-5"
-            key={key}
-          >
-            <Skeleton className="w-[70%] h-[38px]" />
-            <Skeleton className="w-[45%] h-[20px]" />
-            <Skeleton className="h-[15px]" />
-            <Skeleton className="w-[80%] h-[15px]" />
-            <Skeleton className="h-[32px]" />
-          </div>
-        ))}
-      </div>
+      <ConnectionTable accounts={accounts} feedback={feedback} {...actions} />
     );
   if (feedback)
     return (
@@ -383,7 +353,6 @@ function AccountActions({
 }
 function ConnectionTable({
   accounts,
-  loading,
   feedback,
   ...actions
 }: Omit<ViewProps, "list">) {
@@ -431,9 +400,7 @@ function ConnectionTable({
             </TableRow>
           </TableHeader>
           <TableBody>
-            <TableState columns={10} loading={loading}>
-              {feedback}
-            </TableState>
+            <TableState columns={10}>{feedback}</TableState>
             {accounts.map((a) => (
               <TableRow key={a.id}>
                 <TableCell style={{ whiteSpace: "nowrap" }}>
@@ -508,10 +475,6 @@ function ConnectionTable({
           </TableBody>
         </table>
       </TableViewport>
-      <div className="mt-[0.55rem] flex items-center gap-[0.4rem] text-[0.8125rem] text-muted-foreground [&_svg]:shrink-0">
-        <IconInfoCircle size={16} />
-        {g("oauthNote")}
-      </div>
     </section>
   );
 }

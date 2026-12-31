@@ -5,7 +5,6 @@
   "role": "账号角色",
   "cancel": "取消更改",
   "changes": "保存更改",
-  "resetUTC": "每日 UTC 00:00 重置",
   "remaining": "剩余 {value}",
   "overLimit": "超出 {value}"
 }

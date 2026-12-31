@@ -35,7 +35,7 @@ export function CommandDialog({
   ...props
 }: ComponentProps<typeof Dialog> & {
   title: string;
-  description: string;
+  description?: string;
   onCloseAutoFocus?: ComponentProps<typeof DialogContent>["onCloseAutoFocus"];
 }) {
   return (
@@ -46,7 +46,11 @@ export function CommandDialog({
         className="w-[min(36rem,92vw)] overflow-hidden p-0"
       >
         <DialogTitle className="sr-only">{title}</DialogTitle>
-        <DialogDescription className="sr-only">{description}</DialogDescription>
+        {description && (
+          <DialogDescription className="sr-only">
+            {description}
+          </DialogDescription>
+        )}
         <Command className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group]:not([hidden])_~[cmdk-group]]:pt-0 [&_[cmdk-group]]:px-2 [&_[cmdk-input-wrapper]_svg]:size-4 [&_[cmdk-item]]:px-2 [&_[cmdk-item]]:py-2">
           {children}
         </Command>

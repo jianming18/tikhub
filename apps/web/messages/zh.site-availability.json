@@ -4,14 +4,19 @@
     "announcement": "全站公告",
     "enableAnnouncement": "启用公告",
     "level": "公告级别",
-    "levels": { "info": "信息", "notice": "提醒", "warning": "告警" },
-    "announcementMessage": { "zh": "公告内容" },
+    "levels": {
+      "info": "信息",
+      "notice": "提醒",
+      "warning": "告警"
+    },
+    "announcementMessage": {
+      "zh": "公告内容"
+    },
     "requiredMessage": "请填写此语言的内容。",
     "endAfterStart": "失效时间须晚于生效时间。",
     "invalidTime": "请输入有效的时间。",
     "startsAt": "生效时间",
     "endsAt": "失效时间",
-    "timeHint": "按本地时间显示，可留空。",
     "pickDateTime": "选择日期和时间",
     "timeLabel": "时间",
     "presetNow": "此刻",
