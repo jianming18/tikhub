@@ -1,72 +1,131 @@
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { OverviewHour } from "@tikhub/shared";
+import type { OverviewMinute } from "@tikhub/shared";
 import { describe, expect, it } from "vitest";
 import {
+  axisTickLabel,
   chartColors,
   chartTime,
-  hourIndexByTime,
+  minuteIndexByTime,
   priceSeriesData,
   volumeSeriesData,
 } from "./ticker-chart-data";
 
-function hour(overrides: Partial<OverviewHour> = {}): OverviewHour {
+const day = "2026-12-30";
+
+function minute(
+  time: string,
+  overrides: Partial<OverviewMinute> = {},
+): OverviewMinute {
   return {
-    hour: "2026-12-30T06:00:00.000Z",
-    current: false,
-    views: 100,
+    time,
+    views: 1_000,
     newViews: 10,
-    change: { value: 5, percent: 100 },
-    platforms: {
-      tiktok: { views: 80, newViews: 8 },
-      youtube: { views: 20, newViews: 2 },
-    },
+    changePercent: 1,
     ...overrides,
   };
 }
 
 describe("ticker chart data", () => {
-  it("maps percent change and missing hours to baseline data", () => {
-    const hours = [
-      hour({ change: { value: null, percent: null } }),
-      hour({ change: { value: 10, percent: 25 } }),
-      hour({ change: { value: -5, percent: -10 } }),
+  it("maps minute percent change and blank minutes to baseline data", () => {
+    const minutes = [
+      minute("2026-12-30T00:00:00.000Z", {
+        views: null,
+        newViews: null,
+        changePercent: null,
+      }),
+      minute("2026-12-30T00:01:00.000Z", {
+        changePercent: 25,
+        newViews: 20,
+      }),
+      minute("2026-12-30T00:02:00.000Z", {
+        changePercent: -10,
+        newViews: -10,
+      }),
+      minute("2026-12-30T00:03:00.000Z", {
+        changePercent: 0,
+        newViews: 0,
+      }),
+      minute("2026-12-30T00:04:00.000Z", {
+        changePercent: null,
+        newViews: 200,
+      }),
     ];
-    const data = priceSeriesData(hours);
-    expect(data).toEqual([
-      { time: chartTime(hours[0].hour) },
-      { time: chartTime(hours[1].hour), value: 25 },
-      { time: chartTime(hours[2].hour), value: -10 },
+    expect(priceSeriesData(minutes, day)).toEqual([
+      { time: chartTime(day, 0) },
+      { time: chartTime(day, 1), value: 25 },
+      { time: chartTime(day, 2), value: -10 },
+      { time: chartTime(day, 3), value: 0 },
+      { time: chartTime(day, 4) },
     ]);
-    expect(chartTime("2026-12-30T06:00:00.000Z")).toBe(1798610400);
+    expect(chartTime(day, 0)).toBe(
+      Date.parse("2026-12-30T00:00:00.000Z") / 1000,
+    );
   });
 
-  it("colors volume bars by the change and leaves missing new views empty", () => {
-    const hours = [
-      hour({ newViews: null, change: { value: null, percent: null } }),
-      hour({ newViews: 20, change: { value: 10, percent: 100 } }),
-      hour({ newViews: 10, change: { value: -5, percent: -33.3 } }),
-      hour({ newViews: 10, change: { value: 0, percent: 0 } }),
+  it("colors volume bars by minute direction and leaves blank minutes empty", () => {
+    const minutes = [
+      minute("2026-12-30T00:00:00.000Z", {
+        views: null,
+        newViews: null,
+        changePercent: null,
+      }),
+      minute("2026-12-30T00:01:00.000Z", {
+        newViews: 20,
+        changePercent: 100,
+      }),
+      minute("2026-12-30T00:02:00.000Z", {
+        newViews: -10,
+        changePercent: -33.3,
+      }),
+      minute("2026-12-30T00:03:00.000Z", {
+        newViews: 0,
+        changePercent: 0,
+      }),
+      minute("2026-12-30T00:04:00.000Z", {
+        newViews: 200,
+        changePercent: null,
+      }),
     ];
-    expect(volumeSeriesData(hours)).toEqual([
-      { time: chartTime(hours[0].hour) },
+    expect(volumeSeriesData(minutes, day)).toEqual([
+      { time: chartTime(day, 0) },
       {
-        time: chartTime(hours[1].hour),
+        time: chartTime(day, 1),
         value: 20,
         color: chartColors.positive,
       },
       {
-        time: chartTime(hours[2].hour),
-        value: 10,
+        time: chartTime(day, 2),
+        value: -10,
         color: chartColors.negative,
       },
       {
-        time: chartTime(hours[3].hour),
-        value: 10,
+        time: chartTime(day, 3),
+        value: 0,
         color: chartColors.neutral,
       },
+      {
+        time: chartTime(day, 4),
+        value: 200,
+        color: chartColors.positive,
+      },
     ]);
+  });
+
+  it("labels every local hour from 00:00 to 24:00 without thinning", () => {
+    expect(axisTickLabel(chartTime(day, 0), day)).toBe("00:00");
+    expect(axisTickLabel(chartTime(day, 60), day)).toBe("01:00");
+    expect(axisTickLabel(chartTime(day, 90), day)).toBe("01:30");
+    expect(axisTickLabel(chartTime(day, 23 * 60), day)).toBe("23:00");
+    expect(axisTickLabel(chartTime(day, 1440), day)).toBe("24:00");
+  });
+
+  it("indexes all 1441 wall-clock minutes by chart timestamp", () => {
+    const index = minuteIndexByTime(day, 1441);
+    expect(index.get(chartTime(day, 0))).toBe(0);
+    expect(index.get(chartTime(day, 840))).toBe(840);
+    expect(index.get(chartTime(day, 1440))).toBe(1440);
   });
 
   it("keeps lightweight-charts colors in sync with the CSS theme", () => {
@@ -95,13 +154,5 @@ describe("ticker chart data", () => {
         colors.get(token),
       );
     }
-  });
-
-  it("indexes hours by chart timestamp", () => {
-    const hours = [
-      hour({ hour: "2026-12-30T05:00:00.000Z" }),
-      hour({ hour: "2026-12-30T06:00:00.000Z" }),
-    ];
-    expect(hourIndexByTime(hours).get(chartTime(hours[1].hour))).toBe(1);
   });
 });

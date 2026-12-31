@@ -2,181 +2,283 @@ import { describe, expect, it } from "vitest";
 import { aggregateTicker, type TickerSnapshot } from "./ticker.js";
 
 const now = new Date("2026-12-30T06:35:00.000Z");
-const hour = (offset: number) =>
-  new Date(Date.parse("2026-12-30T06:00:00.000Z") + offset * 3_600_000);
-const snapshot = (
+const minuteMs = 60_000;
+
+function snapshot(
   socialAccountId: string,
   platform: TickerSnapshot["platform"],
-  offset: number,
+  hour: string,
   views: bigint,
-  collectedAt = new Date(hour(offset).getTime() + 10 * 60_000),
-): TickerSnapshot => ({
-  socialAccountId,
-  platform,
-  hourStart: hour(offset),
-  views,
-  collectedAt,
-});
+  collectedMinutes = 10,
+): TickerSnapshot {
+  const hourStart = new Date(hour);
+  return {
+    socialAccountId,
+    platform,
+    hourStart,
+    views,
+    collectedAt: new Date(hourStart.getTime() + collectedMinutes * minuteMs),
+  };
+}
+
+function minute(data: ReturnType<typeof aggregateTicker>, iso: string) {
+  const found = data.minutes.find((item) => item.time === iso);
+  if (!found) throw new Error(`Missing minute ${iso}`);
+  return found;
+}
 
 describe("aggregateTicker", () => {
-  it("returns 24 empty buckets without inventing zeros", () => {
-    const result = aggregateTicker([], now);
-    expect(result.hours).toHaveLength(24);
-    expect(result.hours[0]).toMatchObject({
-      hour: hour(-23).toISOString(),
-      current: false,
-      views: null,
-      newViews: null,
-      change: { value: null, percent: null },
+  it("returns empty natural-day data without inventing zeros", () => {
+    const result = aggregateTicker([], now, false, "UTC");
+    expect(result.day).toEqual({
+      date: "2026-12-30",
+      zone: "UTC",
+      start: "2026-12-30T00:00:00.000Z",
+      end: "2026-12-31T00:00:00.000Z",
     });
-    expect(result.hours.at(-1)).toMatchObject({
-      hour: hour(0).toISOString(),
-      current: true,
-      views: null,
-    });
+    expect(result.minutes).toHaveLength(1441);
+    expect(
+      result.minutes.every(
+        (item) =>
+          item.views === null &&
+          item.newViews === null &&
+          item.changePercent === null,
+      ),
+    ).toBe(true);
+    expect(result.hours).toEqual([]);
     expect(result.summary).toEqual({
       views: null,
       newViews: null,
-      change: { value: null, percent: null },
+      changePercent: null,
       totalNewViews: null,
       updatedAt: null,
       currentHourPending: false,
     });
-    expect(result.platforms.tiktok.views).toBeNull();
-    expect(result.platforms.youtube.totalNewViews).toBeNull();
-  });
-
-  it("carries account snapshots forward, keeps missing hours empty, and computes baseline change", () => {
-    const result = aggregateTicker(
-      [
-        snapshot("a", "tiktok", -25, 100n),
-        snapshot("a", "tiktok", -24, 110n),
-        snapshot("a", "tiktok", -23, 130n),
-        snapshot("b", "youtube", -2, 50n),
-        snapshot("b", "youtube", -1, 80n),
-        snapshot("b", "youtube", 0, 120n),
-        snapshot("future", "tiktok", 1, 999n),
-      ],
-      now,
-    );
-    const first = result.hours[0];
-    expect(first.hour).toBe(hour(-23).toISOString());
-    expect(first.views).toBe(130);
-    expect(first.newViews).toBe(20);
-    expect(first.change).toEqual({ value: 10, percent: 100 });
-    expect(first.platforms).toEqual({
-      tiktok: { views: 130, newViews: 20 },
-      youtube: { views: null, newViews: null },
-    });
-    const beforeB = result.hours[20];
-    expect(beforeB.views).toBe(130);
-    expect(beforeB.newViews).toBe(0);
-    expect(beforeB.change).toEqual({ value: 0, percent: null });
-    expect(beforeB.platforms.youtube).toEqual({
-      views: null,
-      newViews: null,
-    });
-    const atB = result.hours[21];
-    expect(atB.views).toBe(180);
-    expect(atB.newViews).toBe(50);
-    expect(atB.change).toEqual({ value: 50, percent: null });
-    expect(atB.platforms.youtube.newViews).toBeNull();
-    expect(atB.platforms).toEqual({
-      tiktok: { views: 130, newViews: 0 },
-      youtube: { views: 50, newViews: null },
-    });
-    const last = result.hours.at(-1);
-    expect(last).toMatchObject({
-      current: true,
-      views: 250,
-      newViews: 40,
-      change: { value: 10, percent: (10 / 30) * 100 },
-      platforms: {
-        tiktok: { views: 130, newViews: 0 },
-        youtube: { views: 120, newViews: 40 },
-      },
-    });
-    expect(result.summary).toEqual({
-      views: 250,
-      newViews: 40,
-      change: { value: 10, percent: (10 / 30) * 100 },
-      totalNewViews: 140,
-      updatedAt: "2026-12-30T06:10:00.000Z",
-      currentHourPending: false,
-    });
     expect(result.platforms).toEqual({
       tiktok: {
-        views: 130,
-        newViews: 0,
-        change: { value: 0, percent: null },
-        totalNewViews: 20,
+        views: null,
+        newViews: null,
+        change: { value: null, percent: null },
+        totalNewViews: null,
       },
       youtube: {
-        views: 120,
-        newViews: 40,
-        change: { value: 10, percent: (10 / 30) * 100 },
-        totalNewViews: 70,
+        views: null,
+        newViews: null,
+        change: { value: null, percent: null },
+        totalNewViews: null,
       },
     });
   });
 
-  it("reports the decline at the hour whose snapshot drops to zero", () => {
-    const result = aggregateTicker(
-      [snapshot("a", "tiktok", -12, 100n), snapshot("a", "tiktok", -11, 0n)],
-      now,
-    );
-    expect(result.hours[11]).toMatchObject({
-      hour: hour(-12).toISOString(),
-      views: 100,
-      newViews: null,
-    });
-    expect(result.hours[12]).toMatchObject({
-      hour: hour(-11).toISOString(),
-      views: 0,
-      newViews: -100,
-      change: { value: null, percent: null },
-    });
-    expect(result.hours[13]).toMatchObject({
-      hour: hour(-10).toISOString(),
-      views: 0,
-      newViews: 0,
-      change: { value: 100, percent: null },
-    });
-    expect(result.hours.at(-1)).toMatchObject({
-      views: 0,
-      newViews: 0,
-    });
-  });
-
-  it("leaves the first available hour without a delta or percentage", () => {
+  it("defaults to the Asia/Shanghai display day", () => {
     const result = aggregateTicker(
       [
-        snapshot("a", "tiktok", -3, 10n),
-        snapshot("a", "tiktok", -2, 25n),
-        snapshot("a", "tiktok", -1, 40n),
-        snapshot("a", "tiktok", 0, 60n),
+        snapshot("a", "tiktok", "2026-12-29T16:00:00.000Z", 10n),
+        snapshot("a", "tiktok", "2026-12-30T06:00:00.000Z", 20n),
       ],
       now,
     );
-    expect(result.hours[20]).toMatchObject({
-      views: 10,
+    expect(result.day).toMatchObject({
+      date: "2026-12-30",
+      zone: "Asia/Shanghai",
+      start: "2026-12-29T16:00:00.000Z",
+      end: "2026-12-30T16:00:00.000Z",
+    });
+    expect(result.hours.map((entry) => entry.hour)).toEqual([
+      "2026-12-29T16:00:00.000Z",
+      "2026-12-30T06:00:00.000Z",
+    ]);
+    expect(result.summary.views).toBe(20);
+  });
+
+  it("carries accounts forward, keeps real platform subtotals and derives summary from the last minute", () => {
+    const snapshots = [
+      snapshot("a", "tiktok", "2026-12-29T22:00:00.000Z", 100n),
+      snapshot("a", "tiktok", "2026-12-29T23:00:00.000Z", 110n),
+      snapshot("a", "tiktok", "2026-12-30T00:00:00.000Z", 130n),
+      snapshot("a", "tiktok", "2026-12-30T03:00:00.000Z", 150n),
+      snapshot("a", "tiktok", "2026-12-30T04:00:00.000Z", 180n),
+      snapshot("a", "tiktok", "2026-12-30T05:00:00.000Z", 200n),
+      snapshot("a", "tiktok", "2026-12-30T06:00:00.000Z", 230n),
+      snapshot("b", "youtube", "2026-12-29T23:00:00.000Z", 50n),
+      snapshot("b", "youtube", "2026-12-30T00:00:00.000Z", 60n),
+      snapshot("b", "youtube", "2026-12-30T01:00:00.000Z", 80n),
+      snapshot("b", "youtube", "2026-12-30T02:00:00.000Z", 90n),
+      snapshot("b", "youtube", "2026-12-30T03:00:00.000Z", 100n),
+      snapshot("b", "youtube", "2026-12-30T04:00:00.000Z", 110n),
+      snapshot("b", "youtube", "2026-12-30T05:00:00.000Z", 120n),
+      snapshot("b", "youtube", "2026-12-30T06:00:00.000Z", 140n),
+      snapshot("future", "tiktok", "2026-12-30T07:00:00.000Z", 9_999n, 5),
+    ];
+    const result = aggregateTicker(snapshots, now, true, "UTC");
+    expect(result.summary.currentHourPending).toBe(true);
+    expect(result.hours[0]).toMatchObject({
+      hour: "2026-12-30T00:00:00.000Z",
+      views: 190,
+      newViews: 30,
+      change: { value: -30, percent: -50 },
+      platforms: {
+        tiktok: { views: 130, newViews: 20 },
+        youtube: { views: 60, newViews: 10 },
+      },
+    });
+    expect(result.hours[1]).toMatchObject({
+      hour: "2026-12-30T01:00:00.000Z",
+      views: 210,
+      newViews: 20,
+      platforms: {
+        tiktok: { views: 130, newViews: 0 },
+        youtube: { views: 80, newViews: 20 },
+      },
+    });
+    expect(result.hours[2]).toMatchObject({
+      hour: "2026-12-30T02:00:00.000Z",
+      views: 220,
+      platforms: {
+        tiktok: { views: 130, newViews: 0 },
+        youtube: { views: 90, newViews: 10 },
+      },
+    });
+    expect(result.hours[3]).toMatchObject({
+      hour: "2026-12-30T03:00:00.000Z",
+      views: 250,
+      newViews: 30,
+      platforms: {
+        tiktok: { views: 150, newViews: 20 },
+        youtube: { views: 100, newViews: 10 },
+      },
+    });
+    expect(result.hours.at(-1)).toMatchObject({
+      hour: "2026-12-30T06:00:00.000Z",
+      views: 370,
+      newViews: 50,
+      platforms: {
+        tiktok: { views: 230, newViews: 30 },
+        youtube: { views: 140, newViews: 20 },
+      },
+    });
+
+    for (const [iso, views] of [
+      ["2026-12-30T00:00:00.000Z", 190],
+      ["2026-12-30T01:00:00.000Z", 210],
+      ["2026-12-30T02:00:00.000Z", 220],
+      ["2026-12-30T03:00:00.000Z", 250],
+      ["2026-12-30T04:00:00.000Z", 290],
+      ["2026-12-30T05:00:00.000Z", 320],
+      ["2026-12-30T06:00:00.000Z", 370],
+    ] as const)
+      expect(minute(result, iso).views).toBe(views);
+    expect(minute(result, "2026-12-30T06:01:00.000Z")).toMatchObject({
+      views: null,
+      newViews: null,
+      changePercent: null,
+    });
+
+    const last = minute(result, "2026-12-30T06:00:00.000Z");
+    expect(result.summary.views).toBe(370);
+    expect(result.summary.newViews).toBe(last.newViews);
+    expect(result.summary.changePercent).toBe(last.changePercent);
+    expect(result.summary.totalNewViews).toBe(210);
+    expect(result.summary.updatedAt).toBe("2026-12-30T06:10:00.000Z");
+    expect(result.summary.currentHourPending).toBe(true);
+    expect(result.platforms).toEqual({
+      tiktok: {
+        views: 230,
+        newViews: 30,
+        change: { value: 10, percent: 50 },
+        totalNewViews: 120,
+      },
+      youtube: {
+        views: 140,
+        newViews: 20,
+        change: { value: 10, percent: 100 },
+        totalNewViews: 90,
+      },
+    });
+  });
+
+  it("renders a missing whole hour as 60 minutes of 0 and participates in change", () => {
+    const snapshots = [
+      snapshot("a", "tiktok", "2026-12-29T22:00:00.000Z", 50n),
+      snapshot("a", "tiktok", "2026-12-29T23:00:00.000Z", 80n),
+      snapshot("a", "tiktok", "2026-12-30T00:00:00.000Z", 100n),
+      snapshot("a", "tiktok", "2026-12-30T02:00:00.000Z", 200n),
+      snapshot("a", "tiktok", "2026-12-30T03:00:00.000Z", 210n),
+      snapshot("a", "tiktok", "2026-12-30T04:00:00.000Z", 220n),
+      snapshot("a", "tiktok", "2026-12-30T05:00:00.000Z", 230n),
+      snapshot("a", "tiktok", "2026-12-30T06:00:00.000Z", 240n),
+    ];
+    const result = aggregateTicker(snapshots, now, false, "UTC");
+    expect(result.hours.map((entry) => entry.hour)).toEqual([
+      "2026-12-30T00:00:00.000Z",
+      "2026-12-30T02:00:00.000Z",
+      "2026-12-30T03:00:00.000Z",
+      "2026-12-30T04:00:00.000Z",
+      "2026-12-30T05:00:00.000Z",
+      "2026-12-30T06:00:00.000Z",
+    ]);
+    expect(result.hours[1]).toMatchObject({
+      hour: "2026-12-30T02:00:00.000Z",
+      views: 200,
       newViews: null,
       change: { value: null, percent: null },
     });
-    expect(result.hours[21]).toMatchObject({
-      views: 25,
-      newViews: 15,
+    expect(result.hours[2]).toMatchObject({
+      hour: "2026-12-30T03:00:00.000Z",
+      views: 210,
+      newViews: 10,
       change: { value: null, percent: null },
     });
-    expect(result.hours[22]).toMatchObject({
-      views: 40,
-      newViews: 15,
+    expect(result.hours[3]).toMatchObject({
+      hour: "2026-12-30T04:00:00.000Z",
+      views: 220,
+      newViews: 10,
       change: { value: 0, percent: 0 },
     });
-    expect(result.hours[23]).toMatchObject({
-      views: 60,
-      newViews: 20,
-      change: { value: 5, percent: (5 / 15) * 100 },
+    for (let offset = 0; offset < 60; offset++) {
+      const time = new Date(
+        Date.parse("2026-12-30T01:00:00.000Z") + offset * minuteMs,
+      ).toISOString();
+      expect(minute(result, time).views).toBe(0);
+    }
+    expect(minute(result, "2026-12-30T00:59:00.000Z").views).toBe(100);
+    expect(minute(result, "2026-12-30T01:00:00.000Z")).toMatchObject({
+      views: 0,
+      newViews: -100,
+      changePercent: -100,
     });
+    expect(minute(result, "2026-12-30T02:00:00.000Z")).toMatchObject({
+      views: 200,
+      newViews: 200,
+      changePercent: null,
+    });
+    expect(result.summary.views).toBe(240);
+    expect(result.summary.totalNewViews).toBe(60);
+    expect(result.platforms.tiktok.views).toBe(240);
+    expect(result.platforms.tiktok.totalNewViews).toBe(60);
+  });
+
+  it("ignores future snapshots and uses collectedAt of relevant rows", () => {
+    const result = aggregateTicker(
+      [
+        snapshot("a", "tiktok", "2026-12-30T05:00:00.000Z", 10n, 20),
+        snapshot("a", "tiktok", "2026-12-30T07:00:00.000Z", 99n, 5),
+      ],
+      now,
+      false,
+      "UTC",
+    );
+    expect(result.summary.views).toBe(10);
+    expect(result.summary.newViews).toBe(10);
+    expect(result.summary.changePercent).toBeNull();
+    expect(result.summary.updatedAt).toBe("2026-12-30T05:20:00.000Z");
+    expect(result.hours).toHaveLength(1);
+    expect(result.hours[0]).toMatchObject({
+      hour: "2026-12-30T05:00:00.000Z",
+      views: 10,
+      newViews: null,
+    });
+    expect(result.platforms.tiktok.views).toBe(10);
+    expect(result.platforms.tiktok.newViews).toBeNull();
   });
 });

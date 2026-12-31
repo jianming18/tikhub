@@ -11,6 +11,7 @@ import {
   ERROR_CODES,
   legalVersions,
   overviewSchema,
+  overviewWindow,
   platformSchema,
   userRoleSchema,
   utcHourStart,
@@ -36,6 +37,7 @@ const fixturePassword = "Insights-fixture-only!2026";
 const sharedAdminEmail = "insights-admin@example.test";
 const insightsTestLockKey = 0x696e7369;
 const hourMs = 3_600_000;
+const minuteMs = 60_000;
 const platform = platformSchema.enum;
 
 let apiOrigin = "";
@@ -61,6 +63,22 @@ function api(
     },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+}
+
+function middayZone(now: Date) {
+  const utcHour = now.getUTCHours();
+  let offset = (12 - utcHour + 24) % 24;
+  if (offset > 12) offset -= 24;
+  if (offset === 0) return "UTC";
+  return offset > 0 ? `Etc/GMT-${offset}` : `Etc/GMT+${-offset}`;
+}
+
+function ceilHour(ms: number) {
+  return Math.ceil(ms / hourMs) * hourMs;
+}
+
+function floorHour(ms: number) {
+  return Math.floor(ms / hourMs) * hourMs;
 }
 
 describe.runIf(run)("OverviewModule ticker API with PostgreSQL", () => {
@@ -244,12 +262,15 @@ describe.runIf(run)("OverviewModule ticker API with PostgreSQL", () => {
     return { socialAccountId, hourStart, views, collectedAt };
   }
 
-  it("aggregates 24 buckets with carry-forward, platforms, and owner vs admin scope", async () => {
-    const currentHour = utcHourStart();
+  function collected(hour: Date, now: Date) {
+    return new Date(Math.min(hour.getTime() + 10 * minuteMs, now.getTime()));
+  }
+
+  it("serves the local-day minute view with real boundaries, platforms and scope rules", async () => {
+    const now = new Date();
+    const lastBoundary = utcHourStart(now);
     const hour = (offset: number) =>
-      new Date(currentHour.getTime() + offset * hourMs);
-    const collected = (offset: number, minutes = 10) =>
-      new Date(hour(offset).getTime() + minutes * 60_000);
+      new Date(lastBoundary.getTime() + offset * hourMs);
     const ownerTiktok = await seedAccount(
       "ticker-owner-tt",
       ids.owner,
@@ -277,73 +298,164 @@ describe.runIf(run)("OverviewModule ticker API with PostgreSQL", () => {
       visitorYoutube,
       disconnected,
     ];
-    await db
-      .insert(socialAccountViewsHourly)
-      .values([
-        hourly(ownerTiktok, hour(-25), 100n, collected(-25)),
-        hourly(ownerTiktok, hour(-24), 110n, collected(-24)),
-        hourly(ownerTiktok, hour(-23), 130n, collected(-23)),
-        hourly(ownerTiktok, hour(-2), 150n, collected(-2)),
-        hourly(ownerTiktok, hour(-1), 180n, collected(-1)),
-        hourly(ownerTiktok, hour(0), 210n, collected(0, 5)),
-        hourly(ownerYoutube, hour(-2), 50n, collected(-2)),
-        hourly(ownerYoutube, hour(-1), 80n, collected(-1)),
-        hourly(ownerYoutube, hour(0), 120n, collected(0)),
-        hourly(visitorYoutube, hour(0), 40n, collected(0)),
-        hourly(disconnected, hour(0), 9999n, collected(0)),
-      ]);
+    const tiktokAt = (offset: number) => 100_000n + BigInt(offset + 30) * 100n;
+    const youtubeAt = (offset: number) => 50_000n + BigInt(offset + 30) * 50n;
+    const totalAt = (offset: number) => tiktokAt(offset) + youtubeAt(offset);
+    const rows = [];
+    for (let offset = -30; offset <= 0; offset++) {
+      rows.push(
+        hourly(
+          ownerTiktok,
+          hour(offset),
+          tiktokAt(offset),
+          collected(hour(offset), now),
+        ),
+        hourly(
+          ownerYoutube,
+          hour(offset),
+          youtubeAt(offset),
+          collected(hour(offset), now),
+        ),
+      );
+    }
+    rows.push(
+      hourly(visitorYoutube, hour(0), 40n, collected(hour(0), now)),
+      hourly(disconnected, hour(0), 9_999n, collected(hour(0), now)),
+    );
+    await db.insert(socialAccountViewsHourly).values(rows);
     try {
-      const owner = await request("/api/overview", ids.owner);
-      expect(owner.status).toBe(200);
-      expect(owner.headers.get("cache-control")).toBe("private, no-store");
-      const ownerBody = await owner.json();
-      expect(ownerBody.ok).toBe(true);
-      const data = overviewSchema.parse(ownerBody.data);
-      expect(data.hours).toHaveLength(24);
-      expect(data.hours[0]).toMatchObject({
-        hour: hour(-23).toISOString(),
-        current: false,
-        views: 130,
-        newViews: 20,
-        change: { value: 10, percent: 100 },
-        platforms: {
-          tiktok: { views: 130, newViews: 20 },
-          youtube: { views: null, newViews: null },
-        },
-      });
-      expect(data.hours.at(-1)).toMatchObject({
-        hour: hour(0).toISOString(),
-        current: true,
-        views: 330,
-        newViews: 70,
-        change: { value: 10, percent: (10 / 60) * 100 },
-        platforms: {
-          tiktok: { views: 210, newViews: 30 },
-          youtube: { views: 120, newViews: 40 },
-        },
-      });
-      expect(data.summary).toEqual({
-        views: 330,
-        newViews: 70,
-        change: { value: 10, percent: (10 / 60) * 100 },
-        totalNewViews: 220,
-        updatedAt: collected(0).toISOString(),
-        currentHourPending: false,
-      });
+      const ownerResponse = await request("/api/overview", ids.owner);
+      expect(ownerResponse.status).toBe(200);
+      expect(ownerResponse.headers.get("cache-control")).toBe(
+        "private, no-store",
+      );
+      const data = overviewSchema.parse((await ownerResponse.json()).data);
+      const expectedWindow = overviewWindow(new Date(), "Asia/Shanghai");
+      expect(data.day.zone).toBe("Asia/Shanghai");
+      expect(data.day.date).toBe(expectedWindow.day.date);
+      expect(data.day.start).toBe(expectedWindow.day.start);
+      expect(data.day.end).toBe(expectedWindow.day.end);
+      expect(data.minutes).toHaveLength(1441);
+      expect(data.minutes[0].time).toBe(data.day.start);
+      expect(data.minutes.at(-1)?.time).toBe(data.day.end);
+
+      const dayStartMs = Date.parse(data.day.start);
+      const dayEndMs = Date.parse(data.day.end);
+      const endHourMs = floorHour(Math.min(lastBoundary.getTime(), dayEndMs));
+      const startHourMs = ceilHour(dayStartMs);
+      const expectedHours: string[] = [];
+      for (let t = startHourMs; t <= endHourMs; t += hourMs)
+        expectedHours.push(new Date(t).toISOString());
+      expect(data.hours.map((entry) => entry.hour)).toEqual(expectedHours);
+      const offsetOf = (hourMsValue: number) =>
+        Math.round((hourMsValue - lastBoundary.getTime()) / hourMs);
+      for (const entry of data.hours) {
+        const offset = offsetOf(Date.parse(entry.hour));
+        expect(entry.views).toBe(Number(totalAt(offset)));
+        expect(entry.newViews).toBe(
+          Number(totalAt(offset) - totalAt(offset - 1)),
+        );
+        expect(entry.platforms.tiktok).toEqual({
+          views: Number(tiktokAt(offset)),
+          newViews: 100,
+        });
+        expect(entry.platforms.youtube).toEqual({
+          views: Number(youtubeAt(offset)),
+          newViews: 50,
+        });
+      }
+      for (const entry of data.hours) {
+        const minute = data.minutes.find((item) => item.time === entry.hour);
+        expect(minute?.views).toBe(entry.views);
+      }
+      const lastBoundaryMinute = data.minutes.find(
+        (item) => item.time === lastBoundary.toISOString(),
+      );
+      expect(lastBoundaryMinute?.views).toBe(Number(totalAt(0)));
+      expect(lastBoundaryMinute?.newViews).toBeGreaterThanOrEqual(0);
+      expect(lastBoundaryMinute?.newViews).toBeLessThanOrEqual(
+        Number(totalAt(0) - totalAt(-1)),
+      );
+      const lastBoundaryNewViews = lastBoundaryMinute?.newViews ?? null;
+      if (lastBoundaryNewViews === null)
+        throw new Error("Missing last boundary new views");
+      expect(lastBoundaryMinute?.changePercent).toBeCloseTo(
+        (lastBoundaryNewViews / (Number(totalAt(0)) - lastBoundaryNewViews)) *
+          100,
+        10,
+      );
+      expect(data.summary.views).toBe(Number(totalAt(0)));
+      expect(data.summary.newViews).toBe(lastBoundaryMinute?.newViews);
+      expect(data.summary.changePercent).toBe(
+        lastBoundaryMinute?.changePercent,
+      );
+      expect(data.summary.totalNewViews).toBe(150 * data.hours.length);
+      expect(data.summary.updatedAt).toBe(
+        collected(hour(0), now).toISOString(),
+      );
+      expect(data.summary.currentHourPending).toBe(false);
       expect(data.platforms).toEqual({
         tiktok: {
-          views: 210,
-          newViews: 30,
+          views: Number(tiktokAt(0)),
+          newViews: 100,
           change: { value: 0, percent: 0 },
-          totalNewViews: 100,
+          totalNewViews: 100 * data.hours.length,
         },
         youtube: {
-          views: 120,
-          newViews: 40,
-          change: { value: 10, percent: (10 / 30) * 100 },
-          totalNewViews: 70,
+          views: Number(youtubeAt(0)),
+          newViews: 50,
+          change: { value: 0, percent: 0 },
+          totalNewViews: 50 * data.hours.length,
         },
       });
+
+      const explicit = overviewSchema.parse(
+        (
+          await (
+            await request("/api/overview?zone=Asia/Shanghai", ids.owner)
+          ).json()
+        ).data,
+      );
+      expect(explicit.day).toEqual(data.day);
+      expect(explicit.minutes).toHaveLength(1441);
+
+      const utc = overviewSchema.parse(
+        (await (await request("/api/overview?zone=UTC", ids.owner)).json())
+          .data,
+      );
+      expect(utc.day).toMatchObject({ zone: "UTC" });
+      expect(utc.minutes).toHaveLength(1441);
+      expect(
+        utc.minutes.find((item) => item.time === lastBoundary.toISOString())
+          ?.views,
+      ).toBe(Number(totalAt(0)));
+
+      const kolkata = overviewSchema.parse(
+        (
+          await (
+            await request("/api/overview?zone=Asia/Kolkata", ids.owner)
+          ).json()
+        ).data,
+      );
+      const kolkataWindow = overviewWindow(new Date(), "Asia/Kolkata");
+      expect(kolkata.day).toEqual(kolkataWindow.day);
+      expect(kolkata.minutes).toHaveLength(1441);
+      expect(kolkata.minutes[0].time).toBe(kolkata.day.start);
+      expect(kolkata.minutes.at(-1)?.time).toBe(kolkata.day.end);
+      if (lastBoundary.getTime() <= Date.parse(kolkata.day.end)) {
+        expect(
+          kolkata.minutes.find(
+            (item) => item.time === lastBoundary.toISOString(),
+          )?.views,
+        ).toBe(Number(totalAt(0)));
+      } else {
+        expect(kolkata.minutes.at(-1)?.views).toBeGreaterThanOrEqual(
+          Number(totalAt(-1)),
+        );
+        expect(kolkata.minutes.at(-1)?.views).toBeLessThanOrEqual(
+          Number(totalAt(0)),
+        );
+      }
 
       const pending = await seedAccount(
         "ticker-owner-pending",
@@ -355,24 +467,22 @@ describe.runIf(run)("OverviewModule ticker API with PostgreSQL", () => {
         (await (await request("/api/overview", ids.owner)).json()).data,
       );
       expect(pendingOwner.summary.currentHourPending).toBe(true);
-      expect(pendingOwner.summary.views).toBe(330);
+      expect(pendingOwner.summary.views).toBe(Number(totalAt(0)));
       await db
         .insert(socialAccountViewsHourly)
-        .values(hourly(pending, hour(0), 0n, collected(0)));
+        .values(hourly(pending, hour(0), 0n, collected(hour(0), now)));
       const readyOwner = overviewSchema.parse(
         (await (await request("/api/overview", ids.owner)).json()).data,
       );
       expect(readyOwner.summary.currentHourPending).toBe(false);
-      expect(readyOwner.summary.views).toBe(330);
+      expect(readyOwner.summary.views).toBe(Number(totalAt(0)));
 
-      const visitor = await request("/api/overview", ids.visitor);
-      expect(visitor.status).toBe(200);
-      const visitorData = overviewSchema.parse((await visitor.json()).data);
-      expect(
-        visitorData.hours.slice(0, 23).every((row) => row.views === null),
-      ).toBe(true);
-      expect(visitorData.hours.at(-1)).toMatchObject({
-        current: true,
+      const visitorResponse = await request("/api/overview", ids.visitor);
+      expect(visitorResponse.status).toBe(200);
+      const visitor = overviewSchema.parse((await visitorResponse.json()).data);
+      expect(visitor.hours).toHaveLength(1);
+      expect(visitor.hours[0]).toMatchObject({
+        hour: hour(0).toISOString(),
         views: 40,
         newViews: null,
         change: { value: null, percent: null },
@@ -381,22 +491,42 @@ describe.runIf(run)("OverviewModule ticker API with PostgreSQL", () => {
           youtube: { views: 40, newViews: null },
         },
       });
-      expect(visitorData.summary).toEqual({
+      expect(
+        visitor.minutes.find((item) => item.time === hour(0).toISOString()),
+      ).toMatchObject({
         views: 40,
-        newViews: null,
-        change: { value: null, percent: null },
+        newViews: 40,
+        changePercent: null,
+      });
+      expect(visitor.summary).toEqual({
+        views: 40,
+        newViews: 40,
+        changePercent: null,
         totalNewViews: null,
-        updatedAt: collected(0).toISOString(),
+        updatedAt: collected(hour(0), now).toISOString(),
         currentHourPending: false,
       });
+      expect(visitor.platforms).toEqual({
+        tiktok: {
+          views: null,
+          newViews: null,
+          change: { value: null, percent: null },
+          totalNewViews: null,
+        },
+        youtube: {
+          views: 40,
+          newViews: null,
+          change: { value: null, percent: null },
+          totalNewViews: null,
+        },
+      });
 
-      const admin = await request("/api/overview", ids.admin);
-      expect(admin.status).toBe(200);
-      const adminData = overviewSchema.parse((await admin.json()).data);
-      expect(adminData.summary.views).toBe(370);
-      expect(adminData.summary.newViews).toBe(110);
-      expect(adminData.platforms.tiktok.views).toBe(210);
-      expect(adminData.platforms.youtube.views).toBe(160);
+      const adminResponse = await request("/api/overview", ids.admin);
+      expect(adminResponse.status).toBe(200);
+      const adminData = overviewSchema.parse((await adminResponse.json()).data);
+      expect(adminData.summary.views).toBe(Number(totalAt(0)) + 40);
+      expect(adminData.platforms.tiktok.views).toBe(Number(tiktokAt(0)));
+      expect(adminData.platforms.youtube.views).toBe(Number(youtubeAt(0)) + 40);
       expect(adminData).not.toHaveProperty("dashboard");
       const adminScoped = await request("/api/overview?scope=all", ids.admin);
       expect(adminScoped.status).toBe(200);
@@ -407,10 +537,14 @@ describe.runIf(run)("OverviewModule ticker API with PostgreSQL", () => {
       for (const [path, status, code] of [
         ["/api/overview?scope=all", 403, ERROR_CODES.FORBIDDEN],
         ["/api/overview", 401, ERROR_CODES.UNAUTHORIZED],
+        ["/api/overview?zone=Invalid/Zone", 400, ERROR_CODES.VALIDATION_ERROR],
+        ["/api/overview?zone=%2B05%3A30", 400, ERROR_CODES.VALIDATION_ERROR],
       ] as const) {
         const response = path.includes("scope")
           ? await request(path, ids.owner)
-          : await request(path);
+          : path === "/api/overview"
+            ? await request(path)
+            : await request(path, ids.owner);
         expect(response.status).toBe(status);
         const body = await response.json();
         expect(body).toMatchObject({ ok: false, error: { code } });
@@ -423,7 +557,7 @@ describe.runIf(run)("OverviewModule ticker API with PostgreSQL", () => {
     }
   });
 
-  it("returns empty buckets for a user without snapshots and tracks first-hour completion", async () => {
+  it("returns empty data for a user without snapshots and tracks first-hour completion", async () => {
     const response = await request("/api/overview", ids.empty);
     expect(response.status).toBe(200);
     expect(response.headers.get("x-content-type-options")).toBe("nosniff");
@@ -432,13 +566,21 @@ describe.runIf(run)("OverviewModule ticker API with PostgreSQL", () => {
       "frame-ancestors 'none'",
     );
     const data = overviewSchema.parse((await response.json()).data);
-    expect(data.hours).toHaveLength(24);
-    expect(data.hours.every((row) => row.views === null)).toBe(true);
-    expect(data.hours.at(-1)?.current).toBe(true);
+    expect(data.day.zone).toBe("Asia/Shanghai");
+    expect(data.minutes).toHaveLength(1441);
+    expect(
+      data.minutes.every(
+        (item) =>
+          item.views === null &&
+          item.newViews === null &&
+          item.changePercent === null,
+      ),
+    ).toBe(true);
+    expect(data.hours).toEqual([]);
     expect(data.summary).toEqual({
       views: null,
       newViews: null,
-      change: { value: null, percent: null },
+      changePercent: null,
       totalNewViews: null,
       updatedAt: null,
       currentHourPending: false,
@@ -452,22 +594,150 @@ describe.runIf(run)("OverviewModule ticker API with PostgreSQL", () => {
       platform.tiktok,
     );
     try {
-      const pendingResponse = await request("/api/overview", ids.empty);
       const pendingData = overviewSchema.parse(
-        (await pendingResponse.json()).data,
+        (await (await request("/api/overview", ids.empty)).json()).data,
       );
       expect(pendingData.summary.views).toBeNull();
       expect(pendingData.summary.updatedAt).toBeNull();
       expect(pendingData.summary.currentHourPending).toBe(true);
+      const now = new Date();
       await db
         .insert(socialAccountViewsHourly)
-        .values(hourly(pending, utcHourStart(), 7n, new Date()));
-      const readyResponse = await request("/api/overview", ids.empty);
-      const readyData = overviewSchema.parse((await readyResponse.json()).data);
+        .values(
+          hourly(
+            pending,
+            utcHourStart(now),
+            7n,
+            collected(utcHourStart(now), now),
+          ),
+        );
+      const readyData = overviewSchema.parse(
+        (await (await request("/api/overview", ids.empty)).json()).data,
+      );
       expect(readyData.summary.views).toBe(7);
+      expect(readyData.summary.newViews).toBe(7);
+      expect(readyData.summary.changePercent).toBeNull();
       expect(readyData.summary.currentHourPending).toBe(false);
     } finally {
       await db.delete(socialAccounts).where(eq(socialAccounts.id, pending));
+    }
+  });
+
+  it("renders missing whole hours as 60 minutes of 0 and rejects invalid zones", async () => {
+    const now = new Date();
+    const zone = middayZone(now);
+    const window = overviewWindow(now, zone);
+    const lastBoundary = window.lastBoundary;
+    const firstHour = window.firstHour.getTime();
+    const dayStartMs = window.dayStart.getTime();
+    const holeHourMs = dayStartMs + 2 * hourMs;
+    const holeHour = new Date(holeHourMs);
+    const endHourMs = floorHour(
+      Math.min(lastBoundary.getTime(), window.dayEnd.getTime()),
+    );
+    const viewsAt = (hourMsValue: number) =>
+      1_000n + BigInt((hourMsValue - firstHour) / hourMs) * 10n;
+    const account = await seedAccount(
+      "ticker-missing-hour",
+      ids.empty,
+      platform.tiktok,
+    );
+    const rows = [];
+    for (let time = firstHour; time <= lastBoundary.getTime(); time += hourMs) {
+      if (time === holeHourMs) continue;
+      rows.push(
+        hourly(
+          account,
+          new Date(time),
+          viewsAt(time),
+          collected(new Date(time), now),
+        ),
+      );
+    }
+    await db.insert(socialAccountViewsHourly).values(rows);
+    try {
+      const response = await request(
+        `/api/overview?zone=${encodeURIComponent(zone)}`,
+        ids.empty,
+      );
+      expect(response.status).toBe(200);
+      const data = overviewSchema.parse((await response.json()).data);
+      expect(data.day).toEqual(window.day);
+      expect(data.minutes).toHaveLength(1441);
+      const minuteAt = (iso: string) =>
+        data.minutes.find((item) => item.time === iso);
+      const beforeHole = viewsAt(holeHourMs - hourMs);
+      expect(
+        minuteAt(new Date(holeHourMs - minuteMs).toISOString())?.views,
+      ).toBe(Number(beforeHole));
+      expect(minuteAt(holeHour.toISOString())).toMatchObject({
+        views: 0,
+        newViews: -Number(beforeHole),
+        changePercent: -100,
+      });
+      for (const offset of [1, 30, 59])
+        expect(
+          minuteAt(new Date(holeHourMs + offset * minuteMs).toISOString())
+            ?.views,
+        ).toBe(0);
+      const recoveryHourMs = holeHourMs + hourMs;
+      expect(minuteAt(new Date(recoveryHourMs).toISOString())).toMatchObject({
+        views: Number(viewsAt(recoveryHourMs)),
+        newViews: Number(viewsAt(recoveryHourMs)),
+        changePercent: null,
+      });
+      expect(data.hours.map((entry) => entry.hour)).not.toContain(
+        holeHour.toISOString(),
+      );
+      const recovery = data.hours.find(
+        (entry) => entry.hour === new Date(recoveryHourMs).toISOString(),
+      );
+      expect(recovery).toMatchObject({
+        views: Number(viewsAt(recoveryHourMs)),
+        newViews: null,
+        change: { value: null, percent: null },
+      });
+      const afterRecovery = data.hours.find(
+        (entry) =>
+          entry.hour === new Date(recoveryHourMs + hourMs).toISOString(),
+      );
+      expect(afterRecovery).toMatchObject({
+        views: Number(viewsAt(recoveryHourMs + hourMs)),
+        newViews: 10,
+        change: { value: null, percent: null },
+      });
+      const settled = data.hours.find(
+        (entry) =>
+          entry.hour === new Date(recoveryHourMs + 2 * hourMs).toISOString(),
+      );
+      expect(settled).toMatchObject({
+        views: Number(viewsAt(recoveryHourMs + 2 * hourMs)),
+        newViews: 10,
+        change: { value: 0, percent: 0 },
+      });
+      expect(data.hours).toHaveLength(
+        (endHourMs - ceilHour(dayStartMs)) / hourMs + 1 - 1,
+      );
+      const lastMinute = minuteAt(new Date(endHourMs).toISOString());
+      expect(data.summary.views).toBe(Number(viewsAt(endHourMs)));
+      expect(data.summary.newViews).toBe(lastMinute?.newViews);
+      expect(data.summary.changePercent).toBe(lastMinute?.changePercent);
+      expect(data.summary.totalNewViews).toBe(
+        data.hours.reduce((sum, entry) => sum + (entry.newViews ?? 0), 0),
+      );
+
+      const invalid = await request(
+        "/api/overview?zone=Invalid/Zone",
+        ids.empty,
+      );
+      expect(invalid.status).toBe(400);
+      expect(invalid.headers.get("cache-control")).toBe("private, no-store");
+      expect(await invalid.json()).toMatchObject({
+        ok: false,
+        error: { code: ERROR_CODES.VALIDATION_ERROR },
+      });
+    } finally {
+      await db.delete(socialAccounts).where(eq(socialAccounts.id, account));
     }
   });
 });

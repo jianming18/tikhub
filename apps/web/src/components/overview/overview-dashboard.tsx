@@ -1,56 +1,25 @@
 "use client";
 
-import { ERROR_CODES, type OverviewData, utcHourStart } from "@tikhub/shared";
+import { ERROR_CODES, emptyOverviewData, utcHourStart } from "@tikhub/shared";
 import { useTranslations } from "next-intl";
 import { useMemo } from "react";
 import { BusinessError } from "@/components/workspace/workspace-ui";
 import { useDevSession } from "@/lib/dev-session";
+import { useClientTimeZone, useDisplayDates } from "@/lib/display-preferences";
 import { TickerDashboard } from "./ticker-dashboard";
-import { HOUR_MS } from "./ticker-schedule";
 import { useTickerData } from "./use-ticker-data";
-
-function emptyOverview(now = new Date()): OverviewData {
-  const currentHour = utcHourStart(now).getTime();
-  const change = () => ({ value: null, percent: null });
-  const platform = () => ({
-    views: null,
-    newViews: null,
-    change: change(),
-    totalNewViews: null,
-  });
-  return {
-    hours: Array.from({ length: 24 }, (_, index) => ({
-      hour: new Date(currentHour - (23 - index) * HOUR_MS).toISOString(),
-      current: index === 23,
-      views: null,
-      newViews: null,
-      change: change(),
-      platforms: {
-        tiktok: { views: null, newViews: null },
-        youtube: { views: null, newViews: null },
-      },
-    })),
-    summary: {
-      views: null,
-      newViews: null,
-      change: change(),
-      totalNewViews: null,
-      updatedAt: null,
-      currentHourPending: false,
-    },
-    platforms: {
-      tiktok: platform(),
-      youtube: platform(),
-    },
-  };
-}
 
 export function OverviewDashboard() {
   const t = useTranslations("Overview.ticker");
   const { userId } = useDevSession();
-  const ticker = useTickerData(userId);
+  const { zone } = useDisplayDates();
+  const clientZone = useClientTimeZone();
+  const ticker = useTickerData(userId, clientZone);
   const hour = utcHourStart(new Date()).getTime();
-  const empty = useMemo(() => emptyOverview(new Date(hour)), [hour]);
+  const empty = useMemo(
+    () => emptyOverviewData(new Date(hour), zone),
+    [hour, zone],
+  );
   if (!userId) {
     return (
       <div className="flex min-w-0 flex-col gap-2">

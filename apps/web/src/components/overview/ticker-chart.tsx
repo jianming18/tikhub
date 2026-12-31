@@ -4,7 +4,6 @@ import type { OverviewData } from "@tikhub/shared";
 import type {
   IChartApi,
   ISeriesApi,
-  ISeriesMarkersPluginApi,
   MouseEventParams,
   Time,
 } from "lightweight-charts";
@@ -12,9 +11,9 @@ import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatMetric } from "@/lib/overview-format";
 import {
+  axisTickLabel,
   chartColors,
-  chartTime,
-  hourIndexByTime,
+  minuteIndexByTime,
   priceSeriesData,
   volumeSeriesData,
 } from "./ticker-chart-data";
@@ -23,10 +22,12 @@ import { formatHour } from "./ticker-time";
 type Hover = { index: number; x: number; y: number };
 
 export function TickerChart({
-  hours,
+  day,
+  minutes,
   zone,
 }: {
-  hours: OverviewData["hours"];
+  day: OverviewData["day"];
+  minutes: OverviewData["minutes"];
   zone: string;
 }) {
   const t = useTranslations("Overview.ticker");
@@ -36,17 +37,16 @@ export function TickerChart({
   const volumeRef = useRef<HTMLDivElement>(null);
   const formatRef = useRef(format);
   formatRef.current = format;
-  const tRef = useRef(t);
-  tRef.current = t;
   const [hover, setHover] = useState<Hover | null>(null);
-  const indexByTime = useMemo(() => hourIndexByTime(hours), [hours]);
+  const indexByTime = useMemo(
+    () => minuteIndexByTime(day.date, minutes.length),
+    [day.date, minutes.length],
+  );
 
   useEffect(() => {
     let disposed = false;
     let priceChart: IChartApi | undefined;
     let volumeChart: IChartApi | undefined;
-    let markers: ISeriesMarkersPluginApi<Time> | undefined;
-    let markerFrame: number | undefined;
     let unsubscribePrice: (() => void) | undefined;
     let unsubscribeVolume: (() => void) | undefined;
     const formatPercent = (value: number) => {
@@ -65,6 +65,8 @@ export function TickerChart({
       if (disposed || !priceRef.current || !volumeRef.current) return;
       const common = {
         autoSize: true,
+        handleScroll: false,
+        handleScale: false,
         layout: {
           background: { color: "transparent" },
           textColor: chartColors.muted,
@@ -99,12 +101,13 @@ export function TickerChart({
           borderVisible: false,
           timeVisible: true,
           secondsVisible: false,
-          tickMarkFormatter: (time: Time) =>
-            formatHour(Number(time) * 1000, zone),
+          tickMarkMaxCharacterLength: 6,
+          lockVisibleTimeRangeOnResize: true,
+          tickMarkFormatter: (time: Time) => axisTickLabel(time, day.date),
         },
         localization: {
           locale: "zh-CN",
-          timeFormatter: (time: Time) => formatHour(Number(time) * 1000, zone),
+          timeFormatter: (time: Time) => axisTickLabel(time, day.date),
         },
       };
       priceChart = lw.createChart(priceRef.current, common);
@@ -134,7 +137,9 @@ export function TickerChart({
         },
       });
       priceSeries.setData(
-        priceSeriesData(hours) as Parameters<typeof priceSeries.setData>[0],
+        priceSeriesData(minutes, day.date) as Parameters<
+          typeof priceSeries.setData
+        >[0],
       );
       const volumeSeries = volumeChart.addSeries(lw.HistogramSeries, {
         priceLineVisible: false,
@@ -147,29 +152,13 @@ export function TickerChart({
         },
       });
       volumeSeries.setData(
-        volumeSeriesData(hours) as Parameters<typeof volumeSeries.setData>[0],
+        volumeSeriesData(minutes, day.date) as Parameters<
+          typeof volumeSeries.setData
+        >[0],
       );
-      const range = { from: -0.5, to: hours.length - 0.5 };
+      const range = { from: -0.5, to: minutes.length - 0.5 };
       priceChart.timeScale().setVisibleLogicalRange(range);
       volumeChart.timeScale().setVisibleLogicalRange(range);
-      const currentHour = hours.find((hour) => hour.current);
-      markers = lw.createSeriesMarkers(volumeSeries, []);
-      markerFrame = requestAnimationFrame(() => {
-        if (disposed) return;
-        markers?.setMarkers(
-          currentHour
-            ? [
-                {
-                  time: chartTime(currentHour.hour),
-                  position: "aboveBar",
-                  color: chartColors.foreground,
-                  shape: "circle",
-                  text: tRef.current("currentHour"),
-                },
-              ]
-            : [],
-        );
-      });
       let syncing = false;
       const handleMove =
         (source: "price" | "volume") => (param: MouseEventParams<Time>) => {
@@ -184,11 +173,16 @@ export function TickerChart({
             return;
           }
           const index = indexByTime.get(Number(param.time));
-          if (index === undefined) {
+          const minute = index === undefined ? undefined : minutes[index];
+          if (!minute || minute.views === null) {
             setHover(null);
             return;
           }
-          setHover({ index, x: param.point.x, y: param.point.y });
+          setHover({
+            index: index as number,
+            x: param.point.x,
+            y: param.point.y,
+          });
           if (!syncing) {
             syncing = true;
             if (source === "price")
@@ -217,16 +211,14 @@ export function TickerChart({
     })();
     return () => {
       disposed = true;
-      if (markerFrame !== undefined) cancelAnimationFrame(markerFrame);
       unsubscribePrice?.();
       unsubscribeVolume?.();
-      markers?.detach?.();
       priceChart?.remove();
       volumeChart?.remove();
       priceChart = undefined;
       volumeChart = undefined;
     };
-  }, [hours, indexByTime, locale, zone]);
+  }, [day.date, indexByTime, locale, minutes]);
 
   const formatPercent = (value: number | null) => {
     if (value === null) return "—";
@@ -243,7 +235,7 @@ export function TickerChart({
       : value > 0
         ? `+${formatMetric(value, locale)}`
         : formatMetric(value, locale);
-  const hovered = hover ? hours[hover.index] : null;
+  const hovered = hover ? minutes[hover.index] : null;
 
   return (
     <section
@@ -251,7 +243,15 @@ export function TickerChart({
       aria-label={t("chartLabel")}
     >
       <div className="flex items-center justify-between gap-4">
-        <h2 className="m-0 text-sm font-[650]">{t("priceTitle")}</h2>
+        <div className="flex items-center gap-3">
+          <h2 className="m-0 text-sm font-[650]">{t("priceTitle")}</h2>
+          <span
+            className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground"
+            data-testid="estimate-label"
+          >
+            {t("estimateLabel")}
+          </span>
+        </div>
         <div className="flex items-center gap-3.5 text-xs text-muted-foreground">
           <span className="inline-flex items-center gap-1.5">
             <i className="inline-block size-2.5 rounded-[3px] bg-positive" />
@@ -264,10 +264,6 @@ export function TickerChart({
           <span className="inline-flex items-center gap-1.5">
             <i className="inline-block size-2.5 rounded-[3px] border border-dashed border-muted-foreground" />
             {t("legendZero")}
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <i className="inline-block size-2.5 rounded-[3px] border border-dashed border-border" />
-            {t("legendCurrent")}
           </span>
         </div>
       </div>
@@ -294,10 +290,9 @@ export function TickerChart({
         >
           <div className="mb-1 font-[650]">
             {t("tooltipTitle", {
-              time: formatHour(hovered.hour, zone),
+              time: formatHour(hovered.time, zone),
               zone,
             })}
-            {hovered.current ? ` · ${t("currentHour")}` : ""}
           </div>
           <TooltipRow
             label={t("tooltipTotal")}
@@ -306,29 +301,24 @@ export function TickerChart({
           <TooltipRow
             label={t("tooltipNew")}
             value={signed(hovered.newViews)}
-          />
-          <TooltipRow
-            label={t("tooltipChange")}
-            value={
-              hovered.change.value === null
-                ? "—"
-                : `${hovered.change.value > 0 ? "↑" : hovered.change.value < 0 ? "↓" : ""} ${signed(hovered.change.value)} (${formatPercent(hovered.change.percent)})`
-            }
             tone={
-              hovered.change.value === null || hovered.change.value === 0
+              hovered.newViews === null || hovered.newViews === 0
                 ? undefined
-                : hovered.change.value > 0
+                : hovered.newViews > 0
                   ? "up"
                   : "down"
             }
           />
           <TooltipRow
-            label={t("tooltipTiktok")}
-            value={signed(hovered.platforms.tiktok.newViews)}
-          />
-          <TooltipRow
-            label={t("tooltipYoutube")}
-            value={signed(hovered.platforms.youtube.newViews)}
+            label={t("tooltipChange")}
+            value={formatPercent(hovered.changePercent)}
+            tone={
+              hovered.newViews === null || hovered.newViews === 0
+                ? undefined
+                : hovered.newViews > 0
+                  ? "up"
+                  : "down"
+            }
           />
         </div>
       )}

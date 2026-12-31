@@ -1,8 +1,11 @@
 import {
+  buildMinuteSeries,
   type OverviewData,
+  type OverviewHourBoundary,
+  overviewDefaultZone,
+  overviewWindow,
   type Platform,
   platformSchema,
-  utcHourStart,
 } from "@tikhub/shared";
 
 export type TickerSnapshot = {
@@ -14,24 +17,12 @@ export type TickerSnapshot = {
 };
 
 const hourMs = 3_600_000;
-const windowHours = 24;
-const baselineHours = 2;
 const platformKeys = platformSchema.options;
 
-type RawBucket = {
+type Boundary = {
   hour: Date;
-  views: bigint | null;
-  platforms: Record<Platform, bigint | null>;
-};
-
-type PlatformChange = { value: bigint | null; percent: number | null };
-
-type CalculatedBucket = RawBucket & {
-  newViews: bigint | null;
-  changeValue: bigint | null;
-  changePercent: number | null;
-  platformNewViews: Record<Platform, bigint | null>;
-  platformChanges: Record<Platform, PlatformChange>;
+  total: number | null;
+  platforms: Record<Platform, number | null>;
 };
 
 function number(value: bigint | null) {
@@ -41,14 +32,14 @@ function number(value: bigint | null) {
   return Number(value);
 }
 
-function percent(diff: bigint | null, previous: bigint | null) {
-  if (diff === null || previous === null || previous <= 0n) return null;
-  return (Number(diff) / Number(previous)) * 100;
-}
-
-function difference(current: bigint | null, previous: bigint | null) {
+function difference(current: number | null, previous: number | null) {
   if (current === null || previous === null) return null;
   return current - previous;
+}
+
+function percent(diff: number | null, previous: number | null) {
+  if (diff === null || previous === null || previous <= 0) return null;
+  return (diff / previous) * 100;
 }
 
 function record<T>(value: (key: Platform) => T) {
@@ -57,17 +48,27 @@ function record<T>(value: (key: Platform) => T) {
   ) as Record<Platform, T>;
 }
 
+function sumAvailable(values: Array<number | null>) {
+  let sum = 0;
+  let available = false;
+  for (const value of values) {
+    if (value === null) continue;
+    available = true;
+    sum += value;
+  }
+  return available ? sum : null;
+}
+
 export function aggregateTicker(
   snapshots: TickerSnapshot[],
   now: Date,
   currentHourPending = false,
+  zone = overviewDefaultZone,
 ): OverviewData {
-  const currentHour = utcHourStart(now);
-  const windowStart = new Date(
-    currentHour.getTime() - (windowHours - 1) * hourMs,
-  );
-  const firstHour = new Date(windowStart.getTime() - baselineHours * hourMs);
-  const lastTime = currentHour.getTime();
+  const window = overviewWindow(now, zone);
+  const { day, dayStart, dayEnd, lastBoundary, firstHour } = window;
+  const lastTime = lastBoundary.getTime();
+  const firstTime = firstHour.getTime();
   const relevant = snapshots.filter(
     (snapshot) => snapshot.hourStart.getTime() <= lastTime,
   );
@@ -76,11 +77,13 @@ export function aggregateTicker(
       !latest || snapshot.collectedAt > latest ? snapshot.collectedAt : latest,
     null,
   );
+  const snapshotHours = new Set<number>();
   const accounts = new Map<
     string,
     { platform: Platform; snapshots: TickerSnapshot[]; cursor: number }
   >();
   for (const snapshot of relevant) {
+    snapshotHours.add(snapshot.hourStart.getTime());
     const existing = accounts.get(snapshot.socialAccountId);
     if (existing) existing.snapshots.push(snapshot);
     else
@@ -95,22 +98,23 @@ export function aggregateTicker(
       (a, b) => a.hourStart.getTime() - b.hourStart.getTime(),
     );
 
-  const raw: RawBucket[] = [];
+  const boundaries: Boundary[] = [];
   const current = new Map<string, TickerSnapshot>();
-  for (let index = 0; index < windowHours + baselineHours; index++) {
-    const hour = new Date(firstHour.getTime() + index * hourMs);
+  for (let hour = firstTime; hour <= lastTime; hour += hourMs) {
     let views = 0n;
     let totalAvailable = false;
     const platformViews = record(() => 0n);
     const platformAvailable = record(() => false);
+    const hourPresent = snapshotHours.has(hour);
     for (const [accountId, account] of accounts) {
       while (
         account.cursor < account.snapshots.length &&
-        account.snapshots[account.cursor].hourStart.getTime() <= hour.getTime()
+        account.snapshots[account.cursor].hourStart.getTime() <= hour
       ) {
         current.set(accountId, account.snapshots[account.cursor]);
         account.cursor++;
       }
+      if (!hourPresent) continue;
       const sample = current.get(accountId);
       if (!sample) continue;
       totalAvailable = true;
@@ -118,98 +122,117 @@ export function aggregateTicker(
       platformViews[account.platform] += sample.views;
       platformAvailable[account.platform] = true;
     }
-    raw.push({
-      hour,
-      views: totalAvailable ? views : null,
+    boundaries.push({
+      hour: new Date(hour),
+      total: hourPresent ? number(totalAvailable ? views : null) : null,
       platforms: record((key) =>
-        platformAvailable[key] ? platformViews[key] : null,
+        hourPresent && platformAvailable[key]
+          ? number(platformViews[key])
+          : null,
       ),
     });
   }
 
-  const calculated: CalculatedBucket[] = raw.map((bucket, index) => {
-    const previous = raw[index - 1];
-    const beforePrevious = raw[index - 2];
-    const newViews = difference(bucket.views, previous?.views ?? null);
-    const platformNewViews = record((key) =>
-      difference(bucket.platforms[key], previous?.platforms[key] ?? null),
-    );
+  const firstHourMs = firstHour.getTime();
+  const boundaryAt = (hourMsValue: number) => {
+    const index = (hourMsValue - firstHourMs) / hourMs;
+    return boundaries[index];
+  };
+  const hourSummary = (hourMsValue: number): OverviewHourBoundary => {
+    const currentBoundary = boundaryAt(hourMsValue);
+    const previous = boundaryAt(hourMsValue - hourMs);
+    const beforePrevious = boundaryAt(hourMsValue - 2 * hourMs);
+    const newViews = difference(currentBoundary.total, previous?.total ?? null);
     const previousNew = previous
-      ? difference(previous.views, beforePrevious?.views ?? null)
+      ? difference(previous.total, beforePrevious?.total ?? null)
       : null;
-    const previousPlatformNew = record((key) =>
-      previous
-        ? difference(
-            previous.platforms[key],
-            beforePrevious?.platforms[key] ?? null,
-          )
-        : null,
-    );
     const changeValue = difference(newViews, previousNew);
     return {
-      ...bucket,
+      hour: new Date(hourMsValue).toISOString(),
+      views: currentBoundary.total,
       newViews,
-      changeValue,
-      changePercent: percent(changeValue, previousNew),
-      platformNewViews,
-      platformChanges: record((key) => {
-        const value = difference(
-          platformNewViews[key],
-          previousPlatformNew[key],
-        );
-        return { value, percent: percent(value, previousPlatformNew[key]) };
-      }),
+      change: {
+        value: changeValue,
+        percent: percent(changeValue, previousNew),
+      },
+      platforms: record((key) => ({
+        views: currentBoundary.platforms[key],
+        newViews: difference(
+          currentBoundary.platforms[key],
+          previous?.platforms[key] ?? null,
+        ),
+      })),
     };
+  };
+
+  const hours: OverviewHourBoundary[] = [];
+  const startHour = Math.ceil(dayStart.getTime() / hourMs) * hourMs;
+  const endHour = Math.min(lastTime, dayEnd.getTime());
+  for (let hour = startHour; hour <= endHour; hour += hourMs) {
+    const summary = hourSummary(hour);
+    if (summary.views !== null) hours.push(summary);
+  }
+
+  const { minutes } = buildMinuteSeries({
+    now,
+    zone,
+    hourly: boundaries.map((boundary) => ({
+      hour: boundary.hour,
+      views: boundary.total,
+    })),
   });
 
-  const window = calculated.slice(baselineHours);
-  const hours: OverviewData["hours"] = window.map((bucket) => ({
-    hour: bucket.hour.toISOString(),
-    current: bucket.hour.getTime() === currentHour.getTime(),
-    views: number(bucket.views),
-    newViews: number(bucket.newViews),
-    change: {
-      value: number(bucket.changeValue),
-      percent: bucket.changePercent,
-    },
-    platforms: record((key) => ({
-      views: number(bucket.platforms[key]),
-      newViews: number(bucket.platformNewViews[key]),
-    })),
-  }));
-
-  const totalNew = (pick: (bucket: CalculatedBucket) => bigint | null) => {
-    let sum = 0n;
-    let available = false;
-    for (const bucket of window) {
-      const value = pick(bucket);
-      if (value === null) continue;
-      available = true;
-      sum += value;
-    }
-    return available ? sum : null;
-  };
-  const last = calculated.at(-1) as CalculatedBucket;
+  const latestHour = hours.at(-1) ?? null;
+  const lastHourMs = latestHour ? Date.parse(latestHour.hour) : null;
+  const lastMinute =
+    (lastHourMs !== null
+      ? minutes.find((item) => item.time === latestHour?.hour)
+      : undefined) ??
+    [...minutes].reverse().find((item) => item.views !== null) ??
+    null;
+  const latestBoundary =
+    lastHourMs !== null ? boundaryAt(lastHourMs) : undefined;
+  const previousBoundary =
+    lastHourMs !== null ? boundaryAt(lastHourMs - hourMs) : undefined;
+  const beforePreviousBoundary =
+    lastHourMs !== null ? boundaryAt(lastHourMs - 2 * hourMs) : undefined;
   const platformSummary = (key: Platform) => {
-    const change = last.platformChanges[key];
+    const platformNewViews = latestBoundary
+      ? difference(
+          latestBoundary.platforms[key],
+          previousBoundary?.platforms[key] ?? null,
+        )
+      : null;
+    const previousPlatformNew =
+      previousBoundary && beforePreviousBoundary
+        ? difference(
+            previousBoundary.platforms[key],
+            beforePreviousBoundary.platforms[key],
+          )
+        : null;
+    const changeValue = difference(platformNewViews, previousPlatformNew);
     return {
-      views: number(last.platforms[key]),
-      newViews: number(last.platformNewViews[key]),
-      change: { value: number(change.value), percent: change.percent },
-      totalNewViews: number(totalNew((bucket) => bucket.platformNewViews[key])),
+      views: latestBoundary?.platforms[key] ?? null,
+      newViews: platformNewViews,
+      change: {
+        value: changeValue,
+        percent: percent(changeValue, previousPlatformNew),
+      },
+      totalNewViews: sumAvailable(
+        hours.map((entry) => entry.platforms[key].newViews),
+      ),
     };
   };
 
   return {
+    day,
+    minutes,
     hours,
     summary: {
-      views: number(last.views),
-      newViews: number(last.newViews),
-      change: {
-        value: number(last.changeValue),
-        percent: last.changePercent,
-      },
-      totalNewViews: number(totalNew((bucket) => bucket.newViews)),
+      views: lastMinute?.views ?? null,
+      newViews: lastMinute?.newViews ?? null,
+      changePercent: lastMinute?.changePercent ?? null,
+      totalNewViews: sumAvailable(hours.map((entry) => entry.newViews)),
       updatedAt: updatedAt?.toISOString() ?? null,
       currentHourPending,
     },

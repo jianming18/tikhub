@@ -14,6 +14,7 @@ export * from "./multipart.js";
 export * from "./notification-links.js";
 export * from "./oauth-permissions.js";
 export * from "./overview.js";
+export * from "./overview-minute.js";
 export { notificationStatusSchema } from "./personal-settings.js";
 export * from "./platform-traffic.js";
 export * from "./platform-url.js";

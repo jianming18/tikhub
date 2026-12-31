@@ -19,3 +19,7 @@ export function settleDelay(attempt: number) {
 export function currentHourPending(data: OverviewData) {
   return data.summary.currentHourPending;
 }
+
+export function overviewPath(zone: string) {
+  return `/api/overview?${new URLSearchParams({ zone })}`;
+}
