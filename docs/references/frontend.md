@@ -14,7 +14,7 @@
 | 政策与异常页   | 沿用公开页壳，参考 [Outline] 的长文阅读宽度                                                                              | 章节定位、撤权入口、长网址与错误返回                                                                                                                        |
 | 认证与初装     | [Midday] 的单列布局与表单错误提示模式                                                                                    | 只保留邮箱路径，区分字段错误、整体失败与初装检查                                                                                                            |
 | 工作台         | [Linear] 的导航层级与 [Midday] 的留白                                                                                    | 折叠、抽屉与键盘焦点，借鉴 [Supabase] 的表格边界                                                                                                            |
-| 总览           | 股票行情式 24 小时涨跌大屏（TradingView Lightweight Charts 5.4.0）；[Dub Analytics] 的范围与指标对齐，[Umami] 的简洁趋势 | 首次加载与无数据按空数据正常渲染（「—」与空图表），不使用骨架屏；分时涨跌幅 + 成交量柱 + 悬停指标浮层；虚拟跳动不改真实值，尊重减弱动效；平台小计与整点刷新 |
+| 总览           | 股票行情式当日逐分钟涨跌大屏（TradingView Lightweight Charts 5.4.0）；[Dub Analytics] 的范围与指标对齐，[Umami] 的简洁趋势 | 首次加载与无数据按空数据正常渲染（「—」与空图表），不使用骨架屏；分时涨跌幅 + 成交量柱 + 悬停指标浮层（仅总播放量、较上一分钟新增、涨跌百分比）；分钟值为展示层估算并标注，整点边界与平台小计为真实值，横轴 00:00–24:00 每小时刻度；虚拟跳动不改真实值，尊重减弱动效；整点刷新 |
 | 分析           | [Dub Analytics] 的排行与 [Umami 筛选](https://docs.umami.is/docs/filters)                                                | 切换范围后检查单位、指标不可用、同期与导出条件                                                                                                              |
 | 发布           | [Postiz] 的账号与预览联动，[Mixpost] 的文案分区                                                                          | 独立覆写、目标切换、批量范围和部分成功                                                                                                                      |
 | 日历           | [Mixpost] 的事件摘要、[Cal.com] 的时区与选时                                                                             | 锁定视口高度的月历网格内铺开排期卡片，改期通过弹窗和键盘操作                                                                                                |
@@ -59,7 +59,7 @@
 - **网站管理**　配置提交时保持整体禁用（`fieldset disabled`）与首个错误字段聚焦。抽屉由直达链接打开时，检查关闭后的焦点落点。比例图对照纵轴范围和接口的数值单位。
 
 - **通用组件**　基础组件统一放在 `apps/web/src/components/shadcn/`（基于 Tailwind v4 与 Radix UI），复用 `src/app/globals.css` 主题变量与简体中文文案。分析图表保留指标不可用断线与真实零值。
-- **总览涨跌大屏图表**　唯一新增图表库 `lightweight-charts@5.4.0`（Apache-2.0，精确版本），仅用于 `apps/web/src/components/overview/` 的分时涨跌幅（BaselineSeries）与每小时新增（HistogramSeries）；关闭库默认的外链署名（`layout.attributionLogo: false`），其余交互默认行为不变；其余分析与管理图表继续使用 `recharts`。
+- **总览涨跌大屏图表**　唯一新增图表库 `lightweight-charts@5.4.0`（Apache-2.0，精确版本），仅用于 `apps/web/src/components/overview/` 的分时涨跌幅（BaselineSeries）与逐分钟新增（HistogramSeries）；分钟值为显示层估算并标注，整点边界为真实值，横轴 00:00–24:00 每小时刻度（ADR 0018）；关闭库默认的外链署名（`layout.attributionLogo: false`），其余交互默认行为不变；其余分析与管理图表继续使用 `recharts`。
 - **复杂表格**　当前表格直接使用本站封装的 Tailwind 表格与分页组件；引入外部表格库前须确认依赖边界，并区分服务端总数和当前页记录。
 - **发布日历（外部参考，当前未安装）**　当前仅保留锁定视口高度的月历网格视图（未安装 `@fullcalendar/react` 或 `@dnd-kit/core`）。对照 [Mixpost]、[Postiz] 的月历卡片与可折叠账号栏作交互参考；格内直接铺开全部发布目标并支持内部滚动，改期通过弹窗和键盘完成。
 - **浏览器上传（外部参考，当前未安装）**　当前未安装 `@uppy/core` / `@uppy/aws-s3`。参考 [Uppy S3 插件](https://uppy.io/docs/aws-s3/)的分片与重试接口仅作思路参考；实际沿用本站 R2 预签名直传流程，由后端负责容量预占、签名和完成确认。
