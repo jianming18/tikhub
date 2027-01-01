@@ -40,7 +40,7 @@ export async function Landing({ signedIn }: { signedIn: boolean }) {
   const tour = await publicTour();
   const hasTour = !!tour.video || tour.screens.length > 0;
   return (
-    <div className="mx-auto w-full px-8 max-w-[1200px]">
+    <div className="mx-auto w-full page-gutter">
       <section aria-labelledby="hero-title" className="py-20 text-center">
         <div className="flex min-w-0 flex-col gap-6 items-center">
           <Badge className="text-sm">{t("badge")}</Badge>

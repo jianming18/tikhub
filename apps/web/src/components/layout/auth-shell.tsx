@@ -15,14 +15,14 @@ export function AuthShell({ children }: { children: ReactNode }) {
     <AuthPreviewProvider>
       <div className="grid min-h-dvh grid-cols-1 grid-rows-[auto_auto_1fr_auto] app-canvas text-foreground">
         <header className="border-0 border-b border-solid border-border surface-sidebar">
-          <div className="mx-auto w-full px-8 min-h-16 py-2 max-w-[1200px] flex min-w-0 items-center flex-wrap gap-2 justify-between">
+          <div className="mx-auto w-full page-gutter min-h-16 py-2 flex min-w-0 items-center flex-wrap gap-2 justify-between">
             <Brand href="/" />
           </div>
         </header>
-        <div className="mx-auto w-full px-8 max-w-[1200px]">
+        <div className="mx-auto w-full page-gutter">
           <SiteNotices />
         </div>
-        <main className="mx-auto grid w-full max-w-[37rem] min-w-0 grid-cols-1 items-center px-4 pt-4 pb-[clamp(2rem,9vh,7rem)] [&_input]:scroll-my-12 [&_button]:scroll-my-12 [&_[role=alert]]:scroll-my-12">
+        <main className="mx-auto grid w-full max-w-[34rem] min-w-0 grid-cols-1 items-center px-4 pt-4 pb-[clamp(2rem,9vh,7rem)] [&_input]:scroll-my-12 [&_button]:scroll-my-12 [&_[role=alert]]:scroll-my-12">
           <Card className="w-full p-8">{children}</Card>
         </main>
         <footer className="flex min-w-0 items-center flex-wrap gap-4 justify-center p-4">

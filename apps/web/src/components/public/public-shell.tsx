@@ -80,7 +80,7 @@ export async function PublicShell({
         {t("skip")}
       </a>
       <header className="border-0 border-b border-solid border-border surface-sidebar">
-        <div className="mx-auto w-full px-8 grid min-h-16 grid-cols-[1fr_auto_1fr] items-center gap-3 py-2 max-w-[1200px]">
+        <div className="mx-auto w-full page-gutter grid min-h-16 grid-cols-[1fr_auto_1fr] items-center gap-3 py-2">
           <Brand href="/" />
           <nav
             aria-label={t("navigation")}
@@ -101,7 +101,7 @@ export async function PublicShell({
         {children}
       </main>
       <footer className="border-0 border-t border-solid border-border surface-sidebar py-6 wrap-anywhere [&_nav_a]:underline">
-        <div className="mx-auto w-full px-8 max-w-[1200px]">
+        <div className="mx-auto w-full page-gutter">
           <div className="flex min-w-0 items-center flex-wrap gap-6 justify-between">
             <Brand href="/" />
             <nav aria-label={t("footerNavigation")}>
