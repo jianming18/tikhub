@@ -77,7 +77,7 @@ export async function LegalPage({ policy }: { policy: keyof typeof sections }) {
 
   return (
     <PublicShell signedIn={signedIn} supportEmail={email}>
-      <div className="mx-auto w-full px-8 max-w-[54rem] py-20 wrap-anywhere [&_h1]:text-6xl [&_h1]:tracking-tight">
+      <div className="mx-auto w-full page-gutter py-20 wrap-anywhere [&_h1]:text-6xl [&_h1]:tracking-tight">
         <h1 className="m-0 font-bold text-2xl">{t("title")}</h1>
         <p className="m-0 text-muted-foreground text-sm">
           {auth("policyVersion", { version: legalVersions[policy] })}
@@ -95,7 +95,9 @@ export async function LegalPage({ policy }: { policy: keyof typeof sections }) {
             })}
           </p>
         )}
-        <p className="mt-3 m-0 text-muted-foreground">{t("intro")}</p>
+        <p className="mt-3 m-0 max-w-[70ch] text-muted-foreground">
+          {t("intro")}
+        </p>
         <nav
           aria-label={auth("policySections")}
           className="mt-4 flex min-w-0 items-center flex-wrap gap-3"
@@ -110,7 +112,7 @@ export async function LegalPage({ policy }: { policy: keyof typeof sections }) {
             </a>
           ))}
         </nav>
-        <article className="mt-6 p-10 wrap-anywhere [&_section]:scroll-mt-4 [&_section+section]:border-0 [&_section+section]:border-t [&_section+section]:border-solid [&_section+section]:border-divider [&_section+section]:pt-6 min-w-0 rounded-panel surface-frosted text-foreground">
+        <article className="mt-6 p-10 wrap-anywhere [&_p]:max-w-[70ch] [&_section]:scroll-mt-4 [&_section+section]:border-0 [&_section+section]:border-t [&_section+section]:border-solid [&_section+section]:border-divider [&_section+section]:pt-6 min-w-0 rounded-panel surface-frosted text-foreground">
           <div className="flex min-w-0 flex-col gap-6">
             {sections[policy].map((section) => (
               <section key={section} id={section} tabIndex={-1}>

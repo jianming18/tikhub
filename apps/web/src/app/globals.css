@@ -192,6 +192,10 @@
   background-attachment: fixed;
 }
 
+@utility page-gutter {
+  padding-inline: clamp(2rem, 4vw, 6rem);
+}
+
 @utility surface-frosted {
   border: 1px solid var(--color-panel-border);
   background-color: var(--color-panel-frosted);
